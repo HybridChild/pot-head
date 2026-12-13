@@ -15,18 +15,15 @@ pub enum SnapZoneType {
 /// Snap zone configuration.
 /// Defines a target value and threshold range around it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SnapZone<T> {
-    pub target: T,
-    pub threshold: T,
+pub struct SnapZone {
+    pub target: f32,
+    pub threshold: f32,
     pub zone_type: SnapZoneType,
 }
 
-impl<T> SnapZone<T>
-where
-    T: Copy + PartialOrd + core::ops::Sub<Output = T> + core::ops::Add<Output = T>,
-{
+impl SnapZone {
     /// Create a new snap zone
-    pub const fn new(target: T, threshold: T, zone_type: SnapZoneType) -> Self {
+    pub const fn new(target: f32, threshold: f32, zone_type: SnapZoneType) -> Self {
         Self {
             target,
             threshold,
@@ -35,7 +32,7 @@ where
     }
 
     /// Check if value falls within this zone's range (target ± threshold)
-    pub(crate) fn contains(&self, value: T) -> bool {
+    pub(crate) fn contains(&self, value: f32) -> bool {
         let min = self.target - self.threshold;
         let max = self.target + self.threshold;
         value >= min && value <= max
@@ -43,7 +40,7 @@ where
 
     /// Apply this zone's behavior to the input value.
     /// Assumes value is within the zone (call contains() first).
-    pub(crate) fn apply(&self, _value: T, last_output: T) -> T {
+    pub(crate) fn apply(&self, _value: f32, last_output: f32) -> f32 {
         match self.zone_type {
             SnapZoneType::Snap => self.target,
             SnapZoneType::Dead => last_output,
@@ -52,7 +49,7 @@ where
 
     /// Check if this zone overlaps with another zone.
     /// Two zones overlap if their ranges (target ± threshold) intersect.
-    pub fn overlaps(&self, other: &SnapZone<T>) -> bool {
+    pub fn overlaps(&self, other: &SnapZone) -> bool {
         let self_min = self.target - self.threshold;
         let self_max = self.target + self.threshold;
         let other_min = other.target - other.threshold;

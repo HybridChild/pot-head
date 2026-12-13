@@ -3,7 +3,7 @@ use pot_head::{Config, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, Snap
 #[cfg(feature = "grab-mode")]
 use pot_head::GrabMode;
 
-static EMPTY_SNAP_ZONES: [SnapZone<f32>; 0] = [];
+static EMPTY_SNAP_ZONES: [SnapZone; 0] = [];
 
 #[test]
 fn test_pothead_with_ema_filter() {
@@ -12,7 +12,7 @@ fn test_pothead_with_ema_filter() {
         input_max: 4095_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
         snap_zones: &EMPTY_SNAP_ZONES,
@@ -45,7 +45,7 @@ fn test_pothead_with_moving_average_filter() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::MovingAverage,
         snap_zones: &EMPTY_SNAP_ZONES,
@@ -72,7 +72,7 @@ fn test_filter_smooths_noisy_input() {
         input_max: 1000_u16,
         output_min: 0_u16,
         output_max: 1000_u16,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.2 },
         snap_zones: &EMPTY_SNAP_ZONES,
@@ -118,7 +118,7 @@ fn test_no_filter_passes_through() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &EMPTY_SNAP_ZONES,

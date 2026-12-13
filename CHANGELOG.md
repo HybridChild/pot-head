@@ -12,10 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PotHead::new` returns `ConfigError::InvalidFilter` for `MovingAverage` with a window of 0, and for a window above 0 with any other filter.
 - A pot holds only the moving-average buffer it uses, 4 bytes per sample, instead of a 32-sample buffer in every pot once the feature is enabled.
 - The moving average keeps a running sum, so a call costs the same whatever the window, apart from one call per window that re-sums it.
+- `HysteresisMode` and `SnapZone` take no type parameter; their values are normalized `f32`. Write `HysteresisMode::None` for no hysteresis and `&[SnapZone]` for the zones.
 
 ### Removed
 - The `heapless` dependency.
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `FilterState`, `EmaFilter`, `MovingAvgFilter`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains` and `ResponseCurve::apply`. `PotHead::process` runs them.
+- `HysteresisMode::none()`, replaced by the `HysteresisMode::None` variant.
 
 ## [0.2.1] - 2026-03-13
 

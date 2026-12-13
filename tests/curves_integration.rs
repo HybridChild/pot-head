@@ -3,7 +3,7 @@ use pot_head::{Config, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, Snap
 #[cfg(feature = "grab-mode")]
 use pot_head::GrabMode;
 
-static EMPTY_SNAP_ZONES: [SnapZone<f32>; 0] = [];
+static EMPTY_SNAP_ZONES: [SnapZone; 0] = [];
 
 #[test]
 fn test_linear_curve_integration() {
@@ -12,7 +12,7 @@ fn test_linear_curve_integration() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &EMPTY_SNAP_ZONES,
@@ -36,7 +36,7 @@ fn test_logarithmic_curve_integration() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Logarithmic,
         filter: NoiseFilter::None,
         snap_zones: &EMPTY_SNAP_ZONES,

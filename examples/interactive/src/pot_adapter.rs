@@ -91,7 +91,7 @@ where
 
         // Format hysteresis info
         let hysteresis_info = match &config.hysteresis {
-            HysteresisMode::None(_) => "None".to_string(),
+            HysteresisMode::None => "None".to_string(),
             HysteresisMode::ChangeThreshold { threshold } => {
                 format!("Threshold: {:.1}%", threshold * 100.0)
             }
@@ -140,7 +140,7 @@ where
 
         // Calculate threshold positions for visualization
         let threshold_positions = match &config.hysteresis {
-            HysteresisMode::None(_) => vec![],
+            HysteresisMode::None => vec![],
             HysteresisMode::ChangeThreshold { threshold } => {
                 // Show the dead zone boundaries around the current input position
                 let lower_threshold = (input_normalized - threshold).max(0.0);

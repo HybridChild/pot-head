@@ -73,7 +73,7 @@ where
 }
 
 // Empty snap zones for pots that don't use them
-static EMPTY_SNAP_ZONES: [SnapZone<f32>; 0] = [];
+static EMPTY_SNAP_ZONES: [SnapZone; 0] = [];
 
 // Static configurations
 static RAW_POT_CONFIG: Config<u16, f32> = Config {
@@ -81,7 +81,7 @@ static RAW_POT_CONFIG: Config<u16, f32> = Config {
     input_max: 4095,
     output_min: 0.0,
     output_max: 1.0,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::None,
     snap_zones: &EMPTY_SNAP_ZONES,
@@ -93,7 +93,7 @@ static REVERSED_POT_CONFIG: Config<u16, f32> = Config {
     input_max: 4095,
     output_min: 100.0,
     output_max: -100.0,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::None,
     snap_zones: &EMPTY_SNAP_ZONES,
@@ -120,7 +120,7 @@ static LOG_POT_CONFIG: Config<u16, f32> = Config {
     input_max: 4095,
     output_min: -60.0,
     output_max: 0.0,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Logarithmic,
     filter: NoiseFilter::None,
     snap_zones: &EMPTY_SNAP_ZONES,
@@ -140,7 +140,7 @@ static FILTERED_POT_CONFIG: Config<u16, f32> = Config {
 };
 
 // Snap zones configuration for SNAP_POT
-static SNAP_POT_ZONES: [SnapZone<f32>; 3] = [
+static SNAP_POT_ZONES: [SnapZone; 3] = [
     SnapZone::new(0.0, 0.1, SnapZoneType::Snap), // Snap to 0% (±10%)
     SnapZone::new(0.5, 0.1, SnapZoneType::Dead), // Dead zone at 50% (±10%)
     SnapZone::new(1.0, 0.1, SnapZoneType::Snap), // Snap to 100% (±10%)
@@ -151,7 +151,7 @@ static SNAP_POT_CONFIG: Config<u16, f32> = Config {
     input_max: 4095,
     output_min: 0.0,
     output_max: 1.0,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::None,
     snap_zones: &SNAP_POT_ZONES,
@@ -163,7 +163,7 @@ static _PICKUP_POT_CONFIG: Config<u16, f32> = Config {
     input_max: 4095,
     output_min: 0.0,
     output_max: 1.0,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::None,
     snap_zones: &EMPTY_SNAP_ZONES,
@@ -175,7 +175,7 @@ static PASSTHROUGH_POT_CONFIG: Config<u16, f32> = Config {
     input_max: 4095,
     output_min: 0.0,
     output_max: 1.0,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::None,
     snap_zones: &EMPTY_SNAP_ZONES,

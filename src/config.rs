@@ -37,10 +37,10 @@ pub struct Config<TIn, TOut = TIn, const W: usize = 0> {
     pub input_max: TIn,
     pub output_min: TOut,
     pub output_max: TOut,
-    pub hysteresis: HysteresisMode<f32>,
+    pub hysteresis: HysteresisMode,
     pub curve: ResponseCurve,
     pub filter: NoiseFilter,
-    pub snap_zones: &'static [SnapZone<f32>],
+    pub snap_zones: &'static [SnapZone],
 
     #[cfg(feature = "grab-mode")]
     pub grab_mode: GrabMode,

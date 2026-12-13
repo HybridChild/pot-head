@@ -4,7 +4,7 @@ use crate::filters::{FilterState, NoiseFilter};
 
 pub(crate) struct State<T, const W: usize = 0> {
     /// Hysteresis processing state
-    pub hysteresis: HysteresisState<T>,
+    pub hysteresis: HysteresisState,
 
     /// Noise filter state, matching the configured filter
     pub filter: FilterState<W>,
