@@ -176,7 +176,7 @@ fn bench_full_featured() {
 #[cfg(feature = "moving-average")]
 #[inline(never)]
 fn bench_ma_window_4() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
+    static mut POT: Option<PotHead<u16, f32, 4>> = None;
 
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
@@ -193,7 +193,7 @@ fn bench_ma_window_4() {
 #[cfg(feature = "moving-average")]
 #[inline(never)]
 fn bench_ma_window_16() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
+    static mut POT: Option<PotHead<u16, f32, 16>> = None;
 
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);

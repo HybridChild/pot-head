@@ -11,6 +11,30 @@ pub use ema::EmaFilter;
 #[cfg(feature = "moving-average")]
 pub use moving_avg::MovingAvgFilter;
 
+/// Runtime state of the configured noise filter.
+#[derive(Debug, Clone)]
+pub enum FilterState<const W: usize> {
+    /// No filter configured
+    None,
+    /// Exponential moving average state
+    Ema(EmaFilter),
+    /// Moving average state, holding the last `W` samples
+    #[cfg(feature = "moving-average")]
+    MovingAverage(MovingAvgFilter<W>),
+}
+
+impl<const W: usize> FilterState<W> {
+    /// The state for `filter`, with nothing filtered yet.
+    pub const fn new(filter: &NoiseFilter) -> Self {
+        match filter {
+            NoiseFilter::None => FilterState::None,
+            NoiseFilter::ExponentialMovingAverage { .. } => FilterState::Ema(EmaFilter::new()),
+            #[cfg(feature = "moving-average")]
+            NoiseFilter::MovingAverage => FilterState::MovingAverage(MovingAvgFilter::new()),
+        }
+    }
+}
+
 /// Noise filter configuration
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum NoiseFilter {
@@ -22,15 +46,13 @@ pub enum NoiseFilter {
     /// Requires: 0.0 < alpha <= 1.0
     ExponentialMovingAverage { alpha: f32 },
 
-    /// Simple moving average over N samples
-    /// Window size configured at filter creation
-    /// Always reserves a 32-sample buffer, whatever the window size
+    /// Simple moving average over the last `W` samples, where `W` is the window parameter of the `Config` holding this filter.
     #[cfg(feature = "moving-average")]
-    MovingAverage { window_size: usize },
+    MovingAverage,
 }
 
 impl NoiseFilter {
-    /// Validate filter configuration at compile time
+    /// Check the filter's own parameters. `Config::validate` also checks the moving-average window.
     pub const fn validate(&self) -> Result<(), &'static str> {
         match self {
             NoiseFilter::None => Ok(()),
@@ -43,15 +65,7 @@ impl NoiseFilter {
             }
 
             #[cfg(feature = "moving-average")]
-            NoiseFilter::MovingAverage { window_size } => {
-                if *window_size == 0 {
-                    return Err("MovingAverage window_size must be > 0");
-                }
-                if *window_size > 32 {
-                    return Err("MovingAverage window_size must be <= 32");
-                }
-                Ok(())
-            }
+            NoiseFilter::MovingAverage => Ok(()),
         }
     }
 }

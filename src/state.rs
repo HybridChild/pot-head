@@ -1,20 +1,13 @@
 use crate::hysteresis::HysteresisState;
 
-use crate::filters::EmaFilter;
+use crate::filters::{FilterState, NoiseFilter};
 
-#[cfg(feature = "moving-average")]
-use crate::filters::MovingAvgFilter;
-
-pub struct State<T> {
+pub struct State<T, const W: usize = 0> {
     /// Hysteresis processing state
     pub hysteresis: HysteresisState<T>,
 
-    /// EMA filter state
-    pub ema_filter: Option<EmaFilter>,
-
-    /// Moving average filter state
-    #[cfg(feature = "moving-average")]
-    pub ma_filter: Option<MovingAvgFilter>,
+    /// Noise filter state, matching the configured filter
+    pub filter: FilterState<W>,
 
     /// Last output value (for dead zones)
     pub last_output: T,
@@ -40,16 +33,15 @@ pub struct State<T> {
     pub passthrough_initialized: bool,
 }
 
-impl<T> Default for State<T>
+impl<T, const W: usize> State<T, W>
 where
     T: Default + Copy,
 {
-    fn default() -> Self {
+    /// Initial state for a pot using `filter`
+    pub fn new(filter: &NoiseFilter) -> Self {
         Self {
             hysteresis: HysteresisState::default(),
-            ema_filter: None,
-            #[cfg(feature = "moving-average")]
-            ma_filter: None,
+            filter: FilterState::new(filter),
             last_output: T::default(),
             #[cfg(feature = "grab-mode")]
             grabbed: false,

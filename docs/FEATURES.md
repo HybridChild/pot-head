@@ -78,16 +78,20 @@ filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
 
 ### Moving Average
 
-Simple average over N samples:
+Simple average over the last `W` samples, where `W` is the third type parameter of `Config`:
 
 ```rust
-filter: NoiseFilter::MovingAverage { window_size: 8 },
+static CONFIG: Config<u16, f32, 8> = Config {
+    filter: NoiseFilter::MovingAverage,
+    // ...
+};
 ```
 
-- `window_size`: Number of samples to average (1-32)
+- `W`: Number of samples to average, above 0. `PotHead::new` infers it from the config.
 - Predictable lag, consistent smoothing
+- Each call costs the same whatever `W`, except one call in `W`, which re-sums the window so rounding cannot accumulate
 
-*RAM cost: 148 bytes per pot (a fixed 32-sample buffer) whatever the `window_size`, reserved by every pot once the feature is enabled. Requires `moving-average` feature.*
+*RAM cost: 4 bytes per sample, held only by pots that use a moving average. Enabling the feature adds 8 bytes to pots that use another filter. Requires `moving-average` feature.*
 
 ### No Filter
 
@@ -341,7 +345,7 @@ Validation checks:
 - Input range: `input_min < input_max`
 - Output range: `output_min ≠ output_max`
 - Hysteresis: `rising > falling` (Schmitt trigger)
-- Filter: Alpha in range (0.0, 1.0], window_size 1-32
+- Filter: Alpha in range (0.0, 1.0]; `W` above 0 for `MovingAverage` and 0 for any other filter
 
 *Optional `validate_snap_zones()` checks for overlaps if needed.*
 
@@ -372,7 +376,7 @@ pot-head = { version = "0.1", default-features = false, features = ["std-math"] 
 | Feature | Default | Dependency | Enables |
 |---------|---------|------------|---------|
 | `std-math` | ✅ Yes | `libm` | Logarithmic response curves |
-| `moving-average` | ❌ No | `heapless` | Moving average filter |
+| `moving-average` | ❌ No | None | Moving average filter |
 | `grab-mode` | ✅ Yes | None | Pickup/PassThrough grab modes |
 
 ### Default Configuration

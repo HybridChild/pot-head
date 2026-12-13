@@ -1,32 +1,22 @@
-use heapless::Vec;
-
-/// Simple moving average filter state
+/// Simple moving average over the last `W` samples.
 ///
-/// Maintains a circular buffer of past samples. Always reserves 32 samples, whatever the window size.
+/// Keeps a running sum, so a call costs the same whatever `W` is, except that each time the buffer wraps the sum is recomputed from the buffer. Without that, `f32` rounding in the running sum accumulates without bound.
 #[derive(Debug, Clone)]
-pub struct MovingAvgFilter {
-    buffer: Vec<f32, 32>, // Max window size of 32
-    window_size: usize,
+pub struct MovingAvgFilter<const W: usize> {
+    buffer: [f32; W],
+    sum: f32,
     index: usize,
     count: usize,
 }
 
-impl MovingAvgFilter {
-    /// Create new moving average filter
-    ///
-    /// window_size must be > 0 and <= 32
-    pub fn new(window_size: usize) -> Self {
-        debug_assert!(window_size > 0 && window_size <= 32);
-
-        let mut buffer = Vec::new();
-        // Pre-fill buffer with zeros
-        for _ in 0..window_size.min(32) {
-            let _ = buffer.push(0.0);
-        }
+impl<const W: usize> MovingAvgFilter<W> {
+    /// Create an empty moving average filter. `W` must be greater than 0.
+    pub const fn new() -> Self {
+        debug_assert!(W > 0, "MovingAvgFilter window must be > 0");
 
         Self {
-            buffer,
-            window_size,
+            buffer: [0.0; W],
+            sum: 0.0,
             index: 0,
             count: 0,
         }
@@ -34,30 +24,35 @@ impl MovingAvgFilter {
 
     /// Apply moving average filter
     ///
-    /// Averages the last window_size samples. Until buffer is full,
-    /// averages all samples received so far.
+    /// Averages the last `W` samples. Until `W` samples have arrived, averages all samples received so far.
     pub fn apply(&mut self, input: f32) -> f32 {
-        // Store input in circular buffer
-        self.buffer[self.index] = input;
-        self.index = (self.index + 1) % self.window_size;
-
-        // Track how many samples we've seen
-        if self.count < self.window_size {
+        if self.count == W {
+            self.sum -= self.buffer[self.index];
+        } else {
             self.count += 1;
         }
 
-        // Calculate average of samples collected so far
-        let sum: f32 = self.buffer.iter().take(self.count).sum();
-        sum / self.count as f32
+        self.buffer[self.index] = input;
+        self.sum += input;
+
+        self.index += 1;
+        if self.index == W {
+            self.index = 0;
+            self.sum = self.buffer.iter().sum();
+        }
+
+        self.sum / self.count as f32
     }
 
     /// Reset filter state
     pub fn reset(&mut self) {
-        self.index = 0;
-        self.count = 0;
-        for val in self.buffer.iter_mut() {
-            *val = 0.0;
-        }
+        *self = Self::new();
+    }
+}
+
+impl<const W: usize> Default for MovingAvgFilter<W> {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -67,13 +62,13 @@ mod tests {
 
     #[test]
     fn first_call_returns_input() {
-        let mut filter = MovingAvgFilter::new(4);
+        let mut filter = MovingAvgFilter::<4>::new();
         assert_eq!(filter.apply(0.5), 0.5);
     }
 
     #[test]
     fn averages_samples() {
-        let mut filter = MovingAvgFilter::new(3);
+        let mut filter = MovingAvgFilter::<3>::new();
 
         filter.apply(1.0);
         filter.apply(2.0);
@@ -85,7 +80,7 @@ mod tests {
 
     #[test]
     fn circular_buffer_wraps() {
-        let mut filter = MovingAvgFilter::new(3);
+        let mut filter = MovingAvgFilter::<3>::new();
 
         filter.apply(1.0);
         filter.apply(2.0);
@@ -99,23 +94,23 @@ mod tests {
 
     #[test]
     fn smooths_noise() {
-        let mut filter = MovingAvgFilter::new(4);
+        let mut filter = MovingAvgFilter::<4>::new();
 
         let samples = [1.0, 1.1, 0.9, 1.0];
-        let mut outputs: Vec<f32, 4> = Vec::new();
+        let mut last = 0.0;
 
         for &sample in &samples {
-            let _ = outputs.push(filter.apply(sample));
+            last = filter.apply(sample);
         }
 
         // Last output should be average of all samples
         let expected = (1.0 + 1.1 + 0.9 + 1.0) / 4.0;
-        assert!((outputs[3] - expected).abs() < 1e-6);
+        assert!((last - expected).abs() < 1e-6);
     }
 
     #[test]
     fn reset_clears_buffer() {
-        let mut filter = MovingAvgFilter::new(3);
+        let mut filter = MovingAvgFilter::<3>::new();
 
         filter.apply(5.0);
         filter.apply(5.0);
@@ -125,5 +120,22 @@ mod tests {
 
         // After reset, first sample should return itself
         assert_eq!(filter.apply(1.0), 1.0);
+    }
+
+    #[test]
+    fn running_sum_does_not_drift() {
+        let mut filter = MovingAvgFilter::<4>::new();
+
+        // A slow sweep: the case where an uncorrected f32 running sum drifts furthest.
+        let mut last = 0.0;
+        let mut window = [0.0f32; 4];
+        for i in 0..2_000_000u32 {
+            let x = (i as f32 * 1e-4).sin() * 0.5 + 0.5;
+            window[(i % 4) as usize] = x;
+            last = filter.apply(x);
+        }
+
+        let exact = window.iter().sum::<f32>() / 4.0;
+        assert!((last - exact).abs() < 1e-6, "{last} vs {exact}");
     }
 }

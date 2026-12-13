@@ -19,7 +19,7 @@ Each fact has one home. Correct it there rather than restating it elsewhere, thi
 
 DESIGN.md gives the reasons behind the pipeline order, the normalized space, the sample-counted filters and the shared configuration.
 
-- `no_std` with no heap and no `unsafe`. `num-traits` (for `AsPrimitive`) is the only unconditional dependency; `libm` sits behind `std-math` and `heapless` behind `moving-average`. Feature-gate only dependency-driven code and grab mode, and give any new dependency its own feature.
+- `no_std` with no heap and no `unsafe`. `num-traits` (for `AsPrimitive`) is the only unconditional dependency; `libm` sits behind `std-math`. Feature-gate only dependency-driven code, grab mode and the moving average, which grow every pot's state, and give any new dependency its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
 - The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
 - The pipeline order is fixed: normalize → filter → curve → hysteresis → snap zones → grab mode → denormalize. Every stage between normalize and denormalize takes and returns an `f32` in 0.0–1.0; only those two touch `TIn` and `TOut`.
@@ -36,11 +36,11 @@ FEATURES.md is the reference. The mistakes most easily made:
 - `PotHead::new` returns a `Result`; nothing validates a `Config` at compile time.
 - Snap zones are checked in order and the first match wins. Overlaps are allowed unless the application calls `validate_snap_zones()`. A `Snap` zone outputs its target; a `Dead` zone holds the last output.
 - `HysteresisMode::SchmittTrigger` outputs only `rising` or `falling`, turning the pot into a two-level switch. For a continuous value with less jitter, use `ChangeThreshold`.
-- EMA `alpha` and the moving-average `window_size` act per call, so calling `process()` at a different rate changes the smoothing time.
+- EMA `alpha` and the moving-average window act per call, so calling `process()` at a different rate changes the smoothing time.
 - `set_virtual_value` takes `TOut`, but `current_output()` and `physical_position()` return normalized `f32`.
 - When one physical pot switches between parameters, call `detach()` on the outgoing pot and `attach(current_input)` on the incoming one. `set_virtual_value` alone leaves the EMA state stale, and its ramp toward the new position can fake a `PassThrough` grab.
 - The `grab_mode` field exists only with the `grab-mode` feature, and `ResponseCurve::Logarithmic` only with `std-math`. A `Config` literal naming either does not compile without that feature.
-- Enabling `moving-average` adds 148 bytes to every pot, whichever filter it uses.
+- The moving-average window is `Config`'s third type parameter, `W`, so a moving-average config is `Config<u16, f32, 8>` with `filter: NoiseFilter::MovingAverage`. `W` must be 0 for any other filter, or `new` returns `InvalidFilter`.
 
 ## Performance Guidance
 
@@ -48,7 +48,7 @@ Quote numbers from `reports/` rather than estimating, and measure on a non-FPU t
 
 - Without an FPU every stage is soft-float. A linear map with no filter costs about 1100 cycles on RP2040 against 128 on RP2350.
 - The logarithmic curve is the most expensive stage: about 2900 cycles on RP2040 (140 on RP2350). EMA adds about 470 (22 on RP2350).
-- The moving average grows with its window, by about 120 cycles per sample on RP2040 (3 on RP2350).
+- The moving average costs the same per call whatever its window, except one call in `W`, which sums the whole window.
 
 ## Testing
 

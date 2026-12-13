@@ -63,3 +63,42 @@ fn test_invalid_output_range() {
     let result = PotHead::new(&CONFIG);
     assert!(matches!(result, Err(ConfigError::InvalidOutputRange)));
 }
+
+#[cfg(feature = "moving-average")]
+#[test]
+fn test_moving_average_without_window() {
+    static CONFIG: Config<u16, f32> = Config {
+        input_min: 0_u16,
+        input_max: 100_u16,
+        output_min: 0.0_f32,
+        output_max: 1.0_f32,
+        hysteresis: HysteresisMode::none(),
+        curve: ResponseCurve::Linear,
+        filter: NoiseFilter::MovingAverage, // Needs a window above 0
+        snap_zones: &EMPTY_SNAP_ZONES,
+        #[cfg(feature = "grab-mode")]
+        grab_mode: GrabMode::None,
+    };
+
+    let result = PotHead::new(&CONFIG);
+    assert!(matches!(result, Err(ConfigError::InvalidFilter)));
+}
+
+#[test]
+fn test_window_without_moving_average() {
+    static CONFIG: Config<u16, f32, 8> = Config {
+        input_min: 0_u16,
+        input_max: 100_u16,
+        output_min: 0.0_f32,
+        output_max: 1.0_f32,
+        hysteresis: HysteresisMode::none(),
+        curve: ResponseCurve::Linear,
+        filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 }, // Has no use for the window
+        snap_zones: &EMPTY_SNAP_ZONES,
+        #[cfg(feature = "grab-mode")]
+        grab_mode: GrabMode::None,
+    };
+
+    let result = PotHead::new(&CONFIG);
+    assert!(matches!(result, Err(ConfigError::InvalidFilter)));
+}
