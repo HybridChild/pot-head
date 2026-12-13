@@ -1,6 +1,6 @@
 /// Exponential Moving Average filter state
 #[derive(Debug, Clone, Copy)]
-pub struct EmaFilter {
+pub(crate) struct EmaFilter {
     previous: f32,
     initialized: bool,
 }
@@ -37,7 +37,8 @@ impl EmaFilter {
 
     /// Reset filter state, seeding it to a known value.
     ///
-    /// The next `apply()` call will start from `value` rather than cold-starting at 0.
+    /// The next `apply()` call will start from `value` rather than cold-starting at 0. Only `PotHead::attach` needs it, so it exists only with the `grab-mode` feature.
+    #[cfg(feature = "grab-mode")]
     pub fn reset(&mut self, value: f32) {
         self.previous = value;
         self.initialized = true;
@@ -86,6 +87,7 @@ mod tests {
         assert!(out_high > out_low);
     }
 
+    #[cfg(feature = "grab-mode")]
     #[test]
     fn reset_seeds_to_value() {
         let mut filter = EmaFilter::new();
@@ -97,5 +99,56 @@ mod tests {
         // After reset, first call starts from seeded value (0.3 * 1.0 + 0.7 * 0.8)
         let expected = 0.3 * 1.0 + 0.7 * 0.8;
         assert!((filter.apply(1.0, 0.3) - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn step_response() {
+        let mut filter = EmaFilter::new();
+        filter.apply(0.0, 0.5);
+
+        // Step from 0.0 to 1.0
+        let out1 = filter.apply(1.0, 0.5);
+        assert!((out1 - 0.5).abs() < 1e-6, "Expected 0.5, got {}", out1);
+
+        let out2 = filter.apply(1.0, 0.5);
+        assert!((out2 - 0.75).abs() < 1e-6, "Expected 0.75, got {}", out2);
+    }
+
+    #[test]
+    fn converges_to_constant() {
+        let mut filter = EmaFilter::new();
+        filter.apply(0.0, 0.3);
+
+        let mut output = 0.0;
+        for _ in 0..100 {
+            output = filter.apply(1.0, 0.3);
+        }
+
+        assert!((output - 1.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn alpha_1_does_not_filter() {
+        let mut filter = EmaFilter::new();
+        filter.apply(0.0, 1.0);
+
+        assert_eq!(filter.apply(0.5, 1.0), 0.5);
+        assert_eq!(filter.apply(0.9, 1.0), 0.9);
+    }
+
+    #[test]
+    fn filters_noise() {
+        let mut filter = EmaFilter::new();
+
+        // Noisy signal around 0.5
+        let noisy = [0.5, 0.6, 0.4, 0.55, 0.45, 0.52];
+        let filtered = noisy.map(|sample| filter.apply(sample, 0.2));
+
+        assert!(variance(&filtered) < variance(&noisy));
+    }
+
+    fn variance(data: &[f32]) -> f32 {
+        let mean = data.iter().sum::<f32>() / data.len() as f32;
+        data.iter().map(|x| (x - mean) * (x - mean)).sum::<f32>() / data.len() as f32
     }
 }

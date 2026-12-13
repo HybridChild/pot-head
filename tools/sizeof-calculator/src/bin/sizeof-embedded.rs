@@ -18,9 +18,6 @@ pub static SIZE_CONFIG_U16_U16: usize = size_of::<Config<u16, u16>>();
 pub static SIZE_CONFIG_U8_F32: usize = size_of::<Config<u8, f32>>();
 
 #[unsafe(no_mangle)]
-pub static SIZE_STATE_F32: usize = size_of::<State<f32>>();
-
-#[unsafe(no_mangle)]
 pub static SIZE_POTHEAD_U16_F32: usize = size_of::<PotHead<u16, f32>>();
 
 #[unsafe(no_mangle)]
@@ -43,7 +40,6 @@ pub extern "C" fn _start() -> ! {
         core::ptr::read_volatile(&SIZE_CONFIG_U16_F32);
         core::ptr::read_volatile(&SIZE_CONFIG_U16_U16);
         core::ptr::read_volatile(&SIZE_CONFIG_U8_F32);
-        core::ptr::read_volatile(&SIZE_STATE_F32);
         core::ptr::read_volatile(&SIZE_POTHEAD_U16_F32);
         core::ptr::read_volatile(&SIZE_POTHEAD_U16_U16);
         core::ptr::read_volatile(&SIZE_POTHEAD_U8_F32);

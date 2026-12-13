@@ -2,7 +2,7 @@ use crate::hysteresis::HysteresisState;
 
 use crate::filters::{FilterState, NoiseFilter};
 
-pub struct State<T, const W: usize = 0> {
+pub(crate) struct State<T, const W: usize = 0> {
     /// Hysteresis processing state
     pub hysteresis: HysteresisState<T>,
 

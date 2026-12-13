@@ -20,7 +20,7 @@ impl ResponseCurve {
     ///
     /// Returns the transformed value, also in the range 0.0..1.0.
     #[inline]
-    pub fn apply(&self, normalized: f32) -> f32 {
+    pub(crate) fn apply(&self, normalized: f32) -> f32 {
         match self {
             ResponseCurve::Linear => normalized,
 
