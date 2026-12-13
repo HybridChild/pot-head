@@ -16,8 +16,11 @@ pub enum SnapZoneType {
 /// Defines a target value and threshold range around it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SnapZone {
+    /// Centre of the zone, and the output of a `Snap` zone. Normalized.
     pub target: f32,
+    /// Half-width of the zone, which covers `target ± threshold`. Normalized.
     pub threshold: f32,
+    /// What the pot outputs inside the zone.
     pub zone_type: SnapZoneType,
 }
 

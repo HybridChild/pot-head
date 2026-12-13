@@ -8,12 +8,18 @@ use crate::snap_zones::SnapZone;
 #[cfg(feature = "grab-mode")]
 use crate::grab_mode::GrabMode;
 
+/// Why a `Config` was rejected by `PotHead::new` or one of its validation methods.
 #[derive(Debug, PartialEq)]
 pub enum ConfigError {
+    /// `input_min` is not below `input_max`.
     InvalidInputRange,
+    /// `output_min` equals `output_max`.
     InvalidOutputRange,
+    /// A Schmitt trigger's `rising` is not above its `falling`.
     InvalidHysteresis,
+    /// The EMA `alpha` is outside 0.0 < alpha <= 1.0, or the window `W` does not match the filter: above 0 for `MovingAverage`, 0 for any other filter.
     InvalidFilter,
+    /// Two snap zones overlap. Returned only by `Config::validate_snap_zones`.
     OverlappingSnapZones,
 }
 
@@ -33,15 +39,26 @@ impl core::fmt::Display for ConfigError {
 ///
 /// `W` is the moving-average window in samples: 0 unless `filter` is `NoiseFilter::MovingAverage`, which needs it above 0.
 pub struct Config<TIn, TOut = TIn, const W: usize = 0> {
+    /// Lowest reading. A lower reading is clamped to it. Must be below `input_max`.
     pub input_min: TIn,
+    /// Highest reading. A higher reading is clamped to it.
     pub input_max: TIn,
+    /// Output for a reading at `input_min`. Above `output_max` reverses the pot. Must differ from `output_max`.
     pub output_min: TOut,
+    /// Output for a reading at `input_max`.
     pub output_max: TOut,
+    /// Hysteresis, applied after the curve. Its thresholds are normalized.
     pub hysteresis: HysteresisMode,
+    /// Response curve, applied after the filter.
     pub curve: ResponseCurve,
+    /// Noise filter, applied to the normalized reading before the curve.
     pub filter: NoiseFilter,
+    /// Snap and dead zones, applied after hysteresis. Targets and widths are normalized. Zones are checked in order and the first one containing the value applies.
     pub snap_zones: &'static [SnapZone],
 
+    /// How the pot takes over a parameter whose stored value differs from the knob position.
+    ///
+    /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub grab_mode: GrabMode,
 }
@@ -51,6 +68,9 @@ where
     TIn: Copy + PartialOrd + AsPrimitive<f32>,
     TOut: Copy + PartialOrd + AsPrimitive<f32>,
 {
+    /// Check every rule `PotHead::new` enforces and return the first one broken.
+    ///
+    /// Overlapping snap zones are allowed; `validate_snap_zones` checks for them.
     pub fn validate(&self) -> Result<(), ConfigError> {
         // Input range must be valid (min < max)
         if self.input_min >= self.input_max {

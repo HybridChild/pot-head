@@ -44,9 +44,14 @@ pub enum NoiseFilter {
     /// Exponential moving average: output = alpha * input + (1 - alpha) * previous
     /// Lower alpha = more smoothing, higher = more responsive
     /// Requires: 0.0 < alpha <= 1.0
-    ExponentialMovingAverage { alpha: f32 },
+    ExponentialMovingAverage {
+        /// Weight of the newest reading.
+        alpha: f32,
+    },
 
     /// Simple moving average over the last `W` samples, where `W` is the window parameter of the `Config` holding this filter.
+    ///
+    /// Requires the `moving-average` feature.
     #[cfg(feature = "moving-average")]
     MovingAverage,
 }

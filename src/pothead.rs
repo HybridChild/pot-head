@@ -7,6 +7,9 @@ use crate::state::State;
 #[cfg(feature = "grab-mode")]
 use crate::grab_mode::GrabMode;
 
+/// One pot: a reference to its shared `Config` and its runtime state.
+///
+/// `TIn` is the reading type, `TOut` the output type and `W` the moving-average window, all matching the `Config`.
 pub struct PotHead<TIn: 'static, TOut: 'static = TIn, const W: usize = 0> {
     config: &'static Config<TIn, TOut, W>,
     state: State<f32, W>,
@@ -18,6 +21,7 @@ where
     TOut: 'static + Copy + PartialOrd + AsPrimitive<f32>,
     f32: AsPrimitive<TOut>,
 {
+    /// Validate `config` with `Config::validate` and create a pot in its initial state.
     pub fn new(config: &'static Config<TIn, TOut, W>) -> Result<Self, ConfigError> {
         config.validate()?;
 
@@ -27,10 +31,14 @@ where
         })
     }
 
+    /// The configuration this pot was created with.
     pub fn config(&self) -> &Config<TIn, TOut, W> {
         self.config
     }
 
+    /// Run one reading through the pipeline and return the output.
+    ///
+    /// A reading outside `input_min..=input_max` is clamped. Never fails, allocates nothing, and costs one check per snap zone. The filters act per call, so the call rate sets the smoothing time.
     pub fn process(&mut self, input: TIn) -> TOut {
         // Normalize input to 0.0..1.0
         let normalized = self.normalize_input(input);
@@ -194,6 +202,8 @@ where
     ///
     /// This always reflects where the pot physically is (after normalize→filter→curve→hysteresis),
     /// but BEFORE virtual modifications like snap zones and grab mode logic.
+    ///
+    /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn physical_position(&self) -> TOut {
         self.denormalize_output(self.state.physical_position)
@@ -201,6 +211,8 @@ where
 
     /// Returns the current output value, in the same output space as `process()` returns, without updating state.
     /// Useful for reading the locked virtual value in grab mode.
+    ///
+    /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn current_output(&self) -> TOut {
         self.denormalize_output(self.state.virtual_value)
@@ -208,6 +220,8 @@ where
 
     /// Returns true if grab mode is active but not yet grabbed.
     /// When true, `physical_position() != current_output()`
+    ///
+    /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn is_waiting_for_grab(&self) -> bool {
         matches!(
@@ -223,6 +237,8 @@ where
     ///
     /// When switching which parameter a physical pot controls, use [`attach`](Self::attach) instead —
     /// it also seeds the filter to prevent false grabs on reactivation.
+    ///
+    /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn set_virtual_value(&mut self, value: TOut) {
         self.state.virtual_value = self.normalize_output(value);
@@ -240,6 +256,8 @@ where
     /// load), call `set_virtual_value` before `attach`.
     ///
     /// Pair with [`detach`](Self::detach) on the outgoing parameter.
+    ///
+    /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn attach(&mut self, current_input: TIn) {
         let normalized = self.normalize_input(current_input);
@@ -261,6 +279,8 @@ where
     ///
     /// Safe to call unconditionally when switching pot control to another parameter.
     /// Pair with [`attach`](Self::attach) on the incoming parameter.
+    ///
+    /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn detach(&mut self) {
         if self.state.grabbed {
