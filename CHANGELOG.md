@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The moving average keeps a running sum, so a call costs the same whatever the window, apart from one call per window that re-sums it.
 - `HysteresisMode` and `SnapZone` take no type parameter; their values are normalized `f32`. Write `HysteresisMode::None` for no hysteresis and `&[SnapZone]` for the zones.
 - The modules `curves`, `filters`, `hysteresis`, `snap_zones` and `grab_mode` are private. Import their types from the crate root, as in `pot_head::SnapZone`.
+- `PotHead::current_output()` and `PotHead::physical_position()` return `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
 
 ### Removed
 - The `heapless` dependency.

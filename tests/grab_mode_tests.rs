@@ -366,3 +366,31 @@ fn test_detach_preserves_snapped_virtual_value() {
     // virtual_value must be the snapped output (0.5), not the raw physical position (~0.53).
     assert_eq!(pot.current_output(), 0.5);
 }
+
+static CONFIG_PICKUP_WIDE: Config<u16, f32> = Config {
+    input_min: 0,
+    input_max: 1000,
+    output_min: 0.0,
+    output_max: 200.0,
+    hysteresis: HysteresisMode::None,
+    curve: ResponseCurve::Linear,
+    filter: NoiseFilter::None,
+    snap_zones: &[],
+    grab_mode: GrabMode::Pickup,
+};
+
+#[test]
+fn test_grab_mode_getters_use_output_space() {
+    let mut pot = PotHead::new(&CONFIG_PICKUP_WIDE).unwrap();
+
+    pot.set_virtual_value(150.0);
+    pot.process(250);
+    assert!(pot.is_waiting_for_grab());
+    assert_eq!(pot.current_output(), 150.0);
+    assert_eq!(pot.physical_position(), 50.0);
+
+    // A value read back from the pot can be written back unchanged.
+    pot.set_virtual_value(pot.current_output());
+    assert_eq!(pot.current_output(), 150.0);
+    assert_eq!(pot.process(250), 150.0);
+}
