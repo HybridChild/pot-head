@@ -3,7 +3,7 @@ use pot_head::{Config, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, Snap
 #[cfg(feature = "grab-mode")]
 use pot_head::GrabMode;
 
-static EMPTY_SNAP_ZONES: [SnapZone<f32>; 0] = [];
+static EMPTY_SNAP_ZONES: [SnapZone; 0] = [];
 
 #[test]
 fn test_u16_to_u16_normalization() {
@@ -12,7 +12,7 @@ fn test_u16_to_u16_normalization() {
         input_max: 4095_u16,
         output_min: 0_u16,
         output_max: 255_u16,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &EMPTY_SNAP_ZONES,
@@ -48,7 +48,7 @@ fn test_u16_to_f32_normalization() {
         input_max: 4095_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &EMPTY_SNAP_ZONES,
@@ -84,7 +84,7 @@ fn test_input_clamping() {
         input_max: 200_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &EMPTY_SNAP_ZONES,
@@ -111,7 +111,7 @@ fn test_inverted_output_range() {
         input_max: 100_u16,
         output_min: 1.0_f32,
         output_max: 0.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &EMPTY_SNAP_ZONES,
@@ -139,7 +139,7 @@ fn test_same_type_conversion() {
         input_max: 1.0_f32,
         output_min: 0.0_f32,
         output_max: 100.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &EMPTY_SNAP_ZONES,

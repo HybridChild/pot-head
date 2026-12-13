@@ -7,7 +7,7 @@ use pot_head::GrabMode;
 
 #[test]
 fn test_snap_zone_basic() {
-    static SNAP_ZONES: [SnapZone<f32>; 1] = [
+    static SNAP_ZONES: [SnapZone; 1] = [
         SnapZone::new(0.0, 0.05, SnapZoneType::Snap), // Snap to 0% within ±5%
     ];
 
@@ -16,7 +16,7 @@ fn test_snap_zone_basic() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &SNAP_ZONES,
@@ -44,7 +44,7 @@ fn test_snap_zone_basic() {
 
 #[test]
 fn test_multiple_snap_zones() {
-    static SNAP_ZONES: [SnapZone<f32>; 3] = [
+    static SNAP_ZONES: [SnapZone; 3] = [
         SnapZone::new(0.0, 0.02, SnapZoneType::Snap), // 0% ±2%
         SnapZone::new(0.5, 0.03, SnapZoneType::Snap), // 50% ±3%
         SnapZone::new(1.0, 0.02, SnapZoneType::Snap), // 100% ±2%
@@ -55,7 +55,7 @@ fn test_multiple_snap_zones() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &SNAP_ZONES,
@@ -81,7 +81,7 @@ fn test_multiple_snap_zones() {
 
 #[test]
 fn test_dead_zone_basic() {
-    static SNAP_ZONES: [SnapZone<f32>; 1] = [
+    static SNAP_ZONES: [SnapZone; 1] = [
         SnapZone::new(0.5, 0.05, SnapZoneType::Dead), // Dead zone at 50% ±5%
     ];
 
@@ -90,7 +90,7 @@ fn test_dead_zone_basic() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &SNAP_ZONES,
@@ -135,7 +135,7 @@ fn test_dead_zone_basic() {
 
 #[test]
 fn test_mixed_snap_and_dead_zones() {
-    static SNAP_ZONES: [SnapZone<f32>; 2] = [
+    static SNAP_ZONES: [SnapZone; 2] = [
         SnapZone::new(0.0, 0.05, SnapZoneType::Snap), // Snap to 0%
         SnapZone::new(0.5, 0.05, SnapZoneType::Dead), // Dead zone at 50%
     ];
@@ -145,7 +145,7 @@ fn test_mixed_snap_and_dead_zones() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &SNAP_ZONES,
@@ -178,7 +178,7 @@ fn test_mixed_snap_and_dead_zones() {
 #[test]
 fn test_overlapping_zones_first_match_wins() {
     // Intentional overlap: second zone is within first zone's range
-    static SNAP_ZONES: [SnapZone<f32>; 2] = [
+    static SNAP_ZONES: [SnapZone; 2] = [
         SnapZone::new(0.0, 0.1, SnapZoneType::Snap), // 0% ±10% (range: -0.1 to 0.1)
         SnapZone::new(0.05, 0.03, SnapZoneType::Snap), // 5% ±3% (range: 0.02 to 0.08, overlaps!)
     ];
@@ -188,7 +188,7 @@ fn test_overlapping_zones_first_match_wins() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &SNAP_ZONES,
@@ -209,14 +209,14 @@ fn test_overlapping_zones_first_match_wins() {
 
 #[test]
 fn test_empty_snap_zones() {
-    static SNAP_ZONES: [SnapZone<f32>; 0] = [];
+    static SNAP_ZONES: [SnapZone; 0] = [];
 
     static CONFIG: Config<u16, f32> = Config {
         input_min: 0_u16,
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &SNAP_ZONES,
@@ -234,7 +234,7 @@ fn test_empty_snap_zones() {
 
 #[test]
 fn test_snap_zone_validation_overlaps() {
-    static OVERLAPPING_ZONES: [SnapZone<f32>; 2] = [
+    static OVERLAPPING_ZONES: [SnapZone; 2] = [
         SnapZone::new(0.0, 0.1, SnapZoneType::Snap),
         SnapZone::new(0.05, 0.1, SnapZoneType::Snap), // Overlaps with first
     ];
@@ -244,7 +244,7 @@ fn test_snap_zone_validation_overlaps() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &OVERLAPPING_ZONES,
@@ -261,7 +261,7 @@ fn test_snap_zone_validation_overlaps() {
 
 #[test]
 fn test_snap_zone_validation_no_overlaps() {
-    static NON_OVERLAPPING_ZONES: [SnapZone<f32>; 3] = [
+    static NON_OVERLAPPING_ZONES: [SnapZone; 3] = [
         SnapZone::new(0.0, 0.02, SnapZoneType::Snap),
         SnapZone::new(0.5, 0.03, SnapZoneType::Snap),
         SnapZone::new(1.0, 0.02, SnapZoneType::Snap),
@@ -272,7 +272,7 @@ fn test_snap_zone_validation_no_overlaps() {
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
-        hysteresis: HysteresisMode::none(),
+        hysteresis: HysteresisMode::None,
         curve: ResponseCurve::Linear,
         filter: NoiseFilter::None,
         snap_zones: &NON_OVERLAPPING_ZONES,

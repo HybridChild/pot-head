@@ -5,14 +5,14 @@
 
 use pot_head::{Config, GrabMode, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, SnapZone};
 
-static EMPTY_SNAP_ZONES: [SnapZone<f32>; 0] = [];
+static EMPTY_SNAP_ZONES: [SnapZone; 0] = [];
 
 static NO_FILTER_CONFIG: Config<u16, u16> = Config {
     input_min: 0_u16,
     input_max: 4095_u16,
     output_min: 0_u16,
     output_max: 4095_u16,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::None,
     snap_zones: &EMPTY_SNAP_ZONES,
@@ -24,7 +24,7 @@ static MA_FILTER_CONFIG: Config<u16, u16, 5> = Config {
     input_max: 4095_u16,
     output_min: 0_u16,
     output_max: 4095_u16,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::MovingAverage,
     snap_zones: &EMPTY_SNAP_ZONES,
@@ -36,7 +36,7 @@ static EMA_FILTER_CONFIG: Config<u16, u16> = Config {
     input_max: 4095_u16,
     output_min: 0_u16,
     output_max: 4095_u16,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
     snap_zones: &EMPTY_SNAP_ZONES,

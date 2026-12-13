@@ -8,7 +8,7 @@ pub static BASELINE: Config<u16, f32> = Config {
     output_max: 1.0,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::None,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     snap_zones: &[],
     #[cfg(feature = "grab-mode")]
     grab_mode: GrabMode::None,
@@ -22,7 +22,7 @@ pub static WITH_EMA: Config<u16, f32> = Config {
     output_max: 1.0,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     snap_zones: &[],
     #[cfg(feature = "grab-mode")]
     grab_mode: GrabMode::None,
@@ -37,7 +37,7 @@ pub static WITH_LOG_CURVE: Config<u16, f32> = Config {
     output_max: 1.0,
     curve: ResponseCurve::Logarithmic,
     filter: NoiseFilter::None,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     snap_zones: &[],
     #[cfg(feature = "grab-mode")]
     grab_mode: GrabMode::None,
@@ -73,7 +73,7 @@ pub static MA_WINDOW_4: Config<u16, f32, 4> = Config {
     output_max: 1.0,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::MovingAverage,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     snap_zones: &[],
     #[cfg(feature = "grab-mode")]
     grab_mode: GrabMode::None,
@@ -88,7 +88,7 @@ pub static MA_WINDOW_16: Config<u16, f32, 16> = Config {
     output_max: 1.0,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::MovingAverage,
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     snap_zones: &[],
     #[cfg(feature = "grab-mode")]
     grab_mode: GrabMode::None,
@@ -102,7 +102,7 @@ pub static U16_TO_U16: Config<u16, u16> = Config {
     output_max: 1000,
     curve: ResponseCurve::Linear,
     filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
-    hysteresis: HysteresisMode::none(),
+    hysteresis: HysteresisMode::None,
     snap_zones: &[],
     #[cfg(feature = "grab-mode")]
     grab_mode: GrabMode::None,

@@ -139,7 +139,7 @@ hysteresis: HysteresisMode::SchmittTrigger {
 Disable hysteresis:
 
 ```rust
-hysteresis: HysteresisMode::none(),
+hysteresis: HysteresisMode::None,
 ```
 
 ## Snap Zones
