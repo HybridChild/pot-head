@@ -354,7 +354,6 @@ let output = pot.process(raw_adc);
 ```
 
 - Out-of-range inputs: Clamped to `[input_min, input_max]`
-- Numeric overflow: Wrapped in release, panics in debug
 - ADC glitches: Absorbed by clamping and filtering
 
 *No panics in release builds — embedded-friendly error handling.*
@@ -404,15 +403,3 @@ Provides: Linear curves, EMA filter, change threshold hysteresis, snap zones.
 - **RP2350 (M33F, with FPU)**: 0.86-2.28µs depending on features
 
 See [`../reports/rp2040_benchmarks.md`](../reports/rp2040_benchmarks.md) and [`../reports/rp2350_benchmarks.md`](../reports/rp2350_benchmarks.md) for detailed performance data.
-
-## Future Roadmap
-
-Deferred to Future Versions:
-
-1. **Builder API** - Fluent builder pattern for runtime configuration
-2. **Calibration API** - Runtime helpers for learning physical pot ranges and center positions
-3. **Advanced Grab Modes** - Scaling, threshold catch, takeover, timeout release
-4. **Detent Simulation** - Magnetic resistance around configured points
-5. **Advanced Noise Filters** - Median, Kalman-like, adaptive filtering
-6. **Response Curve Extensions** - Exponential, S-curve, custom lookup tables
-7. **Multi-Pot Features** - Ganging, master/slave relationships, crossfading
