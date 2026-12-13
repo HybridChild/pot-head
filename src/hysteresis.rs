@@ -13,10 +13,19 @@ pub enum HysteresisMode {
     None,
 
     /// Ignore changes smaller than threshold
-    ChangeThreshold { threshold: f32 },
+    ChangeThreshold {
+        /// Change, as a fraction of the output range, that the value must exceed to move the output.
+        threshold: f32,
+    },
 
-    /// Separate rising/falling thresholds to prevent boundary oscillation
-    SchmittTrigger { rising: f32, falling: f32 },
+    /// Separate rising/falling thresholds to prevent boundary oscillation.
+    /// The output takes only the values `rising` and `falling`, so the pot acts as a two-level switch.
+    SchmittTrigger {
+        /// Normalized level at or above which the output switches to `rising`.
+        rising: f32,
+        /// Normalized level at or below which the output switches to `falling`. Must be below `rising`.
+        falling: f32,
+    },
 }
 
 /// State for hysteresis processing
@@ -79,6 +88,7 @@ impl HysteresisMode {
         }
     }
 
+    /// Check the mode's own parameters: a Schmitt trigger needs `rising` above `falling`. `Config::validate` runs this check.
     pub fn validate(&self) -> Result<(), &'static str> {
         match self {
             HysteresisMode::None => Ok(()),
