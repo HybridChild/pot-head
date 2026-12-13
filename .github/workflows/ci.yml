@@ -39,8 +39,14 @@ jobs:
           path: target
           key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Run tests
-        run: cargo test --lib --no-default-features
+      - name: Run tests (no features)
+        run: cargo test --no-default-features
+
+      - name: Run tests (default features)
+        run: cargo test
+
+      - name: Run tests (all features)
+        run: cargo test --all-features
 
   clippy:
     name: Clippy
