@@ -62,7 +62,7 @@ grab-mode = []                # Pickup/PassThrough modes (~24-40 bytes)
 ```
 
 ### 5. Error Handling Strategy
-- **Const validation**: Catch config errors at compile time
+- **Runtime validation**: `PotHead::new` returns `Err(ConfigError)` for an invalid config
 - **Runtime clamping**: Gracefully handle ADC glitches
 - **Debug assertions**: Catch issues in development
 - **No panics in release**: Embedded-friendly
@@ -114,16 +114,8 @@ static VOLUME_CONFIG: Config<u16, f32> = Config {
     grab_mode: GrabMode::Pickup,
 };
 
-// Validate at compile time
-const _: () = {
-    match VOLUME_CONFIG.validate() {
-        Ok(()) => {},
-        Err(e) => panic!("{}", e),
-    }
-};
-
-// Create instance (only state in RAM)
-let mut pot = PotHead::new(&VOLUME_CONFIG);
+// Create instance (validates the config; only state in RAM)
+let mut pot = PotHead::new(&VOLUME_CONFIG)?;
 
 // In main loop:
 let volume: f32 = pot.process(adc_value);
@@ -147,7 +139,7 @@ let volume: f32 = pot.process(adc_value);
 
 **Key Design Decisions:**
 - Numeric type design (separate TIn/TOut) - eliminates wasteful conversions
-- Error handling strategy (const validation + runtime clamping) - zero overhead in release
+- Error handling strategy (validation in `PotHead::new` + runtime clamping) - zero overhead in `process()`
 - Feature gating details - compile-time optimization
 - Grab mode implementations - Pickup and PassThrough for parameter automation
 - Overlapping snap zones behavior - first match wins (priority by order)

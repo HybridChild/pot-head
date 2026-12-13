@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hysteresis modes: Schmitt Trigger and Change Threshold
 - Snap zones and dead zones for flexible control configuration
 - Grab modes: Pickup and PassThrough (requires `grab-mode` feature)
-- Static ROM configuration pattern with compile-time validation
+- Static ROM configuration pattern, validated by `PotHead::new`
 - Feature flags: `std-math` (default), `moving-average`, `grab-mode` (default)
 - Comprehensive test suite with unit and integration tests
 - Interactive terminal example demonstrating all features
