@@ -58,7 +58,7 @@ pub enum NoiseFilter {
 
 impl NoiseFilter {
     /// Check the filter's own parameters. `Config::validate` also checks the moving-average window.
-    pub const fn validate(&self) -> Result<(), &'static str> {
+    pub(crate) const fn validate(&self) -> Result<(), &'static str> {
         match self {
             NoiseFilter::None => Ok(()),
 

@@ -89,7 +89,7 @@ impl HysteresisMode {
     }
 
     /// Check the mode's own parameters: a Schmitt trigger needs `rising` above `falling`. `Config::validate` runs this check.
-    pub fn validate(&self) -> Result<(), &'static str> {
+    pub(crate) fn validate(&self) -> Result<(), &'static str> {
         match self {
             HysteresisMode::None => Ok(()),
 
