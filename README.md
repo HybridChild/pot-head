@@ -60,16 +60,16 @@ Input (TIn)
 
 ```toml
 [dependencies]
-pot-head = "0.1"
+pot-head = "0.2"
 
 # Optional features
-pot-head = { version = "0.1", features = ["std-math", "moving-average", "grab-mode"] }
+pot-head = { version = "0.2", features = ["std-math", "moving-average", "grab-mode"] }
 ```
 
 ### Example - Logarithmic Volume Control
 
 ```rust
-use pot_head::{PotHead, Config, ResponseCurve, NoiseFilter, HysteresisMode, SnapZone, SnapZoneType};
+use pot_head::{Config, GrabMode, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, SnapZone, SnapZoneType};
 
 // Define static configuration (stored in flash)
 static VOLUME_CONFIG: Config<u16, f32> = Config {
@@ -80,9 +80,10 @@ static VOLUME_CONFIG: Config<u16, f32> = Config {
     curve: ResponseCurve::Logarithmic,  // Requires 'std-math' feature
     filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
     hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.01 },  // 1% threshold
+    // Snap zones act on the normalized 0.0-1.0 curve output, not on the dB value
     snap_zones: &[
-        SnapZone::new(-60.0, 0.02, SnapZoneType::Snap),  // Snap to min below 2%
-        SnapZone::new(0.0, 0.02, SnapZoneType::Snap),    // Snap to max above 98%
+        SnapZone::new(0.0, 0.02, SnapZoneType::Snap),  // 0.00-0.02 snaps to -60dB
+        SnapZone::new(1.0, 0.02, SnapZoneType::Snap),  // 0.98-1.00 snaps to 0dB
     ],
     grab_mode: GrabMode::PassThrough,
 };
@@ -96,7 +97,7 @@ const _: () = {
 };
 
 // Create potentiometer instance from static config
-let mut volume_pot = PotHead::new(&VOLUME_CONFIG);
+let mut volume_pot = PotHead::new(&VOLUME_CONFIG).expect("valid volume config");
 
 // In your main loop:
 loop {
