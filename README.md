@@ -105,6 +105,7 @@ loop {
 ## Documentation
 
 - **[FEATURES.md](docs/FEATURES.md)** - Complete feature reference with usage examples
+- **[DESIGN.md](docs/DESIGN.md)** - Why the pipeline and the API are shaped as they are
 - **[Interactive Example](examples/interactive/README.md)** - Full working demonstration (terminal-based)
 - **`cargo doc --open`** - API documentation
 

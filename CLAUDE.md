@@ -10,11 +10,14 @@ Each fact has one home. Correct it there rather than restating it elsewhere, thi
 |--------|-------|----------------|
 | [README.md](README.md) | Getting started, headline numbers | |
 | [docs/FEATURES.md](docs/FEATURES.md) | How the API is used | writing example or user-facing code |
+| [docs/DESIGN.md](docs/DESIGN.md) | Why the pipeline and the API are shaped as they are, non-goals, and traps | changing the pipeline, a stage or the configuration |
 | rustdoc | The reason behind a single declaration | changing that declaration |
 | `reports/` | Measured struct sizes, flash size and `process()` cycles | making a performance claim |
 | [CHANGELOG.md](CHANGELOG.md) | User-visible changes per release, in Keep a Changelog format | finishing a user-visible change |
 
 ## Invariants of `src/`
+
+DESIGN.md gives the reasons behind the pipeline order, the normalized space, the sample-counted filters and the shared configuration.
 
 - `no_std` with no heap and no `unsafe`. `num-traits` (for `AsPrimitive`) is the only unconditional dependency; `libm` sits behind `std-math` and `heapless` behind `moving-average`. Feature-gate only dependency-driven code and grab mode, and give any new dependency its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
