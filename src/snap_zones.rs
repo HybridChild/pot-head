@@ -35,7 +35,7 @@ where
     }
 
     /// Check if value falls within this zone's range (target ± threshold)
-    pub fn contains(&self, value: T) -> bool {
+    pub(crate) fn contains(&self, value: T) -> bool {
         let min = self.target - self.threshold;
         let max = self.target + self.threshold;
         value >= min && value <= max
@@ -43,7 +43,7 @@ where
 
     /// Apply this zone's behavior to the input value.
     /// Assumes value is within the zone (call contains() first).
-    pub fn apply(&self, _value: T, last_output: T) -> T {
+    pub(crate) fn apply(&self, _value: T, last_output: T) -> T {
         match self.zone_type {
             SnapZoneType::Snap => self.target,
             SnapZoneType::Dead => last_output,

@@ -16,7 +16,7 @@ cargo run --release > ../../reports/sizeof_report.md
 
 ## What It Measures
 
-- **Component sizes**: Config, State, and PotHead for common type combinations
+- **Component sizes**: Config and PotHead for common type combinations
 - **Filter impact**: RAM overhead of different filters
 - **Feature flag impact**: Size differences between minimal/default/full features
 - **Common configurations**: Real-world usage scenarios
@@ -33,5 +33,5 @@ Generates a markdown report showing:
 
 - The tool measures sizes as built with the features specified in its Cargo.toml
 - To see different feature combinations, modify the `pot-head` dependency features
-- State<f32> size is constant regardless of TIn/TOut (pot-head normalizes internally)
-- Config struct lives in Flash (ROM), only State consumes RAM at runtime
+- PotHead size is constant regardless of TIn/TOut (pot-head normalizes internally); only the moving-average window `W` changes it
+- Config struct lives in Flash (ROM), only PotHead consumes RAM at runtime

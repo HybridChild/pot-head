@@ -2,7 +2,7 @@
 ///
 /// Keeps a running sum, so a call costs the same whatever `W` is, except that each time the buffer wraps the sum is recomputed from the buffer. Without that, `f32` rounding in the running sum accumulates without bound.
 #[derive(Debug, Clone)]
-pub struct MovingAvgFilter<const W: usize> {
+pub(crate) struct MovingAvgFilter<const W: usize> {
     buffer: [f32; W],
     sum: f32,
     index: usize,
@@ -42,11 +42,6 @@ impl<const W: usize> MovingAvgFilter<W> {
         }
 
         self.sum / self.count as f32
-    }
-
-    /// Reset filter state
-    pub fn reset(&mut self) {
-        *self = Self::new();
     }
 }
 
@@ -109,20 +104,6 @@ mod tests {
     }
 
     #[test]
-    fn reset_clears_buffer() {
-        let mut filter = MovingAvgFilter::<3>::new();
-
-        filter.apply(5.0);
-        filter.apply(5.0);
-        filter.apply(5.0);
-
-        filter.reset();
-
-        // After reset, first sample should return itself
-        assert_eq!(filter.apply(1.0), 1.0);
-    }
-
-    #[test]
     fn running_sum_does_not_drift() {
         let mut filter = MovingAvgFilter::<4>::new();
 
@@ -137,5 +118,70 @@ mod tests {
 
         let exact = window.iter().sum::<f32>() / 4.0;
         assert!((last - exact).abs() < 1e-6, "{last} vs {exact}");
+    }
+
+    #[test]
+    fn averages_samples_received_until_full() {
+        let mut filter = MovingAvgFilter::<4>::new();
+
+        assert_eq!(filter.apply(1.0), 1.0);
+        assert_eq!(filter.apply(2.0), 1.5);
+        assert_eq!(filter.apply(3.0), 2.0);
+        assert_eq!(filter.apply(4.0), 2.5);
+    }
+
+    #[test]
+    fn window_slides() {
+        let mut filter = MovingAvgFilter::<3>::new();
+
+        filter.apply(1.0);
+        filter.apply(2.0);
+        filter.apply(3.0);
+
+        // Buffer: [6.0, 2.0, 3.0]
+        let out1 = filter.apply(6.0);
+        assert!((out1 - 3.666666).abs() < 0.001);
+
+        // Buffer: [6.0, 9.0, 3.0]
+        let out2 = filter.apply(9.0);
+        assert!((out2 - 6.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn constant_input() {
+        let mut filter = MovingAvgFilter::<5>::new();
+
+        for _ in 0..10 {
+            let out = filter.apply(0.42);
+            assert!((out - 0.42).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn filters_spike() {
+        let mut filter = MovingAvgFilter::<5>::new();
+
+        for _ in 0..4 {
+            filter.apply(1.0);
+        }
+
+        // Buffer: [1.0, 1.0, 1.0, 1.0, 5.0]
+        let out = filter.apply(5.0);
+        assert!((out - 1.8).abs() < 0.001);
+    }
+
+    #[test]
+    fn step_response() {
+        let mut filter = MovingAvgFilter::<4>::new();
+
+        for _ in 0..4 {
+            filter.apply(0.0);
+        }
+
+        // Step from 0.0 to 1.0
+        assert!((filter.apply(1.0) - 0.25).abs() < 0.001);
+        assert!((filter.apply(1.0) - 0.5).abs() < 0.001);
+        assert!((filter.apply(1.0) - 0.75).abs() < 0.001);
+        assert!((filter.apply(1.0) - 1.0).abs() < 0.001);
     }
 }

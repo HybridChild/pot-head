@@ -42,7 +42,6 @@ SIZE_CONFIG_U8_F32=$(parse_le32 "${HEX_ARRAY[2]}")
 SIZE_POTHEAD_U16_F32=$(parse_le32 "${HEX_ARRAY[3]}")
 SIZE_POTHEAD_U16_U16=$(parse_le32 "${HEX_ARRAY[4]}")
 SIZE_POTHEAD_U8_F32=$(parse_le32 "${HEX_ARRAY[5]}")
-SIZE_STATE_F32=$(parse_le32 "${HEX_ARRAY[6]}")
 
 # Map target to description
 case "$TARGET" in
@@ -82,7 +81,6 @@ cat > "$REPORT_FILE" << EOF
 | Config<u16, f32> | $SIZE_CONFIG_U16_F32 |
 | Config<u16, u16> | $SIZE_CONFIG_U16_U16 |
 | Config<u8, f32> | $SIZE_CONFIG_U8_F32 |
-| State<f32> | $SIZE_STATE_F32 |
 | PotHead<u16, f32> | $SIZE_POTHEAD_U16_F32 |
 | PotHead<u16, u16> | $SIZE_POTHEAD_U16_U16 |
 | PotHead<u8, f32> | $SIZE_POTHEAD_U8_F32 |
@@ -100,8 +98,7 @@ Real-world embedded usage scenarios:
 ## Summary
 
 - **Config storage** (flash): $(($SIZE_CONFIG_U16_F32))-$(($SIZE_CONFIG_U16_F32)) bytes (depends on type parameters)
-- **Runtime state** (RAM): $SIZE_STATE_F32 bytes per instance
-- **Typical usage**: ~$SIZE_POTHEAD_U16_F32 bytes total per potentiometer
+- **Runtime state** (RAM): ~$SIZE_POTHEAD_U16_F32 bytes per \`PotHead\`, a reference to its config plus its state
 
 These measurements are for **$TARGET_DESC** and represent actual embedded target sizes.
 

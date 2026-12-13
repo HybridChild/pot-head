@@ -6,14 +6,14 @@ mod ema;
 #[cfg(feature = "moving-average")]
 mod moving_avg;
 
-pub use ema::EmaFilter;
+use ema::EmaFilter;
 
 #[cfg(feature = "moving-average")]
-pub use moving_avg::MovingAvgFilter;
+use moving_avg::MovingAvgFilter;
 
 /// Runtime state of the configured noise filter.
 #[derive(Debug, Clone)]
-pub enum FilterState<const W: usize> {
+pub(crate) enum FilterState<const W: usize> {
     /// No filter configured
     None,
     /// Exponential moving average state
@@ -67,5 +67,38 @@ impl NoiseFilter {
             #[cfg(feature = "moving-average")]
             NoiseFilter::MovingAverage => Ok(()),
         }
+    }
+}
+
+#[cfg(all(test, feature = "moving-average"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_smooth_noise() {
+        let mut ema = EmaFilter::new();
+        let mut ma = MovingAvgFilter::<5>::new();
+
+        let noisy = [1.0, 1.1, 0.9, 1.05, 0.95, 1.0];
+
+        let ema_outputs = noisy.map(|x| ema.apply(x, 0.3));
+        let ma_outputs = noisy.map(|x| ma.apply(x));
+
+        assert!(ema_outputs.iter().all(|&x| (0.9..=1.1).contains(&x)));
+        assert!(ma_outputs.iter().all(|&x| (0.9..=1.1).contains(&x)));
+    }
+
+    #[test]
+    fn ema_responds_faster_than_ma() {
+        let mut ema = EmaFilter::new();
+        let mut ma = MovingAvgFilter::<8>::new();
+
+        ema.apply(0.0, 0.5);
+        for _ in 0..8 {
+            ma.apply(0.0);
+        }
+
+        // Step to 1.0: EMA with alpha 0.5 responds faster than an 8-sample window
+        assert!(ema.apply(1.0, 0.5) > ma.apply(1.0));
     }
 }

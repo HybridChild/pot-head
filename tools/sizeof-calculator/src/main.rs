@@ -29,10 +29,7 @@ fn component_sizes() {
     println!("| Config<u16, u16> | {} |", size_of::<Config<u16, u16>>());
     println!("| Config<u8, f32> | {} |", size_of::<Config<u8, f32>>());
 
-    // State sizes (note: State uses f32 internally regardless of TIn/TOut)
-    println!("| State<f32> | {} |", size_of::<State<f32>>());
-
-    // PotHead sizes (Config + State)
+    // PotHead sizes (a reference to its Config plus its runtime state)
     println!("| PotHead<u16, f32> | {} |", size_of::<PotHead<u16, f32>>());
     println!("| PotHead<u16, u16> | {} |", size_of::<PotHead<u16, u16>>());
     println!("| PotHead<u8, f32> | {} |", size_of::<PotHead<u8, f32>>());
@@ -41,34 +38,35 @@ fn component_sizes() {
 
 fn filter_comparison() {
     println!("## Filter Impact on RAM\n");
-    println!("Understanding filter overhead:\n");
-    println!("| Filter | State<f32> Size | RAM Overhead |");
-    println!("|--------|-----------------|--------------|");
-
-    let base_size = size_of::<State<f32>>();
-
-    // Note: State size includes space for all possible filters due to struct layout
-    // The actual overhead is from the filter's internal state being populated
-    println!("| None | {} bytes | baseline |", base_size);
-    println!("| EMA | {} bytes | ~8 bytes* |", base_size);
+    println!("| Filter | PotHead<u16, f32, W> Size |");
+    println!("|--------|---------------------------|");
+    println!("| None or EMA | {} bytes |", size_of::<PotHead<u16, f32>>());
 
     #[cfg(feature = "moving-average")]
     {
-        println!("| MovingAverage(4) | {} bytes | ~32 bytes* |", base_size);
-        println!("| MovingAverage(8) | {} bytes | ~48 bytes* |", base_size);
-        println!("| MovingAverage(16) | {} bytes | ~80 bytes* |", base_size);
-        println!("| MovingAverage(32) | {} bytes | ~144 bytes* |", base_size);
-        println!();
-        println!("*Note: Moving average overhead scales with window size (4 bytes per sample).");
         println!(
-            "The actual State struct size is constant but includes space for the largest buffer.\n"
+            "| MovingAverage, W = 4 | {} bytes |",
+            size_of::<PotHead<u16, f32, 4>>()
         );
+        println!(
+            "| MovingAverage, W = 8 | {} bytes |",
+            size_of::<PotHead<u16, f32, 8>>()
+        );
+        println!(
+            "| MovingAverage, W = 16 | {} bytes |",
+            size_of::<PotHead<u16, f32, 16>>()
+        );
+        println!(
+            "| MovingAverage, W = 32 | {} bytes |",
+            size_of::<PotHead<u16, f32, 32>>()
+        );
+        println!();
+        println!("The moving-average buffer adds 4 bytes per sample of the window `W`.\n");
     }
 
     #[cfg(not(feature = "moving-average"))]
     {
         println!();
-        println!("*Note: EMA filter adds ~8 bytes of initialized state (f32 + bool).");
         println!(
             "Moving average feature is not enabled - add `--features moving-average` to see MovingAverage sizes.\n"
         );
@@ -77,14 +75,13 @@ fn filter_comparison() {
 
 fn feature_comparison() {
     println!("## Feature Flag Impact\n");
-    println!("Comparing Config + State sizes with different feature combinations:\n");
+    println!("Comparing Config and PotHead sizes with different feature combinations:\n");
 
-    println!("| Features | Config<u16,f32> | State<f32> | PotHead<u16,f32> |");
-    println!("|----------|-----------------|------------|------------------|");
+    println!("| Features | Config<u16,f32> | PotHead<u16,f32> |");
+    println!("|----------|-----------------|------------------|");
 
     // Current build (all features in Cargo.toml)
     let config_size = size_of::<Config<u16, f32>>();
-    let state_size = size_of::<State<f32>>();
     let pothead_size = size_of::<PotHead<u16, f32>>();
 
     #[cfg(all(
@@ -93,8 +90,8 @@ fn feature_comparison() {
         feature = "moving-average"
     ))]
     println!(
-        "| full (current build) | {} | {} | {} |",
-        config_size, state_size, pothead_size
+        "| full (current build) | {} | {} |",
+        config_size, pothead_size
     );
 
     #[cfg(all(
@@ -103,8 +100,8 @@ fn feature_comparison() {
         not(feature = "moving-average")
     ))]
     println!(
-        "| default (current build) | {} | {} | {} |",
-        config_size, state_size, pothead_size
+        "| default (current build) | {} | {} |",
+        config_size, pothead_size
     );
 
     #[cfg(all(
@@ -113,8 +110,8 @@ fn feature_comparison() {
         not(feature = "moving-average")
     ))]
     println!(
-        "| minimal (current build) | {} | {} | {} |",
-        config_size, state_size, pothead_size
+        "| minimal (current build) | {} | {} |",
+        config_size, pothead_size
     );
 
     println!();

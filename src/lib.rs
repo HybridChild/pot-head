@@ -14,10 +14,9 @@ pub mod grab_mode;
 pub use config::{Config, ConfigError};
 pub use curves::ResponseCurve;
 pub use filters::NoiseFilter;
-pub use hysteresis::{HysteresisMode, HysteresisState, SchmittState};
+pub use hysteresis::HysteresisMode;
 pub use pothead::PotHead;
 pub use snap_zones::{SnapZone, SnapZoneType};
-pub use state::State;
 
 #[cfg(feature = "grab-mode")]
 pub use grab_mode::GrabMode;
