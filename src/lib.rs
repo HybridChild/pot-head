@@ -32,6 +32,7 @@
 //! | `moving-average` | no | `NoiseFilter::MovingAverage` |
 
 #![no_std]
+#![warn(missing_docs)]
 
 mod config;
 mod curves;
