@@ -74,7 +74,7 @@ filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
 - Lower values = more smoothing, less responsive
 - Higher values = less smoothing, more responsive
 
-*RAM cost: 4 bytes per pot. Always available.*
+*RAM cost: 8 bytes per pot. Always available.*
 
 ### Moving Average
 
@@ -87,7 +87,7 @@ filter: NoiseFilter::MovingAverage { window_size: 8 },
 - `window_size`: Number of samples to average (1-32)
 - Predictable lag, consistent smoothing
 
-*RAM cost: `window_size` × 4 bytes per pot. Requires `moving-average` feature.*
+*RAM cost: 148 bytes per pot (a fixed 32-sample buffer) whatever the `window_size`, reserved by every pot once the feature is enabled. Requires `moving-average` feature.*
 
 ### No Filter
 
@@ -293,7 +293,7 @@ if pot.is_waiting_for_grab() {
 }
 ```
 
-*Requires `grab-mode` feature. Adds ~24-40 bytes RAM per pot depending on output type.*
+*Requires `grab-mode` feature. Adds 16 bytes RAM per pot.*
 
 ## Static ROM Configuration
 
