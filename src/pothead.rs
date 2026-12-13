@@ -189,21 +189,21 @@ where
         }
     }
 
-    /// Returns the current physical input position in normalized 0.0..1.0 range.
+    /// Returns the current physical input position, in the same output space as `process()` returns.
     /// Useful for UI display when grab mode is active.
     ///
     /// This always reflects where the pot physically is (after normalize→filter→curve→hysteresis),
     /// but BEFORE virtual modifications like snap zones and grab mode logic.
     #[cfg(feature = "grab-mode")]
-    pub fn physical_position(&self) -> f32 {
-        self.state.physical_position
+    pub fn physical_position(&self) -> TOut {
+        self.denormalize_output(self.state.physical_position)
     }
 
-    /// Returns the current output value in normalized 0.0..1.0 range without updating state.
+    /// Returns the current output value, in the same output space as `process()` returns, without updating state.
     /// Useful for reading the locked virtual value in grab mode.
     #[cfg(feature = "grab-mode")]
-    pub fn current_output(&self) -> f32 {
-        self.state.virtual_value
+    pub fn current_output(&self) -> TOut {
+        self.denormalize_output(self.state.virtual_value)
     }
 
     /// Returns true if grab mode is active but not yet grabbed.

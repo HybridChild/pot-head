@@ -37,7 +37,6 @@ FEATURES.md is the reference. The mistakes most easily made:
 - Snap zones are checked in order and the first match wins. Overlaps are allowed unless the application calls `validate_snap_zones()`. A `Snap` zone outputs its target; a `Dead` zone holds the last output.
 - `HysteresisMode::SchmittTrigger` outputs only `rising` or `falling`, turning the pot into a two-level switch. For a continuous value with less jitter, use `ChangeThreshold`.
 - EMA `alpha` and the moving-average window act per call, so calling `process()` at a different rate changes the smoothing time.
-- `set_virtual_value` takes `TOut`, but `current_output()` and `physical_position()` return normalized `f32`.
 - When one physical pot switches between parameters, call `detach()` on the outgoing pot and `attach(current_input)` on the incoming one. `set_virtual_value` alone leaves the EMA state stale, and its ramp toward the new position can fake a `PassThrough` grab.
 - The `grab_mode` field exists only with the `grab-mode` feature, and `ResponseCurve::Logarithmic` only with `std-math`. A `Config` literal naming either does not compile without that feature.
 - The moving-average window is `Config`'s third type parameter, `W`, so a moving-average config is `Config<u16, f32, 8>` with `filter: NoiseFilter::MovingAverage`. `W` must be 0 for any other filter, or `new` returns `InvalidFilter`.

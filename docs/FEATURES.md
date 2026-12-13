@@ -282,7 +282,7 @@ For automation on an already-active pot, use `set_virtual_value` directly — th
 
 ### UI Support
 
-Query physical position during grab mode for dual-state display:
+Query physical position during grab mode for dual-state display. Both values are in output units, like `process()` returns and `set_virtual_value` takes:
 
 ```rust
 let output = pot.process(raw_adc);
