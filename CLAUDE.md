@@ -58,7 +58,7 @@ Quote numbers from `reports/` rather than estimating, and measure on a non-FPU t
 
 ## Commands
 
-`scripts/ci-local` checks formatting for the library, examples and tools; runs clippy with no and with all features, the tests and the docs; and builds `no_std` for thumbv6m and thumbv7em with each feature, and the examples. It skips the binary analyzer, which CI runs as its own workflow. Run it before committing.
+`scripts/ci-local` checks formatting for the library, examples and tools; runs clippy with no and with all features, the tests with no, default and all features, and the docs; and builds `no_std` for thumbv6m and thumbv7em with each feature, and the examples. It skips the binary analyzer, which CI runs as its own workflow. Run it before committing.
 
 ```bash
 cargo test --all-features
