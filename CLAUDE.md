@@ -135,7 +135,6 @@ let volume: f32 = pot.process(adc_value);
 - Complete feature reference for users
 - Usage examples for all features
 - Configuration patterns
-- Future roadmap
 
 **Key Design Decisions:**
 - Numeric type design (separate TIn/TOut) - eliminates wasteful conversions
