@@ -1,171 +1,83 @@
-# pot-head Development Guide
+# CLAUDE.md
 
-## What pot-head Does
+**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values: it normalizes, filters, shapes, applies hysteresis, snap zones and grab modes, and returns the result. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
 
-Transforms raw ADC values into clean, processed output values:
-```
-Raw ADC Value → pot-head Processing → Clean Output Value
-```
+## Where Things Are Explained
 
-**Core Features (v0.1):**
-- Linear and logarithmic response curves
-- EMA and moving average noise filters
-- Schmitt trigger and change threshold hysteresis
-- Snap and dead zones
-- Pickup and PassThrough grab modes
+Each fact has one home. Correct it there rather than restating it elsewhere, this file included.
 
-## Project Structure
+| Source | Holds | Read it before |
+|--------|-------|----------------|
+| [README.md](README.md) | Getting started, headline numbers | |
+| [docs/FEATURES.md](docs/FEATURES.md) | How the API is used | writing example or user-facing code |
+| rustdoc | The reason behind a single declaration | changing that declaration |
+| `reports/` | Measured struct sizes, flash size and `process()` cycles | making a performance claim |
+| [CHANGELOG.md](CHANGELOG.md) | User-visible changes per release, in Keep a Changelog format | finishing a user-visible change |
 
-```
-pot-head/
-├── src/
-│   ├── lib.rs              # Main library entry point
-│   ├── config.rs           # Configuration types (Config)
-│   ├── state.rs            # Runtime state management
-│   ├── pothead.rs          # Core PotHead implementation
-│   ├── filters/            # Noise filtering implementations
-│   ├── curves/             # Response curve implementations
-│   ├── hysteresis/         # Hysteresis mode implementations
-│   ├── snap_zones/         # Snap zone implementations
-│   └── grab_mode/          # Grab mode implementations
-├── docs/
-│   └── FEATURES.md         # User-facing feature documentation
-├── examples/               # Usage examples and demonstrations
-└── tests/                  # Integration tests
-```
+## Invariants of `src/`
 
-## Key Design Principles
+- `no_std` with no heap and no `unsafe`. `num-traits` (for `AsPrimitive`) is the only unconditional dependency; `libm` sits behind `std-math` and `heapless` behind `moving-average`. Feature-gate only dependency-driven code and grab mode, and give any new dependency its own feature.
+- No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
+- The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
+- The pipeline order is fixed: normalize → filter → curve → hysteresis → snap zones → grab mode → denormalize. Every stage between normalize and denormalize takes and returns an `f32` in 0.0–1.0; only those two touch `TIn` and `TOut`.
+- Configured values inside the pipeline (snap-zone targets and widths, hysteresis thresholds, the grab-mode virtual value) are in that normalized space. Snap zones and hysteresis see the value after the curve.
+- `PotHead::new` validates the configuration and returns `Err(ConfigError)`. After that, `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
+- `process()` allocates nothing, and its cost is bounded by the configuration: the number of snap zones and the moving-average window.
+- Filters count samples, not time: `process()` takes no timestamp.
 
-### 1. No I/O, Pure Math
-This library does NO hardware interaction. It's a pure transformation function. Users handle ADC reads and apply the library's processing.
+## Writing Code Against the API
 
-### 2. Dual Type Parameters
-```rust
-PotHead<TIn, TOut = TIn>
-```
-- `TIn`: Input type (typically ADC integer like `u16`)
-- `TOut`: Output type (often normalized `f32` or application-specific)
-- Default `TOut = TIn` for same-type cases
+FEATURES.md is the reference. The mistakes most easily made:
 
-### 3. Static ROM Configuration (v0.1)
-v0.1 uses static ROM configuration exclusively:
-- **Static ROM config** (config in flash, minimal RAM)
-- **Builder pattern** deferred to v0.2+ (alongside calibration features)
+- Snap zones and hysteresis thresholds are normalized, not in output units. `SnapZone::new(1.0, 0.02, …)` is the top of the range whatever `output_max` is. Through a logarithmic curve, 0.02 at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.3%.
+- `PotHead::new` returns a `Result`; nothing validates a `Config` at compile time.
+- Snap zones are checked in order and the first match wins. Overlaps are allowed unless the application calls `validate_snap_zones()`. A `Snap` zone outputs its target; a `Dead` zone holds the last output.
+- `HysteresisMode::SchmittTrigger` outputs only `rising` or `falling`, turning the pot into a two-level switch. For a continuous value with less jitter, use `ChangeThreshold`.
+- EMA `alpha` and the moving-average `window_size` act per call, so calling `process()` at a different rate changes the smoothing time.
+- `set_virtual_value` takes `TOut`, but `current_output()` and `physical_position()` return normalized `f32`.
+- When one physical pot switches between parameters, call `detach()` on the outgoing pot and `attach(current_input)` on the incoming one. `set_virtual_value` alone leaves the EMA state stale, and its ramp toward the new position can fake a `PassThrough` grab.
+- The `grab_mode` field exists only with the `grab-mode` feature, and `ResponseCurve::Logarithmic` only with `std-math`. A `Config` literal naming either does not compile without that feature.
+- Enabling `moving-average` adds 148 bytes to every pot, whichever filter it uses.
 
-### 4. Feature-Gated Compilation
-Three meaningful features control dependencies and optional functionality:
-```toml
-default = ["std-math", "grab-mode"]
-std-math = ["libm"]           # Logarithmic curves
-moving-average = ["heapless"] # Moving average filter
-grab-mode = []                # Pickup/PassThrough modes (~24-40 bytes)
-```
+## Performance Guidance
 
-### 5. Error Handling Strategy
-- **Runtime validation**: `PotHead::new` returns `Err(ConfigError)` for an invalid config
-- **Runtime clamping**: Gracefully handle ADC glitches
-- **Debug assertions**: Catch issues in development
-- **No panics in release**: Embedded-friendly
+Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
-## Implementation Guidelines
+- Without an FPU every stage is soft-float. A linear map with no filter costs about 1100 cycles on RP2040 against 128 on RP2350.
+- The logarithmic curve is the most expensive stage: about 2900 cycles on RP2040 (140 on RP2350). EMA adds about 470 (22 on RP2350).
+- The moving average grows with its window, by about 120 cycles per sample on RP2040 (3 on RP2350).
 
-### Code Organization
-- Each major feature in its own module
-- Feature-gate only dependency-driven code (libm, heapless) and grab-mode
-- Keep processing pipeline in `PotHead::process()` clean and linear
+## Testing
 
-### Processing Pipeline
-```rust
-Input (TIn)
-  → Normalize (f32)
-  → Filter
-  → Curve
-  → Snap Zones
-  → Grab Mode
-  → Denormalize (TOut)
-  → Output (TOut)
+- Unit tests sit in `#[cfg(test)]` modules beside the code in `src/`. `tests/` exercises the library through its public API, one file per area.
+- Gate a test on the features it needs with `#[cfg(feature = "...")]`, so the suite passes both with `--no-default-features` and with `--all-features`. Run both.
+- New behavior needs tests.
+
+## Commands
+
+`scripts/ci-local` checks formatting for the library, examples and tools; runs clippy with no and with all features, the tests and the docs; and builds `no_std` for thumbv6m and thumbv7em with each feature, and the examples. It skips the binary analyzer, which CI runs as its own workflow. Run it before committing.
+
+```bash
+cargo test --all-features
+cargo test --no-default-features
+cargo clippy --lib --all-features -- -D warnings
+cargo fmt
 ```
 
-### Performance Requirements
-- `process()` called in tight loops (1-10ms intervals)
-- Zero allocations (stack only)
-- Minimal branching in hot path
-- All processing modes compiled in by default (minimal overhead)
+The examples under `examples/` and the tools under `tools/` are separate crates. `tools/benchmark` measures `process()` cycles on RP2040 and RP2350, `tools/binary-analyzer` measures flash size and `tools/sizeof-calculator` measures struct sizes; each has a README.
 
-### Testing Strategy
-- Unit tests for each module
-- Integration tests for full pipeline
-- Property-based tests for numeric edge cases
-- Example programs demonstrating common use cases
+## Documentation Standards
 
-## Common Patterns
+- Every public item needs a doc comment, and a feature-gated item names its feature.
+- Concise and technical: brief doc comments, tables and lists over prose, and the performance implications for embedded users.
+- Document what exists, not what might.
+- A user-facing change updates FEATURES.md, and a new feature is demonstrated in `examples/interactive`.
+- Write each markdown paragraph as one line and let editors soft-wrap it. Hard wrapping makes every one-word edit reflow the rest of the paragraph.
 
-### Static ROM Config Example (v0.1)
-```rust
-static VOLUME_CONFIG: Config<u16, f32> = Config {
-    input_min: 0,
-    input_max: 4095,
-    output_min: 0.0,
-    output_max: 1.0,
-    curve: ResponseCurve::Logarithmic,
-    filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
-    hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.05 },
-    snap_zones: &[SnapZone::new(0.0, 0.02, SnapZoneType::Snap)],
-    grab_mode: GrabMode::Pickup,
-};
+## Terminology
 
-// Create instance (validates the config; only state in RAM)
-let mut pot = PotHead::new(&VOLUME_CONFIG)?;
-
-// In main loop:
-let volume: f32 = pot.process(adc_value);
-```
-
-## Documentation Requirements
-
-- All public APIs need doc comments
-- Feature-gated items should document the required feature (std-math, moving-average, grab-mode)
-- Demonstrate common use cases in interactive example
-- Safety notes for `unsafe` code (if any)
-- Performance characteristics (especially for filters)
-
-## Reference Documentation
-
-**Feature Documentation:** `docs/FEATURES.md`
-- Complete feature reference for users
-- Usage examples for all features
-- Configuration patterns
-
-**Key Design Decisions:**
-- Numeric type design (separate TIn/TOut) - eliminates wasteful conversions
-- Error handling strategy (validation in `PotHead::new` + runtime clamping) - zero overhead in `process()`
-- Feature gating details - compile-time optimization
-- Grab mode implementations - Pickup and PassThrough for parameter automation
-- Overlapping snap zones behavior - first match wins (priority by order)
-- Static ROM configuration (v0.1) - builder API deferred to v0.2+
-
-## Development Workflow
-
-1. **Understand the architecture** - Review `FEATURES.md` and existing implementation
-2. **Implement features incrementally** - One feature module at a time
-3. **Test as you go** - Unit tests for each module
-4. **Update examples** - Demonstrate new features in interactive example
-5. **Lean and clean documentation** - Brief API docs. No verbose doc comments
-6. **Update FEATURES.md** - Document user-facing changes
-
-## Adding New Features
-
-When adding new features:
-1. Consider if the change affects existing design decisions
-2. Update both implementation and documentation together
-3. Add feature flag if it introduces new dependencies
-4. Update `FEATURES.md` with usage examples
-5. Add tests demonstrating the feature
-
----
-
-**Remember:** This library is for embedded systems. Prioritize:
-- Zero allocations
-- Predictable performance
-- Minimal binary size
-- Clear, maintainable code
+- "pot" for one potentiometer and the `PotHead` processing it
+- "normalized" for the 0.0–1.0 value inside the pipeline
+- "physical position" for where the knob is, before snap zones and grab mode; "virtual value" for the parameter value grab mode holds
+- "grab" for the moment grab mode starts tracking the knob; "attach" and "detach" for switching which parameter a pot controls
+- "pot-head" for the project
