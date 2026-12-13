@@ -117,7 +117,7 @@ loop {
 |---------|-------------|--------------|---------|
 | `std-math` | Logarithmic response curves | `libm` | ✅ |
 | `grab-mode` | Pickup/PassThrough modes | None | ✅ |
-| `moving-average` | Moving average filter | `heapless` | ❌ |
+| `moving-average` | Moving average filter | None | ❌ |
 
 ---
 
@@ -125,13 +125,13 @@ loop {
 
 **Static ROM Configuration:**
 - Config stored in flash: 40-44 bytes (depends on type parameters)
-- Runtime state in RAM: 40 bytes per instance with default features, 188 bytes with `moving-average`
+- Runtime state in RAM: 40 bytes per instance with default features
 
 **Typical costs:**
 - `PotHead<u16, u16>` and `PotHead<u16, f32>`: 40 bytes RAM (the output type does not change the size)
 - EMA filter state: 8 bytes, included in base cost
 - Grab mode state: 16 bytes, included in base cost
-- `moving-average` feature: 148 bytes more per instance, a fixed 32-sample buffer whatever the `window_size` or the filter the pot uses
+- `moving-average` feature: 4 bytes per sample of the window for a pot that uses it (`PotHead<u16, f32, 16>` is 112 bytes), and 8 bytes more for a pot that uses another filter
 
 **Binary sizes (library logic):**
 - **Cortex-M0+ (no FPU):** 1.7KB (minimal) to 2.9KB (default with std-math)

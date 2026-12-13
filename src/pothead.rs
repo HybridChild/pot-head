@@ -1,47 +1,33 @@
 use num_traits::AsPrimitive;
 
 use crate::config::{Config, ConfigError};
-use crate::filters::NoiseFilter;
+use crate::filters::{FilterState, NoiseFilter};
 use crate::state::State;
 
 #[cfg(feature = "grab-mode")]
 use crate::grab_mode::GrabMode;
 
-use crate::filters::EmaFilter;
-
-#[cfg(feature = "moving-average")]
-use crate::filters::MovingAvgFilter;
-
-pub struct PotHead<TIn: 'static, TOut: 'static = TIn> {
-    config: &'static Config<TIn, TOut>,
-    state: State<f32>,
+pub struct PotHead<TIn: 'static, TOut: 'static = TIn, const W: usize = 0> {
+    config: &'static Config<TIn, TOut, W>,
+    state: State<f32, W>,
 }
 
-impl<TIn, TOut> PotHead<TIn, TOut>
+impl<TIn, TOut, const W: usize> PotHead<TIn, TOut, W>
 where
     TIn: 'static + Copy + PartialOrd + AsPrimitive<f32>,
     TOut: 'static + Copy + PartialOrd + AsPrimitive<f32>,
     f32: AsPrimitive<TOut>,
 {
-    pub fn new(config: &'static Config<TIn, TOut>) -> Result<Self, ConfigError> {
+    pub fn new(config: &'static Config<TIn, TOut, W>) -> Result<Self, ConfigError> {
         config.validate()?;
 
-        let mut state = State::default();
-
-        // Initialize filter state based on configuration
-        if matches!(config.filter, NoiseFilter::ExponentialMovingAverage { .. }) {
-            state.ema_filter = Some(EmaFilter::new());
-        }
-
-        #[cfg(feature = "moving-average")]
-        if let NoiseFilter::MovingAverage { window_size } = config.filter {
-            state.ma_filter = Some(MovingAvgFilter::new(window_size));
-        }
-
-        Ok(Self { config, state })
+        Ok(Self {
+            config,
+            state: State::new(&config.filter),
+        })
     }
 
-    pub fn config(&self) -> &Config<TIn, TOut> {
+    pub fn config(&self) -> &Config<TIn, TOut, W> {
         self.config
     }
 
@@ -85,25 +71,16 @@ where
     }
 
     fn apply_filter(&mut self, value: f32) -> f32 {
-        match &self.config.filter {
-            NoiseFilter::None => value,
+        match &mut self.state.filter {
+            FilterState::None => value,
 
-            NoiseFilter::ExponentialMovingAverage { alpha } => {
-                if let Some(ref mut filter) = self.state.ema_filter {
-                    filter.apply(value, *alpha)
-                } else {
-                    value
-                }
-            }
+            FilterState::Ema(filter) => match self.config.filter {
+                NoiseFilter::ExponentialMovingAverage { alpha } => filter.apply(value, alpha),
+                _ => value,
+            },
 
             #[cfg(feature = "moving-average")]
-            NoiseFilter::MovingAverage { .. } => {
-                if let Some(ref mut filter) = self.state.ma_filter {
-                    filter.apply(value)
-                } else {
-                    value
-                }
-            }
+            FilterState::MovingAverage(filter) => filter.apply(value),
         }
     }
 
@@ -266,7 +243,7 @@ where
     #[cfg(feature = "grab-mode")]
     pub fn attach(&mut self, current_input: TIn) {
         let normalized = self.normalize_input(current_input);
-        if let Some(ref mut ema) = self.state.ema_filter {
+        if let FilterState::Ema(ema) = &mut self.state.filter {
             ema.reset(normalized);
         }
         self.state.grabbed = false;

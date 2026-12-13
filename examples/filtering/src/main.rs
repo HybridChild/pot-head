@@ -19,14 +19,14 @@ static NO_FILTER_CONFIG: Config<u16, u16> = Config {
     grab_mode: GrabMode::None,
 };
 
-static MA_FILTER_CONFIG: Config<u16, u16> = Config {
+static MA_FILTER_CONFIG: Config<u16, u16, 5> = Config {
     input_min: 0_u16,
     input_max: 4095_u16,
     output_min: 0_u16,
     output_max: 4095_u16,
     hysteresis: HysteresisMode::none(),
     curve: ResponseCurve::Linear,
-    filter: NoiseFilter::MovingAverage { window_size: 5 },
+    filter: NoiseFilter::MovingAverage,
     snap_zones: &EMPTY_SNAP_ZONES,
     grab_mode: GrabMode::None,
 };

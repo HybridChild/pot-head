@@ -66,13 +66,13 @@ pub static FULL_FEATURED: Config<u16, f32> = Config {
 
 // Scenario 5: MovingAverage filter (window=4)
 #[cfg(feature = "moving-average")]
-pub static MA_WINDOW_4: Config<u16, f32> = Config {
+pub static MA_WINDOW_4: Config<u16, f32, 4> = Config {
     input_min: 0,
     input_max: 4095,
     output_min: 0.0,
     output_max: 1.0,
     curve: ResponseCurve::Linear,
-    filter: NoiseFilter::MovingAverage { window_size: 4 },
+    filter: NoiseFilter::MovingAverage,
     hysteresis: HysteresisMode::none(),
     snap_zones: &[],
     #[cfg(feature = "grab-mode")]
@@ -81,13 +81,13 @@ pub static MA_WINDOW_4: Config<u16, f32> = Config {
 
 // Scenario 6: MovingAverage filter (window=16)
 #[cfg(feature = "moving-average")]
-pub static MA_WINDOW_16: Config<u16, f32> = Config {
+pub static MA_WINDOW_16: Config<u16, f32, 16> = Config {
     input_min: 0,
     input_max: 4095,
     output_min: 0.0,
     output_max: 1.0,
     curve: ResponseCurve::Linear,
-    filter: NoiseFilter::MovingAverage { window_size: 16 },
+    filter: NoiseFilter::MovingAverage,
     hysteresis: HysteresisMode::none(),
     snap_zones: &[],
     #[cfg(feature = "grab-mode")]

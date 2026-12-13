@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- The moving-average window is now the third type parameter of `Config`, and `NoiseFilter::MovingAverage` has no `window_size`: write `Config<u16, f32, 8>` with `filter: NoiseFilter::MovingAverage`. The 32-sample limit is gone.
+- `PotHead::new` returns `ConfigError::InvalidFilter` for `MovingAverage` with a window of 0, and for a window above 0 with any other filter.
+- A pot holds only the moving-average buffer it uses, 4 bytes per sample, instead of a 32-sample buffer in every pot once the feature is enabled.
+- The moving average keeps a running sum, so a call costs the same whatever the window, apart from one call per window that re-sums it.
+- `MovingAvgFilter` takes its window as a type parameter, `MovingAvgFilter::<8>::new()`, and `State` holds one `FilterState` in place of `ema_filter` and `ma_filter` and no longer implements `Default`.
+
+### Removed
+- The `heapless` dependency.
+
 ## [0.2.1] - 2026-03-13
 
 ### Fixed

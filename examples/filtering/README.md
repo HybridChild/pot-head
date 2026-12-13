@@ -34,9 +34,9 @@ cargo run --release
 - RAM: ~8 bytes per filter
 
 **Moving Average:**
-- Single parameter: `window_size` (1 to 32)
+- Single parameter: the window `W`, the third type parameter of `Config`
 - Averages last N samples
-- RAM: 148 bytes per filter (fixed 32-sample buffer, whatever the window size)
+- RAM: 4 bytes per sample of the window
 
 **NoiseFilter::None:**
 - Zero overhead passthrough

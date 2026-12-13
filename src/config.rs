@@ -29,7 +29,10 @@ impl core::fmt::Display for ConfigError {
     }
 }
 
-pub struct Config<TIn, TOut = TIn> {
+/// A pot's configuration, shared by every `PotHead` that borrows it.
+///
+/// `W` is the moving-average window in samples: 0 unless `filter` is `NoiseFilter::MovingAverage`, which needs it above 0.
+pub struct Config<TIn, TOut = TIn, const W: usize = 0> {
     pub input_min: TIn,
     pub input_max: TIn,
     pub output_min: TOut,
@@ -43,7 +46,7 @@ pub struct Config<TIn, TOut = TIn> {
     pub grab_mode: GrabMode,
 }
 
-impl<TIn, TOut> Config<TIn, TOut>
+impl<TIn, TOut, const W: usize> Config<TIn, TOut, W>
 where
     TIn: Copy + PartialOrd + AsPrimitive<f32>,
     TOut: Copy + PartialOrd + AsPrimitive<f32>,
@@ -68,6 +71,16 @@ where
         self.filter
             .validate()
             .map_err(|_| ConfigError::InvalidFilter)?;
+
+        // The window parameter is the moving-average window, and only a moving average has one
+        #[cfg(feature = "moving-average")]
+        let has_window = matches!(self.filter, NoiseFilter::MovingAverage);
+        #[cfg(not(feature = "moving-average"))]
+        let has_window = false;
+
+        if has_window != (W > 0) {
+            return Err(ConfigError::InvalidFilter);
+        }
 
         Ok(())
     }

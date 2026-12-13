@@ -40,14 +40,14 @@ fn test_pothead_with_ema_filter() {
 #[cfg(feature = "moving-average")]
 #[test]
 fn test_pothead_with_moving_average_filter() {
-    static CONFIG: Config<u16, f32> = Config {
+    static CONFIG: Config<u16, f32, 3> = Config {
         input_min: 0_u16,
         input_max: 100_u16,
         output_min: 0.0_f32,
         output_max: 1.0_f32,
         hysteresis: HysteresisMode::none(),
         curve: ResponseCurve::Linear,
-        filter: NoiseFilter::MovingAverage { window_size: 3 },
+        filter: NoiseFilter::MovingAverage,
         snap_zones: &EMPTY_SNAP_ZONES,
         #[cfg(feature = "grab-mode")]
         grab_mode: GrabMode::None,

@@ -79,14 +79,14 @@ mod moving_avg_tests {
 
     #[test]
     fn moving_avg_initialization() {
-        let mut filter = MovingAvgFilter::new(5);
+        let mut filter = MovingAvgFilter::<5>::new();
         let out = filter.apply(0.7);
         assert_eq!(out, 0.7);
     }
 
     #[test]
     fn moving_avg_fills_buffer() {
-        let mut filter = MovingAvgFilter::new(4);
+        let mut filter = MovingAvgFilter::<4>::new();
 
         assert_eq!(filter.apply(1.0), 1.0);
         assert_eq!(filter.apply(2.0), 1.5);
@@ -96,7 +96,7 @@ mod moving_avg_tests {
 
     #[test]
     fn moving_avg_window_slides() {
-        let mut filter = MovingAvgFilter::new(3);
+        let mut filter = MovingAvgFilter::<3>::new();
 
         filter.apply(1.0);
         filter.apply(2.0);
@@ -114,7 +114,7 @@ mod moving_avg_tests {
 
     #[test]
     fn moving_avg_constant_input() {
-        let mut filter = MovingAvgFilter::new(5);
+        let mut filter = MovingAvgFilter::<5>::new();
 
         for _ in 0..10 {
             let out = filter.apply(0.42);
@@ -124,7 +124,7 @@ mod moving_avg_tests {
 
     #[test]
     fn moving_avg_filters_spike() {
-        let mut filter = MovingAvgFilter::new(5);
+        let mut filter = MovingAvgFilter::<5>::new();
 
         // Establish baseline
         filter.apply(1.0);
@@ -140,7 +140,7 @@ mod moving_avg_tests {
 
     #[test]
     fn moving_avg_step_response() {
-        let mut filter = MovingAvgFilter::new(4);
+        let mut filter = MovingAvgFilter::<4>::new();
 
         // Step from 0.0 to 1.0
         filter.apply(0.0);
@@ -169,7 +169,7 @@ mod comparison_tests {
     #[test]
     fn both_smooth_noise() {
         let mut ema = EmaFilter::new();
-        let mut ma = MovingAvgFilter::new(5);
+        let mut ma = MovingAvgFilter::<5>::new();
 
         let noisy = [1.0, 1.1, 0.9, 1.05, 0.95, 1.0];
 
@@ -186,7 +186,7 @@ mod comparison_tests {
     #[test]
     fn ema_responds_faster_than_ma() {
         let mut ema = EmaFilter::new();
-        let mut ma = MovingAvgFilter::new(8);
+        let mut ma = MovingAvgFilter::<8>::new();
 
         // Initialize both to 0.0
         ema.apply(0.0, 0.5);
