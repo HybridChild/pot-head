@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `heapless` dependency.
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `FilterState`, `EmaFilter`, `MovingAvgFilter`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains` and `ResponseCurve::apply`. `PotHead::process` runs them.
 - `HysteresisMode::none()`, replaced by the `HysteresisMode::None` variant.
+- `HysteresisMode::validate` and `NoiseFilter::validate`. `Config::validate` and `PotHead::new` run both and report a `ConfigError`.
 
 ## [0.2.1] - 2026-03-13
 
