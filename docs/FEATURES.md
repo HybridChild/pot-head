@@ -312,39 +312,30 @@ static VOLUME_CONFIG: Config<u16, f32> = Config {
     grab_mode: GrabMode::Pickup,
 };
 
-// Validate at compile time
-const _: () = {
-    match VOLUME_CONFIG.validate() {
-        Ok(()) => {},
-        Err(e) => panic!("{}", e),
-    }
-};
-
-// Create instance (only state in RAM)
+// Create instance (validates the config; only state in RAM)
 let mut pot = PotHead::new(&VOLUME_CONFIG)?;
 ```
 
 Multiple `PotHead` instances can share the same configuration, storing only runtime state in RAM.
 
-## Compile-Time Validation
+## Configuration Validation
 
-Configuration errors caught at compile time via const validation:
+`PotHead::new` validates the configuration and returns `Err(ConfigError)` if it is invalid:
 
 ```rust
-// This will fail to compile with clear error message
 static BAD_CONFIG: Config<u16, f32> = Config {
     input_min: 100,
     input_max: 0,  // Error: input_min >= input_max
     // ...
 };
 
-const _: () = {
-    match BAD_CONFIG.validate() {
-        Ok(()) => {},
-        Err(e) => panic!("{}", e),  // Compile error
-    }
-};
+match PotHead::new(&BAD_CONFIG) {
+    Ok(pot) => { /* use pot */ }
+    Err(e) => { /* ConfigError::InvalidInputRange: "input_min must be less than input_max" */ }
+}
 ```
+
+`Config::validate()` runs the same checks without creating an instance, for example in a unit test.
 
 Validation checks:
 - Input range: `input_min < input_max`

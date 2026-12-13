@@ -88,15 +88,7 @@ static VOLUME_CONFIG: Config<u16, f32> = Config {
     grab_mode: GrabMode::PassThrough,
 };
 
-// Validate at compile time
-const _: () = {
-    match VOLUME_CONFIG.validate() {
-        Ok(()) => {},
-        Err(e) => panic!("Invalid config"),
-    }
-};
-
-// Create potentiometer instance from static config
+// Create potentiometer instance; `new` returns `Err(ConfigError)` for an invalid config
 let mut volume_pot = PotHead::new(&VOLUME_CONFIG).expect("valid volume config");
 
 // In your main loop:
