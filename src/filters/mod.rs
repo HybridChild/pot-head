@@ -24,7 +24,7 @@ pub enum NoiseFilter {
 
     /// Simple moving average over N samples
     /// Window size configured at filter creation
-    /// Requires buffer of size window_size (RAM cost: window_size * 4 bytes)
+    /// Always reserves a 32-sample buffer, whatever the window size
     #[cfg(feature = "moving-average")]
     MovingAverage { window_size: usize },
 }

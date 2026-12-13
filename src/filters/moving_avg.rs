@@ -2,7 +2,7 @@ use heapless::Vec;
 
 /// Simple moving average filter state
 ///
-/// Maintains a circular buffer of past samples. RAM cost: window_size * 4 bytes.
+/// Maintains a circular buffer of past samples. Always reserves 32 samples, whatever the window size.
 #[derive(Debug, Clone)]
 pub struct MovingAvgFilter {
     buffer: Vec<f32, 32>, // Max window size of 32
