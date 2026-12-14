@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `FilterState`, `EmaFilter`, `MovingAvgFilter`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains` and `ResponseCurve::apply`. `PotHead::process` runs them.
 
 ### Fixed
+- A dead zone no longer fakes a grab. While grab mode waited, a knob inside a dead zone grabbed the stored value at once, wherever the knob was, and the output jumped on leaving the zone. Grab mode now compares the knob's own position inside a dead zone.
 - `GrabMode::PassThrough` grabs a pot that rests on the virtual value or starts from it. A new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
 
 ## [0.2.1] - 2026-03-13

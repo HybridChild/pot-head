@@ -1,5 +1,6 @@
 use crate::config::Config;
 use crate::range::{OutputType, ReadingType};
+use crate::snap_zones::SnapZone;
 use crate::state::State;
 
 #[cfg(feature = "grab-mode")]
@@ -53,12 +54,21 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
             self.state.physical_position = hysteresis_applied;
         }
 
-        // Apply snap zones
-        let snapped = self.apply_snap_zones(hysteresis_applied);
+        let zone = self.snap_zone(hysteresis_applied);
+        let snapped = zone.map_or(hysteresis_applied, |zone| {
+            zone.apply(self.state.last_output)
+        });
 
-        // Apply grab mode logic
+        // While grab mode waits, a dead zone holds the stored value itself, so grab mode
+        // compares the knob's own value there. A snap zone's target counts as reached.
         #[cfg(feature = "grab-mode")]
-        let output = self.apply_grab_mode(snapped);
+        let output = {
+            let reached = match zone {
+                Some(zone) if zone.is_dead() => hysteresis_applied,
+                _ => snapped,
+            };
+            self.apply_grab_mode(reached, snapped)
+        };
 
         #[cfg(not(feature = "grab-mode"))]
         let output = snapped;
@@ -84,19 +94,17 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
         TOut::denormalize(self.state.last_output, &self.config.output)
     }
 
-    fn apply_snap_zones(&self, value: u16) -> u16 {
-        // Process zones in order - first match wins
-        for zone in self.config.snap_zones {
-            if zone.contains(value) {
-                return zone.apply(self.state.last_output);
-            }
-        }
-        value // No zone matched
+    /// The snap zone `value` falls in. Zones are checked in order and the first match wins.
+    fn snap_zone(&self, value: u16) -> Option<&'static SnapZone> {
+        self.config
+            .snap_zones
+            .iter()
+            .find(|zone| zone.contains(value))
     }
 
-    /// Until the knob grabs the parameter, holds its stored value, which is the last output.
+    /// Until `reached` grabs the parameter, holds its stored value, which is the last output; from then on returns `value`.
     #[cfg(feature = "grab-mode")]
-    fn apply_grab_mode(&mut self, value: u16) -> u16 {
+    fn apply_grab_mode(&mut self, reached: u16, value: u16) -> u16 {
         let stored = self.state.last_output;
         match self.config.grab_mode {
             GrabMode::None => {
@@ -107,7 +115,7 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
             GrabMode::Pickup => {
                 // Check if pot crosses the stored value from below
                 if !self.state.grabbed {
-                    if value < stored {
+                    if reached < stored {
                         return stored;
                     }
                     self.state.grabbed = true;
@@ -121,21 +129,21 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
                     let last = if self.state.passthrough_initialized {
                         self.state.last_physical
                     } else {
-                        value
+                        reached
                     };
                     self.state.passthrough_initialized = true;
-                    self.state.last_physical = value;
+                    self.state.last_physical = reached;
 
                     // Grab when the stored value lies between the last reading and this one,
                     // ends included: a strict test never grabs a pot that starts on the value.
-                    let reached =
-                        (last <= stored && stored <= value) || (value <= stored && stored <= last);
-                    if !reached {
+                    let crossed = (last <= stored && stored <= reached)
+                        || (reached <= stored && stored <= last);
+                    if !crossed {
                         return stored;
                     }
                     self.state.grabbed = true;
                 }
-                self.state.last_physical = value;
+                self.state.last_physical = reached;
             }
         }
         value

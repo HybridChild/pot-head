@@ -23,6 +23,16 @@ static CONFIG_PASSTHROUGH_BOTTOM_SNAP: Config<u16, f32> =
         .snap_zones(&[SnapZone::new(0.0, 0.02, SnapZoneType::Snap)])
         .grab_mode(GrabMode::PassThrough);
 
+static CONFIG_PICKUP_DEAD: Config<u16, f32> =
+    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+        .snap_zones(&[SnapZone::new(0.5, 0.05, SnapZoneType::Dead)])
+        .grab_mode(GrabMode::Pickup);
+
+static CONFIG_PASSTHROUGH_DEAD: Config<u16, f32> =
+    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+        .snap_zones(&[SnapZone::new(0.5, 0.05, SnapZoneType::Dead)])
+        .grab_mode(GrabMode::PassThrough);
+
 fn create_test_config(grab_mode: GrabMode) -> &'static Config<u16, f32> {
     match grab_mode {
         GrabMode::None => &CONFIG_NONE,
@@ -392,4 +402,56 @@ fn test_passthrough_grabs_pot_resting_in_snap_zone_at_initial_virtual_value() {
     assert_eq!(output_after(&mut pot, 10), 0.0);
     assert!(!pot.is_waiting_for_grab());
     assert_near(output_after(&mut pot, 500), 0.5);
+}
+
+#[test]
+fn test_pickup_dead_zone_does_not_grab_value_knob_never_reached() {
+    let mut pot = PotHead::new(&CONFIG_PICKUP_DEAD);
+    pot.set_virtual_value(0.9);
+
+    // 50% is in the dead zone, which holds the stored 0.9, but the knob is below it
+    assert_near(output_after(&mut pot, 500), 0.9);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 560), 0.9);
+    assert!(pot.is_waiting_for_grab());
+}
+
+#[test]
+fn test_passthrough_dead_zone_does_not_grab_value_knob_never_reached() {
+    let mut pot = PotHead::new(&CONFIG_PASSTHROUGH_DEAD);
+    pot.set_virtual_value(0.9);
+
+    assert_near(output_after(&mut pot, 500), 0.9);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 560), 0.9);
+    assert!(pot.is_waiting_for_grab());
+}
+
+#[test]
+fn test_pickup_grabs_virtual_value_inside_dead_zone() {
+    let mut pot = PotHead::new(&CONFIG_PICKUP_DEAD);
+    pot.set_virtual_value(0.5);
+
+    assert_near(output_after(&mut pot, 400), 0.5);
+    assert!(pot.is_waiting_for_grab());
+
+    // Reaching 50% grabs, and the dead zone holds the grabbed value
+    assert_near(output_after(&mut pot, 500), 0.5);
+    assert!(!pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 540), 0.5);
+    assert_near(output_after(&mut pot, 600), 0.6);
+}
+
+#[test]
+fn test_passthrough_grabs_virtual_value_inside_dead_zone() {
+    let mut pot = PotHead::new(&CONFIG_PASSTHROUGH_DEAD);
+    pot.set_virtual_value(0.5);
+
+    assert_near(output_after(&mut pot, 600), 0.5);
+    assert!(pot.is_waiting_for_grab());
+
+    // Crossing 50% downward inside the dead zone grabs without a jump
+    assert_near(output_after(&mut pot, 480), 0.5);
+    assert!(!pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 300), 0.3);
 }

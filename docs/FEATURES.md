@@ -198,7 +198,7 @@ Ignore input changes within zone:
 ])
 ```
 
-Output holds previous value when input is within the dead zone range.
+Output holds previous value when input is within the dead zone range. While grab mode waits, a dead zone holds the stored value, and grab mode compares the knob's own position inside it, so the knob grabs only by reaching the stored value.
 
 ### Zone Processing
 
