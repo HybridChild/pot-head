@@ -61,6 +61,13 @@ impl SnapZone {
         }
     }
 
+    /// Whether the zone holds the last output rather than snapping to its target.
+    #[cfg(feature = "grab-mode")]
+    #[inline]
+    pub(crate) fn is_dead(&self) -> bool {
+        matches!(self.zone_type, SnapZoneType::Dead)
+    }
+
     /// Whether the two zones share a value.
     pub(crate) const fn overlaps(&self, other: &SnapZone) -> bool {
         self.low <= other.high && other.low <= self.high

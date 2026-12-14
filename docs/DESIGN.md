@@ -54,6 +54,8 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **Grab mode comes last.** Grab mode compares the knob with the parameter's stored value, which is an output value, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the stored value grabs it there.
 
+**A dead zone never stands in for the knob.** A dead zone outputs the last output, and while grab mode waits that is the stored value, so comparing it would grab a value the knob never reached. Inside a dead zone, grab mode compares the knob's own value instead. A knob that reaches the stored value inside a dead zone still grabs it, and the zone then holds it.
+
 **Never add a stage after grab mode.** While the pot waits for a grab, its output is the stored parameter value, and a later stage would change a value the knob does not yet control.
 
 ## Normalized space
