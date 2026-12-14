@@ -17,14 +17,14 @@ Each fact has one home. Correct it there rather than restating it elsewhere, thi
 
 ## Invariants of `src/`
 
-DESIGN.md gives the reasons behind the pipeline order, the normalized space, the sample-counted filters and the shared configuration.
+DESIGN.md gives the reasons behind the pipeline order, the normalized space, fixed point, the sample-counted filters and the shared configuration.
 
-- `no_std` with no heap and no `unsafe`. `num-traits` (for `AsPrimitive`) is the only unconditional dependency; `libm` sits behind `std-math`. Feature-gate only dependency-driven code, grab mode and the moving average, which grow every pot's state, and give any new dependency its own feature.
+- `no_std` with no heap, no `unsafe` and no dependencies. Feature-gate only grab mode and the moving average, which grow every pot's state, and give any new dependency its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
 - The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
-- The pipeline order is fixed: normalize → filter → curve → hysteresis → snap zones → grab mode → denormalize. Every stage between normalize and denormalize takes and returns an `f32` in 0.0–1.0; only those two touch `TIn` and `TOut`.
+- The pipeline order is fixed: normalize → filter → curve → hysteresis → snap zones → grab mode → denormalize. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only those two touch `TIn` and `TOut`, and only denormalize to an `f32` output uses floating point.
 - Configured values inside the pipeline (snap-zone targets and widths, hysteresis thresholds, the grab-mode virtual value) are in that normalized space. Snap zones and hysteresis see the value after the curve.
-- `PotHead::new` validates the configuration and returns `Err(ConfigError)`. After that, `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
+- The configuration is built by `const fn`s that convert its `f32` settings to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
 - `process()` allocates nothing, and its cost is bounded by the configuration: the number of snap zones and the moving-average window.
 - Filters count samples, not time: `process()` takes no timestamp.
 
@@ -33,21 +33,22 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, the
 FEATURES.md is the reference. The mistakes most easily made:
 
 - Snap zones and hysteresis thresholds are normalized, not in output units. `SnapZone::new(1.0, 0.02, …)` is the top of the range whatever `output_max` is. Through a logarithmic curve, 0.02 at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.3%.
-- `PotHead::new` returns a `Result`; nothing validates a `Config` at compile time.
-- Snap zones are checked in order and the first match wins. Overlaps are allowed unless the application calls `validate_snap_zones()`. A `Snap` zone outputs its target; a `Dead` zone holds the last output.
-- `HysteresisMode::SchmittTrigger` outputs only `rising` or `falling`, turning the pot into a two-level switch. For a continuous value with less jitter, use `ChangeThreshold`.
+- A `Config` is built with `Config::new(Input::u16(..), Output::f32(..))` and chained methods, never a struct literal; every stage is off until its method is called. Built outside a `static`, a broken setting panics at run time instead of failing to compile.
+- Settings and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact fraction uses `tests/common`'s `assert_near`.
+- Snap zones are checked in order and the first match wins. Overlaps are allowed unless the config calls `disjoint_snap_zones()`. A `Snap` zone outputs its target; a `Dead` zone holds the last output.
+- `schmitt_trigger` outputs only `rising` or `falling`, turning the pot into a two-level switch. For a continuous value with less jitter, use `change_threshold`.
 - EMA `alpha` and the moving-average window act per call, so calling `process()` at a different rate changes the smoothing time.
-- When one physical pot switches between parameters, call `detach()` on the outgoing pot and `attach(current_input)` on the incoming one. `set_virtual_value` alone leaves the EMA state stale, and its ramp toward the new position can fake a `PassThrough` grab.
-- The `grab_mode` field exists only with the `grab-mode` feature, and `ResponseCurve::Logarithmic` only with `std-math`. A `Config` literal naming either does not compile without that feature.
-- The moving-average window is `Config`'s third type parameter, `W`, so a moving-average config is `Config<u16, f32, 8>` with `filter: NoiseFilter::MovingAverage`. `W` must be 0 for any other filter, or `new` returns `InvalidFilter`.
+- When one physical pot switches between parameters, call `detach()` on the outgoing pot and `attach(current_input)` on the incoming one. `set_virtual_value` alone leaves the filter state stale, and its ramp toward the new position can fake a `PassThrough` grab.
+- `.grab_mode(..)` exists only with the `grab-mode` feature, and `.moving_average()` only with `moving-average`.
+- The moving-average window is `Config`'s third type parameter, `W`, which `.moving_average()` reads from the `static`'s type: `static FINE: Config<u16, f32, 8> = Config::new(..).moving_average();`.
 
 ## Performance Guidance
 
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
-- Without an FPU every stage is soft-float. A linear map with no filter costs about 1100 cycles on RP2040 against 128 on RP2350.
-- The logarithmic curve is the most expensive stage: about 2900 cycles on RP2040 (140 on RP2350). EMA adds about 470 (22 on RP2350).
-- The moving average costs the same per call whatever its window, except one call in `W`, which sums the whole window.
+- Every stage is integer arithmetic. Without an FPU only an `f32` output costs soft-float: one conversion, one multiply and one add per call. An integer output links no soft-float code.
+- The logarithmic curve is a table lookup and a linear interpolation.
+- The moving average costs the same per call whatever its window.
 
 ## Testing
 

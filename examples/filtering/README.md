@@ -20,7 +20,7 @@ cargo run --release
 
 ## What You'll Learn
 
-- How to configure filters in the `Config` struct
+- How to turn on a filter with the `Config` builder
 - The difference between EMA and Moving Average filtering
 - How filters combine with hysteresis for robust input handling
 - Practical filtering parameters for typical ADC noise
@@ -28,16 +28,15 @@ cargo run --release
 ## Key Concepts
 
 **EMA (Exponential Moving Average):**
-- Single parameter: `alpha` (0.0 to 1.0)
+- Single parameter: `alpha` (0.0 to 1.0), set by `.ema(alpha)`
 - Higher alpha = more responsive, less smoothing
 - Lower alpha = more smoothing, less responsive
-- RAM: ~8 bytes per filter
 
 **Moving Average:**
-- Single parameter: the window `W`, the third type parameter of `Config`
-- Averages last N samples
-- RAM: 4 bytes per sample of the window
+- Single parameter: the window `W`, the third type parameter of `Config`, set by `.moving_average()`
+- Averages last `W` samples; the first reading fills the window
+- RAM: 2 bytes per sample of the window
 
-**NoiseFilter::None:**
-- Zero overhead passthrough
+**No filter:**
+- Zero overhead passthrough, the default when neither filter method is called
 - Use when filtering not needed

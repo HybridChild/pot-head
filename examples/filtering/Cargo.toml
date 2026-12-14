@@ -5,4 +5,4 @@ edition = "2024"
 publish = false
 
 [dependencies]
-pot-head = { path = "../..", features = ["std-math", "moving-average", "grab-mode"] }
+pot-head = { path = "../..", features = ["moving-average", "grab-mode"] }

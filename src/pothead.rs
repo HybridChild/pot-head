@@ -1,7 +1,5 @@
-use num_traits::AsPrimitive;
-
-use crate::config::{Config, ConfigError};
-use crate::filters::{FilterState, NoiseFilter};
+use crate::config::Config;
+use crate::range::{OutputType, ReadingType};
 use crate::state::State;
 
 #[cfg(feature = "grab-mode")]
@@ -10,25 +8,21 @@ use crate::grab_mode::GrabMode;
 /// One pot: a reference to its shared `Config` and its runtime state.
 ///
 /// `TIn` is the reading type, `TOut` the output type and `W` the moving-average window, all matching the `Config`.
-pub struct PotHead<TIn: 'static, TOut: 'static = TIn, const W: usize = 0> {
+///
+/// A `PotHead` can live in a `static`, since `new` is a `const fn`.
+#[derive(Debug, Clone, Copy)]
+pub struct PotHead<TIn: 'static, TOut: 'static + OutputType = TIn, const W: usize = 0> {
     config: &'static Config<TIn, TOut, W>,
-    state: State<f32, W>,
+    state: State<W>,
 }
 
-impl<TIn, TOut, const W: usize> PotHead<TIn, TOut, W>
-where
-    TIn: 'static + Copy + PartialOrd + AsPrimitive<f32>,
-    TOut: 'static + Copy + PartialOrd + AsPrimitive<f32>,
-    f32: AsPrimitive<TOut>,
-{
-    /// Validate `config` with `Config::validate` and create a pot in its initial state.
-    pub fn new(config: &'static Config<TIn, TOut, W>) -> Result<Self, ConfigError> {
-        config.validate()?;
-
-        Ok(Self {
+impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
+    /// A pot in its initial state. The `Config` was validated when it was built, so this cannot fail.
+    pub const fn new(config: &'static Config<TIn, TOut, W>) -> Self {
+        Self {
             config,
-            state: State::new(&config.filter),
-        })
+            state: State::new(config.filter),
+        }
     }
 
     /// The configuration this pot was created with.
@@ -38,18 +32,14 @@ where
 
     /// Run one reading through the pipeline and return the output.
     ///
-    /// A reading outside `input_min..=input_max` is clamped. Never fails, allocates nothing, and costs one check per snap zone. The filters act per call, so the call rate sets the smoothing time.
+    /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. The filters act per call, so the call rate sets the smoothing time.
     pub fn process(&mut self, input: TIn) -> TOut {
-        // Normalize input to 0.0..1.0
-        let normalized = self.normalize_input(input);
+        let normalized = input.normalize(&self.config.input);
 
-        // Apply noise filter
-        let filtered = self.apply_filter(normalized);
+        let filtered = self.state.filter.apply(self.config.filter, normalized);
 
-        // Apply response curve
         let curved = self.config.curve.apply(filtered);
 
-        // Apply hysteresis
         let hysteresis_applied = self
             .config
             .hysteresis
@@ -74,71 +64,21 @@ where
         // Update last output for dead zones
         self.state.last_output = output;
 
-        // Denormalize to output range
-        self.denormalize_output(output)
+        TOut::denormalize(output, &self.config.output)
     }
 
-    fn apply_filter(&mut self, value: f32) -> f32 {
-        match &mut self.state.filter {
-            FilterState::None => value,
-
-            FilterState::Ema(filter) => match self.config.filter {
-                NoiseFilter::ExponentialMovingAverage { alpha } => filter.apply(value, alpha),
-                _ => value,
-            },
-
-            #[cfg(feature = "moving-average")]
-            FilterState::MovingAverage(filter) => filter.apply(value),
-        }
-    }
-
-    fn apply_snap_zones(&self, value: f32) -> f32 {
+    fn apply_snap_zones(&self, value: u16) -> u16 {
         // Process zones in order - first match wins
         for zone in self.config.snap_zones {
             if zone.contains(value) {
-                return zone.apply(value, self.state.last_output);
+                return zone.apply(self.state.last_output);
             }
         }
         value // No zone matched
     }
 
-    fn normalize_input(&self, input: TIn) -> f32 {
-        let input_f = input.as_();
-        let min_f = self.config.input_min.as_();
-        let max_f = self.config.input_max.as_();
-
-        // Clamp input to valid range
-        let clamped = if input_f < min_f {
-            min_f
-        } else if input_f > max_f {
-            max_f
-        } else {
-            input_f
-        };
-
-        // Normalize to 0.0..1.0
-        // Safe division: validation ensures max_f > min_f
-        (clamped - min_f) / (max_f - min_f)
-    }
-
     #[cfg(feature = "grab-mode")]
-    fn normalize_output(&self, value: TOut) -> f32 {
-        let value_f = value.as_();
-        let min_f = self.config.output_min.as_();
-        let max_f = self.config.output_max.as_();
-        (value_f - min_f) / (max_f - min_f)
-    }
-
-    fn denormalize_output(&self, normalized: f32) -> TOut {
-        let min_f = self.config.output_min.as_();
-        let max_f = self.config.output_max.as_();
-
-        let output_f = min_f + normalized * (max_f - min_f);
-        output_f.as_()
-    }
-
-    #[cfg(feature = "grab-mode")]
-    fn apply_grab_mode(&mut self, value: f32) -> f32 {
+    fn apply_grab_mode(&mut self, value: u16) -> u16 {
         match self.config.grab_mode {
             GrabMode::None => {
                 // Direct control, no grab logic
@@ -201,7 +141,7 @@ where
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn physical_position(&self) -> TOut {
-        self.denormalize_output(self.state.physical_position)
+        TOut::denormalize(self.state.physical_position, &self.config.output)
     }
 
     /// Returns the current output value, in the same output space as `process()` returns, without updating state.
@@ -210,7 +150,7 @@ where
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn current_output(&self) -> TOut {
-        self.denormalize_output(self.state.virtual_value)
+        TOut::denormalize(self.state.virtual_value, &self.config.output)
     }
 
     /// Returns true if grab mode is active but not yet grabbed.
@@ -236,16 +176,14 @@ where
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn set_virtual_value(&mut self, value: TOut) {
-        self.state.virtual_value = self.normalize_output(value);
+        self.state.virtual_value = value.normalize_output(&self.config.output);
         self.state.grabbed = false;
         self.state.passthrough_initialized = false;
     }
 
     /// Attach a physical pot to this parameter.
     ///
-    /// Call this when switching which parameter the pot controls. Seeds the EMA filter
-    /// to the current physical position so grab detection starts from a clean state —
-    /// no cold-start ramp that PassThrough mode could misread as physical movement.
+    /// Call this when switching which parameter the pot controls. Seeds the filter, EMA or moving average, with the current physical position so grab detection starts from a clean state — no ramp from an old position that PassThrough mode could misread as physical movement.
     ///
     /// If the parameter value has changed since it was last active (e.g. after a preset
     /// load), call `set_virtual_value` before `attach`.
@@ -255,10 +193,9 @@ where
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn attach(&mut self, current_input: TIn) {
-        let normalized = self.normalize_input(current_input);
-        if let FilterState::Ema(ema) = &mut self.state.filter {
-            ema.reset(normalized);
-        }
+        self.state
+            .filter
+            .seed(current_input.normalize(&self.config.input));
         self.state.grabbed = false;
         self.state.passthrough_initialized = false;
     }

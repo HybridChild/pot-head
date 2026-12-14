@@ -1,54 +1,55 @@
 use crate::color_scheme::ColorScheme;
+use crate::pot_spec::{HysteresisSpec, PotSpec, ZoneSpec};
 use crate::renderable_pot::{RenderInfo, RenderablePot, SnapZoneKind, SnapZoneRange};
 use num_traits::AsPrimitive;
-use pot_head::{HysteresisMode, PotHead, SnapZoneType};
+use pot_head::{OutputType, PotHead, ReadingType, SnapZoneType};
 use std::fmt::Display;
 
 /// Adapts a PotHead<TIn, TOut> to the RenderablePot trait
-pub struct PotAdapter<TIn: 'static, TOut: 'static> {
+pub struct PotAdapter<TIn: 'static, TOut: 'static + OutputType> {
     pot: PotHead<TIn, TOut>,
     label: &'static str,
     color_scheme: ColorScheme,
     precision: usize,
     last_output: TOut,
     last_input: TIn,
-    // Store input range for denormalization
     input_min: TIn,
     input_max: TIn,
+    output_min: TOut,
+    output_max: TOut,
+    hysteresis: HysteresisSpec,
+    zones: &'static [ZoneSpec],
 }
 
 impl<TIn, TOut> PotAdapter<TIn, TOut>
 where
-    TIn: Copy + PartialOrd + AsPrimitive<f32>,
-    TOut: Copy + PartialOrd + AsPrimitive<f32> + Display,
+    TIn: ReadingType + PartialOrd + AsPrimitive<f32>,
+    TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display,
     f32: AsPrimitive<TIn> + AsPrimitive<TOut>,
 {
-    pub fn new(
-        pot: PotHead<TIn, TOut>,
-        label: &'static str,
-        color_scheme: ColorScheme,
-        precision: usize,
-        input_min: TIn,
-        input_max: TIn,
-    ) -> Self {
-        // Initialize last_output to the minimum of the output range
-        // This will be properly set when process() is first called
-        let config = pot.config();
-        let initial_output = if config.output_min.as_() < config.output_max.as_() {
-            config.output_min
+    pub fn new(pot: PotHead<TIn, TOut>, spec: &PotSpec<TIn, TOut>) -> Self {
+        let (input_min, input_max) = spec.input_range;
+        let (output_min, output_max) = spec.output_range;
+        // Shown until the first process() call
+        let initial_output = if output_min.as_() < output_max.as_() {
+            output_min
         } else {
-            config.output_max
+            output_max
         };
 
         Self {
             pot,
-            label,
-            color_scheme,
-            precision,
+            label: spec.label,
+            color_scheme: spec.color_scheme,
+            precision: spec.precision,
             last_output: initial_output,
             last_input: input_min,
             input_min,
             input_max,
+            output_min,
+            output_max,
+            hysteresis: spec.hysteresis,
+            zones: spec.zones,
         }
     }
 
@@ -62,15 +63,14 @@ where
 
     /// Get the output range as (min, max) in ascending order
     fn output_range(&self) -> (TOut, TOut) {
-        let config = self.pot.config();
-        (config.output_min, config.output_max)
+        (self.output_min, self.output_max)
     }
 }
 
 impl<TIn, TOut> RenderablePot for PotAdapter<TIn, TOut>
 where
-    TIn: Copy + PartialOrd + AsPrimitive<f32>,
-    TOut: Copy + PartialOrd + AsPrimitive<f32> + Display,
+    TIn: ReadingType + PartialOrd + AsPrimitive<f32>,
+    TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display,
     f32: AsPrimitive<TIn> + AsPrimitive<TOut>,
 {
     fn process(&mut self, normalized_input: f32) {
@@ -80,7 +80,6 @@ where
     }
 
     fn get_render_info(&self) -> RenderInfo {
-        let config = self.pot.config();
         let (output_min, output_max) = self.output_range();
 
         let input_min_f = self.input_min.as_();
@@ -90,12 +89,12 @@ where
         let output_f = self.last_output.as_();
 
         // Format hysteresis info
-        let hysteresis_info = match &config.hysteresis {
-            HysteresisMode::None => "None".to_string(),
-            HysteresisMode::ChangeThreshold { threshold } => {
+        let hysteresis_info = match self.hysteresis {
+            HysteresisSpec::None => "None".to_string(),
+            HysteresisSpec::ChangeThreshold(threshold) => {
                 format!("Threshold: {:.1}%", threshold * 100.0)
             }
-            HysteresisMode::SchmittTrigger { rising, falling } => {
+            HysteresisSpec::SchmittTrigger { rising, falling } => {
                 format!("Schmitt: ↑{:.0}% ↓{:.0}%", rising * 100.0, falling * 100.0)
             }
         };
@@ -139,27 +138,27 @@ where
         };
 
         // Calculate threshold positions for visualization
-        let threshold_positions = match &config.hysteresis {
-            HysteresisMode::None => vec![],
-            HysteresisMode::ChangeThreshold { threshold } => {
+        let threshold_positions = match self.hysteresis {
+            HysteresisSpec::None => vec![],
+            HysteresisSpec::ChangeThreshold(threshold) => {
                 // Show the dead zone boundaries around the current input position
                 let lower_threshold = (input_normalized - threshold).max(0.0);
                 let upper_threshold = (input_normalized + threshold).min(1.0);
                 vec![lower_threshold, upper_threshold]
             }
-            HysteresisMode::SchmittTrigger { rising, falling } => {
-                vec![*falling, *rising]
+            HysteresisSpec::SchmittTrigger { rising, falling } => {
+                vec![falling, rising]
             }
         };
 
         // Convert snap zones to render ranges
-        let snap_zones = config
-            .snap_zones
+        let snap_zones = self
+            .zones
             .iter()
-            .map(|zone| {
-                let min = (zone.target - zone.threshold).max(0.0);
-                let max = (zone.target + zone.threshold).min(1.0);
-                let kind = match zone.zone_type {
+            .map(|&(target, threshold, zone_type)| {
+                let min = (target - threshold).max(0.0);
+                let max = (target + threshold).min(1.0);
+                let kind = match zone_type {
                     SnapZoneType::Snap => SnapZoneKind::Snap,
                     SnapZoneType::Dead => SnapZoneKind::Dead,
                 };

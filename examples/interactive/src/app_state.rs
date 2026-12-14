@@ -21,13 +21,13 @@ pub struct AppState {
 impl AppState {
     pub fn new() -> Result<Self> {
         let mut pots: Vec<Box<dyn RenderablePot>> = vec![
-            RAW_POT.build()?,
-            FILTERED_POT.build()?,
-            LOG_POT.build()?,
-            SCHMITT_POT.build()?,
-            SNAP_POT.build()?,
-            PASSTHROUGH_POT.build()?,
-            REVERSED_POT.build()?,
+            RAW_POT.build(),
+            FILTERED_POT.build(),
+            LOG_POT.build(),
+            SCHMITT_POT.build(),
+            SNAP_POT.build(),
+            PASSTHROUGH_POT.build(),
+            REVERSED_POT.build(),
         ];
 
         // Initialize all pots with centered input

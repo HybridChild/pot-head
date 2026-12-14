@@ -7,20 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `Input` and `Output` ranges, built by a `const fn` named after their type, as in `Input::u16(0, 4095)` and `Output::f32(0.0, 100.0)`. Readings are `u8`, `u16`, `u32`, `i8`, `i16` or `i32`; outputs are the same or `f32`.
+- `Config::disjoint_snap_zones()`, which rejects overlapping snap zones.
+- `PotHead` derives `Clone`, `Copy` and `Debug`.
+
 ### Changed
-- The moving-average window is now the third type parameter of `Config`, and `NoiseFilter::MovingAverage` has no `window_size`: write `Config<u16, f32, 8>` with `filter: NoiseFilter::MovingAverage`. The 32-sample limit is gone.
-- `PotHead::new` returns `ConfigError::InvalidFilter` for `MovingAverage` with a window of 0, and for a window above 0 with any other filter.
-- A pot holds only the moving-average buffer it uses, 4 bytes per sample, instead of a 32-sample buffer in every pot once the feature is enabled.
-- The moving average keeps a running sum, so a call costs the same whatever the window, apart from one call per window that re-sums it.
-- `HysteresisMode` and `SnapZone` take no type parameter; their values are normalized `f32`. Write `HysteresisMode::None` for no hysteresis and `&[SnapZone]` for the zones.
+- A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.ema(alpha)`, `.moving_average()`, `.logarithmic()`, `.change_threshold(t)`, `.schmitt_trigger(rising, falling)`, `.snap_zones(zones)` and `.grab_mode(mode)`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
+- `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
+- The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
+- `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
+- The moving-average window is the third type parameter of `Config`, set by `.moving_average()`, so a moving-average config is `Config<u16, f32, 8>`. The 32-sample limit is gone, and a window of 0 does not compile.
+- A pot holds only the moving-average buffer it uses, 2 bytes per sample, and each call costs the same whatever the window.
+- The first reading, and the reading passed to `attach()`, fills the whole moving-average window, so the output never averages a partly filled one.
+- `SnapZone::new` is a `const fn` that panics on a target or threshold outside 0.0–1.0. `SnapZone` takes no type parameter.
 - The modules `curves`, `filters`, `hysteresis`, `snap_zones` and `grab_mode` are private. Import their types from the crate root, as in `pot_head::SnapZone`.
 - `PotHead::current_output()` and `PotHead::physical_position()` return `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
 
 ### Removed
-- The `heapless` dependency.
+- The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
+- `f32` readings.
+- `ConfigError`, `Config::validate` and `Config::validate_snap_zones`. A broken configuration does not compile.
+- `ResponseCurve`, `NoiseFilter` and `HysteresisMode` from the public API, replaced by the builder methods.
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `FilterState`, `EmaFilter`, `MovingAvgFilter`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains` and `ResponseCurve::apply`. `PotHead::process` runs them.
-- `HysteresisMode::none()`, replaced by the `HysteresisMode::None` variant.
-- `HysteresisMode::validate` and `NoiseFilter::validate`. `Config::validate` and `PotHead::new` run both and report a `ConfigError`.
 
 ### Fixed
 - `GrabMode::PassThrough` grabs a pot that rests on the virtual value or starts from it. A new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
