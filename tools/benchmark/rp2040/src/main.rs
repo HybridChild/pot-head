@@ -61,7 +61,6 @@ fn main() -> ! {
 
     run_benchmark(&measurement, "With EMA", || bench_with_ema());
 
-    #[cfg(feature = "std-math")]
     run_benchmark(&measurement, "With Log Curve", || bench_with_log_curve());
 
     run_benchmark(&measurement, "Full Featured", || bench_full_featured());
@@ -106,7 +105,7 @@ fn bench_baseline() {
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&BASELINE).unwrap());
+            *pot_ptr = Some(PotHead::new(&BASELINE));
         }
 
         let input = core::ptr::read_volatile(&2048u16);
@@ -122,7 +121,7 @@ fn bench_with_ema() {
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&WITH_EMA).unwrap());
+            *pot_ptr = Some(PotHead::new(&WITH_EMA));
         }
 
         let input = core::ptr::read_volatile(&2048u16);
@@ -131,7 +130,6 @@ fn bench_with_ema() {
     }
 }
 
-#[cfg(feature = "std-math")]
 #[inline(never)]
 fn bench_with_log_curve() {
     static mut POT: Option<PotHead<u16, f32>> = None;
@@ -139,7 +137,7 @@ fn bench_with_log_curve() {
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&WITH_LOG_CURVE).unwrap());
+            *pot_ptr = Some(PotHead::new(&WITH_LOG_CURVE));
         }
 
         let input = core::ptr::read_volatile(&2048u16);
@@ -155,7 +153,7 @@ fn bench_full_featured() {
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&FULL_FEATURED).unwrap());
+            *pot_ptr = Some(PotHead::new(&FULL_FEATURED));
         }
 
         let input = core::ptr::read_volatile(&2048u16);
@@ -172,7 +170,7 @@ fn bench_ma_window_4() {
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&MA_WINDOW_4).unwrap());
+            *pot_ptr = Some(PotHead::new(&MA_WINDOW_4));
         }
 
         let input = core::ptr::read_volatile(&2048u16);
@@ -189,7 +187,7 @@ fn bench_ma_window_16() {
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&MA_WINDOW_16).unwrap());
+            *pot_ptr = Some(PotHead::new(&MA_WINDOW_16));
         }
 
         let input = core::ptr::read_volatile(&2048u16);
@@ -205,7 +203,7 @@ fn bench_u16_to_u16() {
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&U16_TO_U16).unwrap());
+            *pot_ptr = Some(PotHead::new(&U16_TO_U16));
         }
 
         let input = core::ptr::read_volatile(&2048u16);

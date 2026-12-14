@@ -4,35 +4,63 @@ Complete feature reference for **pot-head**. For a complete, interactive demo ap
 
 ---
 
-## Dual Type Parameters
+## Building a Configuration
 
-`PotHead<TIn, TOut = TIn>` supports separate input and output types:
+A `Config` is built by chaining `const fn`s in a `static`. `Config::new` takes the reading range and the output range and leaves every stage off; each method turns one stage on and checks its own settings.
 
 ```rust
-// ADC → normalized float (common pattern)
-static GAIN_CONFIG: Config<u16, f32> = Config {
-    input_min: 0,
-    input_max: 4095,
-    output_min: 0.0,
-    output_max: 1.0,
-    // ...
-};
-let mut gain_pot = PotHead::new(&GAIN_CONFIG)?;
-let gain: f32 = gain_pot.process(adc_value);
+use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
 
-// Same type (default)
-static PWM_CONFIG: Config<u16> = Config {
-    input_min: 0,
-    input_max: 4095,
-    output_min: 0,
-    output_max: 1000,
-    // ...
-};
-let mut pwm_pot = PotHead::new(&PWM_CONFIG)?;
-let pwm: u16 = pwm_pot.process(adc_value);
+static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(-60.0, 0.0))
+    .ema(0.3)
+    .logarithmic()
+    .change_threshold(0.005)
+    .snap_zones(&[SnapZone::new(1.0, 0.01, SnapZoneType::Snap)]);
+
+let mut pot = PotHead::new(&VOLUME);
+let level: f32 = pot.process(adc_value);
 ```
 
-*Default `TOut = TIn` allows concise type annotations for same-type cases.*
+| Method | Stage |
+|--------|-------|
+| `ema(alpha)` | Exponential moving average |
+| `moving_average()` | Moving average over `W` samples (`moving-average` feature) |
+| `logarithmic()` | Logarithmic response curve |
+| `change_threshold(threshold)` | Change-threshold hysteresis |
+| `schmitt_trigger(rising, falling)` | Schmitt-trigger hysteresis |
+| `snap_zones(zones)` | Snap and dead zones |
+| `disjoint_snap_zones()` | Rejects overlapping snap zones |
+| `grab_mode(mode)` | Pickup or PassThrough grab mode (`grab-mode` feature) |
+
+A filter method and a hysteresis method each replace the earlier one of their kind, so the last call wins.
+
+## Input and Output Types
+
+`PotHead<TIn, TOut = TIn>` reads one type and outputs another. Each range is built by the constructor named after its type:
+
+```rust
+// ADC → f32
+static GAIN: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0));
+
+// ADC → PWM duty, with the output type defaulting to the reading type
+static PWM: Config<u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000));
+```
+
+| Side | Types |
+|------|-------|
+| `Input` | `u8`, `u16`, `u32`, `i8`, `i16`, `i32` |
+| `Output` | `u8`, `u16`, `u32`, `i8`, `i16`, `i32`, `f32` |
+
+- `Output::*(min, max)` with `min` above `max` reverses the pot.
+- An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
+- An `f32` output costs one conversion, one multiply and one add per call.
+
+## Fixed-Point Pipeline
+
+Between normalize and denormalize the value is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels. Settings are given as `f32` fractions and converted to that form when the `static` is built, so `0.7` means the nearest of those levels.
+
+- Readings round to the nearest level, so a 12-bit ADC keeps every step and a 16-bit ADC loses its lowest bit.
+- A test comparing an `f32` output with an exact value should allow 1/32768 of the output range.
 
 ## Response Curves
 
@@ -40,66 +68,55 @@ Transform normalized input through different response characteristics.
 
 ### Linear
 
-1:1 mapping—output directly proportional to input:
-
-```rust
-curve: ResponseCurve::Linear,
-```
-
-*Always available.*
+1:1 mapping—output directly proportional to input. This is the default.
 
 ### Logarithmic
 
 Audio taper for perceptually linear volume control:
 
 ```rust
-curve: ResponseCurve::Logarithmic,
+.logarithmic()
 ```
 
-*Requires `std-math` feature. Uses exponential function for characteristic audio response.*
+The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table (258 bytes of flash) built at compile time and interpolated linearly. It is within 3/32768 of the exact curve across the whole range.
 
 ## Noise Filtering
 
-Smooth noisy ADC readings. All filtering happens in normalized `f32` space.
+Smooth noisy ADC readings. All filtering happens in normalized space, before the curve.
 
 ### Exponential Moving Average (EMA)
 
 Weighted average with previous output:
 
 ```rust
-filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
+.ema(0.3)
 ```
 
-- `alpha`: Smoothing factor (0.0 < α ≤ 1.0)
+- `alpha`: Smoothing factor, above 0.0 and at most 1.0; it must round to at least 1/32768
 - Lower values = more smoothing, less responsive
 - Higher values = less smoothing, more responsive
+- The average converges to a constant input exactly, so a small `alpha` leaves no dead band.
 
-*RAM cost: 8 bytes per pot. Always available.*
+*Always available.*
 
 ### Moving Average
 
 Simple average over the last `W` samples, where `W` is the third type parameter of `Config`:
 
 ```rust
-static CONFIG: Config<u16, f32, 8> = Config {
-    filter: NoiseFilter::MovingAverage,
-    // ...
-};
+static FINE: Config<u16, f32, 8> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
+    .moving_average();
 ```
 
-- `W`: Number of samples to average, above 0. `PotHead::new` infers it from the config.
-- Predictable lag, consistent smoothing
-- Each call costs the same whatever `W`, except one call in `W`, which re-sums the window so rounding cannot accumulate
+- `W`: Number of samples to average. `moving_average` reads it from the `static`'s type, and a window of 0 does not compile.
+- The first reading, and the reading passed to `attach()`, fills the whole window, so the output never averages a partly filled window.
+- Each call costs the same whatever `W`: the sum is kept exactly and updated by one sample per call.
 
-*RAM cost: 4 bytes per sample, held only by pots that use a moving average. Enabling the feature adds 8 bytes to pots that use another filter. Requires `moving-average` feature.*
+*RAM cost: 2 bytes per sample, held only by pots that use a moving average. Requires `moving-average` feature.*
 
 ### No Filter
 
-Disable filtering:
-
-```rust
-filter: NoiseFilter::None,
-```
+Filtering is off unless `ema` or `moving_average` is called.
 
 ## Hysteresis
 
@@ -110,7 +127,7 @@ Prevent rapid output oscillation from noisy or boundary-crossing inputs.
 Ignore changes smaller than threshold:
 
 ```rust
-hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.05 },
+.change_threshold(0.05)
 ```
 
 Output only updates when input differs from last output by more than threshold. Effective for gradual jitter and noise.
@@ -122,10 +139,7 @@ Output only updates when input differs from last output by more than threshold. 
 Separate rising and falling thresholds prevent boundary oscillation:
 
 ```rust
-hysteresis: HysteresisMode::SchmittTrigger {
-    rising: 0.6,
-    falling: 0.4,
-},
+.schmitt_trigger(0.6, 0.4)
 ```
 
 - When input ≥ `rising`: output = `rising`
@@ -136,11 +150,7 @@ hysteresis: HysteresisMode::SchmittTrigger {
 
 ### No Hysteresis
 
-Disable hysteresis:
-
-```rust
-hysteresis: HysteresisMode::None,
-```
+Hysteresis is off unless `change_threshold` or `schmitt_trigger` is called.
 
 ## Snap Zones
 
@@ -151,23 +161,23 @@ Define regions where input behavior changes.
 Lock output to target value when within threshold:
 
 ```rust
-snap_zones: &[
+.snap_zones(&[
     SnapZone::new(0.0, 0.05, SnapZoneType::Snap),  // Snap to 0% (±5%)
-    SnapZone::new(0.5, 0.1, SnapZoneType::Snap),  // Snap to 50% (±10%)
+    SnapZone::new(0.5, 0.1, SnapZoneType::Snap),   // Snap to 50% (±10%)
     SnapZone::new(1.0, 0.05, SnapZoneType::Snap),  // Snap to 100% (±5%)
-],
+])
 ```
 
-When normalized input falls within `target ± threshold`, output snaps to `target`.
+When normalized input falls within `target ± threshold`, output snaps to `target`. `SnapZone::new` is a `const fn`, and a `target` or `threshold` outside 0.0–1.0 does not compile.
 
 ### Dead Zones
 
 Ignore input changes within zone:
 
 ```rust
-snap_zones: &[
+.snap_zones(&[
     SnapZone::new(0.5, 0.05, SnapZoneType::Dead),  // Dead zone at 50% (±5%)
-],
+])
 ```
 
 Output holds previous value when input is within the dead zone range.
@@ -177,13 +187,15 @@ Output holds previous value when input is within the dead zone range.
 Multiple zones are processed in array order—first match wins. This allows intentional overlap for layered behavior:
 
 ```rust
-snap_zones: &[
+.snap_zones(&[
     SnapZone::new(0.0, 0.05, SnapZoneType::Dead),  // Dead zone ±5%
     SnapZone::new(0.0, 0.10, SnapZoneType::Snap),  // Snap zone ±10%
-],
+])
 ```
 
 *Dead zone checked first, so within ±5% movement is ignored, but 5-10% snaps to 0.*
+
+Call `disjoint_snap_zones()` after `snap_zones` to reject overlapping zones at compile time.
 
 ## Grab Modes
 
@@ -194,7 +206,7 @@ Prevent parameter jumps when physical pot position doesn't match virtual value (
 Virtual value doesn't update until pot crosses it from below:
 
 ```rust
-grab_mode: GrabMode::Pickup,
+.grab_mode(GrabMode::Pickup)
 ```
 
 ```
@@ -211,7 +223,7 @@ Further movement controls parameter normally
 Virtual value doesn't update until pot crosses it from either direction:
 
 ```rust
-grab_mode: GrabMode::PassThrough,
+.grab_mode(GrabMode::PassThrough)
 ```
 
 ```
@@ -229,13 +241,7 @@ Catches on the first reading ✓
 
 ### No Grab Mode
 
-Disable grab mode:
-
-```rust
-grab_mode: GrabMode::None,
-```
-
-*Physical pot immediately controls output (may cause jumps).*
+Grab mode is off unless `grab_mode` is called: the physical pot immediately controls output, which may cause jumps.
 
 ### Switching Active Parameters
 
@@ -256,7 +262,7 @@ apply_eq_gain(active, eq_gains[active]);
 Switching involves two steps — one on the outgoing instance, one on the incoming:
 
 - **`detach()`** — call on the outgoing instance. If the pot was grabbed, snaps its virtual value to the current physical position so the user must pass through it again to re-grab on the next `attach()`. If the pot was not yet grabbed, `virtual_value` is left unchanged — it already holds the correct stored parameter value. Safe to call unconditionally in both cases.
-- **`attach(raw_adc)`** — call on the incoming instance. Seeds the EMA filter to the current physical position so no cold-start ramp occurs, which PassThrough mode would otherwise misread as physical movement and trigger a false grab.
+- **`attach(raw_adc)`** — call on the incoming instance. Seeds the filter with the current physical position so no cold-start ramp occurs, which PassThrough mode would otherwise misread as physical movement and trigger a false grab.
 
 ```rust
 fn select_band(pots: &mut [PotHead<u16, f32>], active: &mut usize, new_band: usize, raw_adc: u16) {
@@ -300,57 +306,46 @@ if pot.is_waiting_for_grab() {
 }
 ```
 
-*Requires `grab-mode` feature. Adds 16 bytes RAM per pot.*
+*Requires `grab-mode` feature, which adds the grab state to every pot. See [`../reports/sizeof_report.md`](../reports/sizeof_report.md) for sizes.*
 
 ## Static ROM Configuration
 
-**pot-head** uses static configuration stored in flash memory (ROM), minimizing RAM usage:
+**pot-head** keeps the configuration in flash and only the runtime state in RAM. Any number of pots can share one configuration:
 
 ```rust
-static VOLUME_CONFIG: Config<u16, f32> = Config {
-    input_min: 0,
-    input_max: 4095,
-    output_min: 0.0,
-    output_max: 1.0,
-    hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.05 },
-    curve: ResponseCurve::Logarithmic,
-    filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
-    snap_zones: &[SnapZone::new(0.0, 0.02, SnapZoneType::Snap)],
-    grab_mode: GrabMode::Pickup,
-};
+static CHANNEL: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
+    .ema(0.3)
+    .change_threshold(0.01);
 
-// Create instance (validates the config; only state in RAM)
-let mut pot = PotHead::new(&VOLUME_CONFIG)?;
+let mut pots = [PotHead::new(&CHANNEL); 8];
 ```
 
-Multiple `PotHead` instances can share the same configuration, storing only runtime state in RAM.
+`PotHead::new` is a `const fn` and cannot fail, so a pot can live in a `static` too, and `PotHead` is `Copy`.
+
+A configuration built at run time outside a `static` must still be borrowed for `'static`, for example from a cell initialized once at startup. There, a broken rule panics instead of failing to compile.
 
 ## Configuration Validation
 
-`PotHead::new` validates the configuration and returns `Err(ConfigError)` if it is invalid:
+Each constructor and builder method checks its own settings and panics on a broken rule. In a `static` that panic is a compile error, so a pot cannot be given a bad configuration:
 
-```rust
-static BAD_CONFIG: Config<u16, f32> = Config {
-    input_min: 100,
-    input_max: 0,  // Error: input_min >= input_max
-    // ...
-};
-
-match PotHead::new(&BAD_CONFIG) {
-    Ok(pot) => { /* use pot */ }
-    Err(e) => { /* ConfigError::InvalidInputRange: "input_min must be less than input_max" */ }
-}
+```text
+error[E0080]: evaluation panicked: input_min must be below input_max
+   --> src/main.rs:3:44
+    |
+  3 | static BAD: Config<u16, f32> = Config::new(Input::u16(4095, 0), Output::f32(0.0, 1.0));
+    |                                            ^^^^^^^^^^^^^^^^^^^ evaluation of `BAD` failed inside this call
 ```
 
-`Config::validate()` runs the same checks without creating an instance, for example in a unit test.
-
-Validation checks:
-- Input range: `input_min < input_max`
-- Output range: `output_min ≠ output_max`
-- Hysteresis: `rising > falling` (Schmitt trigger)
-- Filter: Alpha in range (0.0, 1.0]; `W` above 0 for `MovingAverage` and 0 for any other filter
-
-*Optional `validate_snap_zones()` checks for overlaps if needed.*
+| Rule | Checked by |
+|------|------------|
+| `min < max` | `Input::*` |
+| `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
+| 0.0 < `alpha` ≤ 1.0, and at least 1/32768 once rounded | `ema` |
+| `W` above 0 | `moving_average` |
+| `threshold` in 0.0–1.0 | `change_threshold` |
+| 0.0 ≤ `falling` < `rising` ≤ 1.0 | `schmitt_trigger` |
+| `target` and `threshold` in 0.0–1.0 | `SnapZone::new` |
+| No two zones overlap | `disjoint_snap_zones` (optional) |
 
 ## Runtime Behavior
 
@@ -360,7 +355,7 @@ Invalid inputs handled gracefully:
 let output = pot.process(raw_adc);
 ```
 
-- Out-of-range inputs: Clamped to `[input_min, input_max]`
+- Out-of-range inputs: Clamped to the input range
 - ADC glitches: Absorbed by clamping and filtering
 
 *No panics in release builds — embedded-friendly error handling.*
@@ -371,21 +366,22 @@ Enable only the functionality you need:
 
 ```toml
 [dependencies]
-pot-head = { version = "0.1", default-features = false, features = ["std-math"] }
+pot-head = { version = "0.3", default-features = false, features = ["moving-average"] }
 ```
 
 ### Available Features
 
 | Feature | Default | Dependency | Enables |
 |---------|---------|------------|---------|
-| `std-math` | ✅ Yes | `libm` | Logarithmic response curves |
-| `moving-average` | ❌ No | None | Moving average filter |
 | `grab-mode` | ✅ Yes | None | Pickup/PassThrough grab modes |
+| `moving-average` | ❌ No | None | Moving average filter |
+
+The crate has no dependencies.
 
 ### Default Configuration
 
 ```toml
-default = ["std-math", "grab-mode"]
+default = ["grab-mode"]
 ```
 
 ### Minimal Configuration
@@ -393,10 +389,10 @@ default = ["std-math", "grab-mode"]
 For maximum ROM/RAM efficiency:
 
 ```toml
-pot-head = { version = "0.1", default-features = false }
+pot-head = { version = "0.3", default-features = false }
 ```
 
-Provides: Linear curves, EMA filter, change threshold hysteresis, snap zones.
+Provides: linear and logarithmic curves, EMA filter, both hysteresis modes, snap zones.
 
 ## Performance Characteristics
 

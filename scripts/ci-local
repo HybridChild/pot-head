@@ -140,9 +140,6 @@ if rustup target list --installed | grep -q "thumbv6m-none-eabi"; then
     cargo build --target thumbv6m-none-eabi --lib --release --no-default-features
     print_success "  no_std build OK (no features)"
 
-    cargo build --target thumbv6m-none-eabi --lib --release --no-default-features --features "std-math"
-    print_success "  no_std build OK (std-math)"
-
     cargo build --target thumbv6m-none-eabi --lib --release --no-default-features --features "moving-average"
     print_success "  no_std build OK (moving-average)"
 
@@ -158,9 +155,6 @@ if rustup target list --installed | grep -q "thumbv7em-none-eabihf"; then
     print_step "  Building for thumbv7em-none-eabihf (with FPU)..."
     cargo build --target thumbv7em-none-eabihf --lib --release --no-default-features
     print_success "  no_std build OK (no features)"
-
-    cargo build --target thumbv7em-none-eabihf --lib --release --no-default-features --features "std-math"
-    print_success "  no_std build OK (std-math)"
 
     cargo build --target thumbv7em-none-eabihf --lib --release --no-default-features --features "moving-average"
     print_success "  no_std build OK (moving-average)"

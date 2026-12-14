@@ -1,108 +1,47 @@
-/// Schmitt trigger output state
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum SchmittState {
-    Low,
-    High,
-}
+//! Hysteresis, applied to the Q15 value after the curve.
 
-/// Hysteresis modes for noise reduction and oscillation prevention.
-/// Operates on normalized values (0.0-1.0) in the processing pipeline.
+/// The configured hysteresis, with thresholds in Q15.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum HysteresisMode {
-    /// No hysteresis applied
+pub(crate) enum Hysteresis {
+    /// The value passes through.
     None,
-
-    /// Ignore changes smaller than threshold
-    ChangeThreshold {
-        /// Change, as a fraction of the output range, that the value must exceed to move the output.
-        threshold: f32,
-    },
-
-    /// Separate rising/falling thresholds to prevent boundary oscillation.
-    /// The output takes only the values `rising` and `falling`, so the pot acts as a two-level switch.
-    SchmittTrigger {
-        /// Normalized level at or above which the output switches to `rising`.
-        rising: f32,
-        /// Normalized level at or below which the output switches to `falling`. Must be below `rising`.
-        falling: f32,
-    },
+    /// The output moves only when the value differs from it by more than `threshold`.
+    ChangeThreshold { threshold: u16 },
+    /// The output is `rising` from when the value reaches `rising` until it falls to `falling`, and `falling` otherwise.
+    SchmittTrigger { rising: u16, falling: u16 },
 }
 
-/// State for hysteresis processing
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Runtime state of the hysteresis stage.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub(crate) struct HysteresisState {
-    pub last_output: f32,
-    pub schmitt_state: SchmittState,
+    pub last_output: u16,
+    pub high: bool,
 }
 
-impl Default for HysteresisState {
-    fn default() -> Self {
-        Self {
-            last_output: 0.0,
-            schmitt_state: SchmittState::Low,
-        }
-    }
-}
+impl Hysteresis {
+    pub(crate) fn apply(self, input: u16, state: &mut HysteresisState) -> u16 {
+        let output = match self {
+            Hysteresis::None => return input,
 
-impl HysteresisMode {
-    pub(crate) fn apply(&self, input: f32, state: &mut HysteresisState) -> f32 {
-        match self {
-            HysteresisMode::None => input,
-
-            HysteresisMode::ChangeThreshold { threshold } => {
-                // Calculate absolute difference between input and last output
-                let diff = if input > state.last_output {
-                    input - state.last_output
-                } else {
-                    state.last_output - input
-                };
-
-                // Only update if change exceeds threshold
-                let output = if diff > *threshold {
+            Hysteresis::ChangeThreshold { threshold } => {
+                if input.abs_diff(state.last_output) > threshold {
                     input
                 } else {
                     state.last_output
-                };
-
-                state.last_output = output;
-                output
-            }
-
-            HysteresisMode::SchmittTrigger { rising, falling } => {
-                // Update state based on thresholds
-                if input >= *rising {
-                    state.schmitt_state = SchmittState::High;
-                } else if input <= *falling {
-                    state.schmitt_state = SchmittState::Low;
-                }
-
-                // Output depends on current state
-                let output = match state.schmitt_state {
-                    SchmittState::High => *rising,
-                    SchmittState::Low => *falling,
-                };
-
-                state.last_output = output;
-                output
-            }
-        }
-    }
-
-    /// Check the mode's own parameters: a Schmitt trigger needs `rising` above `falling`. `Config::validate` runs this check.
-    pub(crate) fn validate(&self) -> Result<(), &'static str> {
-        match self {
-            HysteresisMode::None => Ok(()),
-
-            HysteresisMode::ChangeThreshold { .. } => Ok(()),
-
-            HysteresisMode::SchmittTrigger { rising, falling } => {
-                if rising <= falling {
-                    Err("Schmitt trigger: rising threshold must be greater than falling threshold")
-                } else {
-                    Ok(())
                 }
             }
-        }
+
+            Hysteresis::SchmittTrigger { rising, falling } => {
+                if input >= rising {
+                    state.high = true;
+                } else if input <= falling {
+                    state.high = false;
+                }
+                if state.high { rising } else { falling }
+            }
+        };
+        state.last_output = output;
+        output
     }
 }
 
@@ -110,151 +49,64 @@ impl HysteresisMode {
 mod tests {
     use super::*;
 
-    // Values are multiples of 1/64, exact in f32, so threshold comparisons are exact.
+    const fn q(sixty_fourths: u16) -> u16 {
+        sixty_fourths * 512
+    }
 
     #[test]
-    fn test_none_passes_through() {
-        let mode = HysteresisMode::None;
+    fn none_passes_through() {
+        let mut state = HysteresisState::default();
+        for x in [q(16), q(32), q(8)] {
+            assert_eq!(Hysteresis::None.apply(x, &mut state), x);
+        }
+    }
+
+    #[test]
+    fn change_threshold_ignores_small_changes() {
+        let mode = Hysteresis::ChangeThreshold { threshold: q(8) };
+        let mut state = HysteresisState {
+            last_output: q(32),
+            high: false,
+        };
+
+        assert_eq!(mode.apply(q(36), &mut state), q(32));
+        assert_eq!(mode.apply(q(28), &mut state), q(32));
+
+        assert_eq!(mode.apply(q(41), &mut state), q(41));
+        assert_eq!(state.last_output, q(41));
+
+        assert_eq!(mode.apply(q(45), &mut state), q(41));
+        assert_eq!(mode.apply(q(32), &mut state), q(32));
+    }
+
+    #[test]
+    fn change_threshold_must_be_exceeded() {
+        let mode = Hysteresis::ChangeThreshold { threshold: q(8) };
+        let mut state = HysteresisState {
+            last_output: q(32),
+            high: false,
+        };
+
+        assert_eq!(mode.apply(q(40), &mut state), q(32));
+        assert_eq!(mode.apply(q(24), &mut state), q(32));
+        assert_eq!(mode.apply(q(40) + 1, &mut state), q(40) + 1);
+    }
+
+    #[test]
+    fn schmitt_trigger_switches_only_at_its_thresholds() {
+        let mode = Hysteresis::SchmittTrigger {
+            rising: q(48),
+            falling: q(16),
+        };
         let mut state = HysteresisState::default();
 
-        assert_eq!(mode.apply(0.25, &mut state), 0.25);
-        assert_eq!(mode.apply(0.5, &mut state), 0.5);
-        assert_eq!(mode.apply(0.125, &mut state), 0.125);
-    }
-
-    #[test]
-    fn test_change_threshold_ignores_small_changes() {
-        let mode = HysteresisMode::ChangeThreshold { threshold: 0.125 };
-        let mut state = HysteresisState {
-            last_output: 0.5,
-            schmitt_state: SchmittState::Low,
-        };
-
-        // Small changes should be ignored
-        assert_eq!(mode.apply(0.5625, &mut state), 0.5);
-        assert_eq!(mode.apply(0.4375, &mut state), 0.5);
-        assert_eq!(mode.apply(0.609375, &mut state), 0.5);
-
-        // Large change should update
-        assert_eq!(mode.apply(0.640625, &mut state), 0.640625);
-        assert_eq!(state.last_output, 0.640625);
-
-        // Small changes from new value should be ignored
-        assert_eq!(mode.apply(0.703125, &mut state), 0.640625);
-        assert_eq!(mode.apply(0.578125, &mut state), 0.640625);
-
-        // Large change downward should update
-        assert_eq!(mode.apply(0.5, &mut state), 0.5);
-        assert_eq!(state.last_output, 0.5);
-    }
-
-    #[test]
-    fn test_change_threshold_exact_boundary() {
-        let mode = HysteresisMode::ChangeThreshold { threshold: 0.125 };
-        let mut state = HysteresisState {
-            last_output: 0.5,
-            schmitt_state: SchmittState::Low,
-        };
-
-        // Exactly at threshold should NOT trigger (need to EXCEED threshold)
-        assert_eq!(mode.apply(0.625, &mut state), 0.5);
-        assert_eq!(mode.apply(0.375, &mut state), 0.5);
-
-        // Just beyond threshold should trigger
-        assert_eq!(mode.apply(0.640625, &mut state), 0.640625);
-    }
-
-    #[test]
-    fn test_schmitt_trigger_basic() {
-        let mode = HysteresisMode::SchmittTrigger {
-            rising: 0.75,
-            falling: 0.25,
-        };
-        let mut state = HysteresisState {
-            last_output: 0.25,
-            schmitt_state: SchmittState::Low,
-        };
-
-        // Below rising threshold - should stay low
-        assert_eq!(mode.apply(0.5, &mut state), 0.25);
-        assert_eq!(state.schmitt_state, SchmittState::Low);
-
-        // At rising threshold - should switch high
-        assert_eq!(mode.apply(0.75, &mut state), 0.75);
-        assert_eq!(state.schmitt_state, SchmittState::High);
-
-        // Above falling threshold but below rising - should stay high
-        assert_eq!(mode.apply(0.375, &mut state), 0.75);
-        assert_eq!(state.schmitt_state, SchmittState::High);
-
-        // At falling threshold - should switch low
-        assert_eq!(mode.apply(0.25, &mut state), 0.25);
-        assert_eq!(state.schmitt_state, SchmittState::Low);
-    }
-
-    #[test]
-    fn test_schmitt_trigger_prevents_oscillation() {
-        let mode = HysteresisMode::SchmittTrigger {
-            rising: 0.75,
-            falling: 0.25,
-        };
-        let mut state = HysteresisState {
-            last_output: 0.25,
-            schmitt_state: SchmittState::Low,
-        };
-
-        // Input oscillating around 0.5 - output should remain stable
-        assert_eq!(mode.apply(0.5625, &mut state), 0.25); // Start low
-        assert_eq!(mode.apply(0.6875, &mut state), 0.25); // Still low
-        assert_eq!(mode.apply(0.3125, &mut state), 0.25); // Still low
-        assert_eq!(mode.apply(0.625, &mut state), 0.25); // Still low
-        assert_eq!(state.schmitt_state, SchmittState::Low);
-
-        // Only switches when crossing rising threshold
-        assert_eq!(mode.apply(0.75, &mut state), 0.75);
-        assert_eq!(state.schmitt_state, SchmittState::High);
-
-        // Now oscillating stays high
-        assert_eq!(mode.apply(0.5625, &mut state), 0.75);
-        assert_eq!(mode.apply(0.6875, &mut state), 0.75);
-        assert_eq!(mode.apply(0.3125, &mut state), 0.75);
-        assert_eq!(mode.apply(0.625, &mut state), 0.75);
-        assert_eq!(state.schmitt_state, SchmittState::High);
-
-        // Only switches when crossing falling threshold
-        assert_eq!(mode.apply(0.25, &mut state), 0.25);
-        assert_eq!(state.schmitt_state, SchmittState::Low);
-    }
-
-    #[test]
-    fn test_schmitt_validation() {
-        let valid = HysteresisMode::SchmittTrigger {
-            rising: 0.75,
-            falling: 0.25,
-        };
-        assert!(valid.validate().is_ok());
-
-        let invalid = HysteresisMode::SchmittTrigger {
-            rising: 0.25,
-            falling: 0.75,
-        };
-        assert!(invalid.validate().is_err());
-
-        let invalid_equal = HysteresisMode::SchmittTrigger {
-            rising: 0.5,
-            falling: 0.5,
-        };
-        assert!(invalid_equal.validate().is_err());
-    }
-
-    #[test]
-    fn test_none_validation() {
-        assert!(HysteresisMode::None.validate().is_ok());
-    }
-
-    #[test]
-    fn test_change_threshold_validation() {
-        let mode = HysteresisMode::ChangeThreshold { threshold: 0.125 };
-        assert!(mode.validate().is_ok());
+        for x in [q(36), q(44), q(20), q(40)] {
+            assert_eq!(mode.apply(x, &mut state), q(16));
+        }
+        assert_eq!(mode.apply(q(48), &mut state), q(48));
+        for x in [q(36), q(44), q(20), q(40)] {
+            assert_eq!(mode.apply(x, &mut state), q(48));
+        }
+        assert_eq!(mode.apply(q(16), &mut state), q(16));
     }
 }

@@ -8,8 +8,7 @@ publish = false
 pot-head = { path = "../../..", default-features = false }
 
 [features]
-default = ["std-math", "grab-mode"]
-std-math = ["pot-head/std-math"]
+default = ["grab-mode"]
 grab-mode = ["pot-head/grab-mode"]
 moving-average = ["pot-head/moving-average"]
 

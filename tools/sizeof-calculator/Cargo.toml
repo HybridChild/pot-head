@@ -17,8 +17,7 @@ path = "src/bin/sizeof-embedded.rs"
 pot-head = { path = "../..", default-features = false }
 
 [features]
-default = ["std-math", "grab-mode", "moving-average"]
-std-math = ["pot-head/std-math"]
+default = ["grab-mode", "moving-average"]
 grab-mode = ["pot-head/grab-mode"]
 moving-average = ["pot-head/moving-average"]
 

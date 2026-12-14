@@ -1,26 +1,13 @@
-use pot_head::{Config, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, SnapZone};
+mod common;
+use common::assert_near;
 
-#[cfg(feature = "grab-mode")]
-use pot_head::GrabMode;
-
-static EMPTY_SNAP_ZONES: [SnapZone; 0] = [];
+use pot_head::{Config, Input, Output, PotHead};
 
 #[test]
 fn test_pothead_with_no_hysteresis() {
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 4095_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &EMPTY_SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0));
 
-    let mut pot = PotHead::new(&CONFIG).expect("Valid config");
+    let mut pot = PotHead::new(&CONFIG);
 
     // Start at midpoint
     let output1 = pot.process(2048);
@@ -43,20 +30,10 @@ fn test_pothead_with_no_hysteresis() {
 
 #[test]
 fn test_pothead_with_change_threshold() {
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 4095_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.05 }, // 5% threshold in normalized space
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &EMPTY_SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).change_threshold(0.05);
 
-    let mut pot = PotHead::new(&CONFIG).expect("Valid config");
+    let mut pot = PotHead::new(&CONFIG);
 
     // Initial value
     let initial = pot.process(2048); // ~50%
@@ -85,62 +62,39 @@ fn test_pothead_with_change_threshold() {
 
 #[test]
 fn test_pothead_with_schmitt_trigger() {
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 4095_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &EMPTY_SNAP_ZONES,
-        hysteresis: HysteresisMode::SchmittTrigger {
-            rising: 0.6,
-            falling: 0.4,
-        },
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).schmitt_trigger(0.6, 0.4);
 
-    let mut pot = PotHead::new(&CONFIG).expect("Valid config");
+    let mut pot = PotHead::new(&CONFIG);
 
     // Start below falling threshold - should output falling value
     let output = pot.process(1000); // ~24%
-    assert_eq!(output, 0.4);
+    assert_near(output, 0.4);
 
     // Move between thresholds - should stay at falling value
     let output = pot.process(2048); // ~50%
-    assert_eq!(output, 0.4);
+    assert_near(output, 0.4);
 
     // Cross rising threshold - should switch to rising value
     let output = pot.process(2700); // ~66%
-    assert_eq!(output, 0.6);
+    assert_near(output, 0.6);
 
     // Move between thresholds - should stay at rising value
     let output = pot.process(2048); // ~50%
-    assert_eq!(output, 0.6);
+    assert_near(output, 0.6);
 
     // Cross falling threshold - should switch to falling value
     let output = pot.process(1500); // ~37%
-    assert_eq!(output, 0.4);
+    assert_near(output, 0.4);
 }
 
 #[test]
 fn test_hysteresis_with_different_types() {
     // Test u8 -> i16
-    static CONFIG: Config<u8, i16> = Config {
-        input_min: 0_u8,
-        input_max: 255_u8,
-        output_min: -100_i16,
-        output_max: 100_i16,
-        hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.1 }, // 10% threshold
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &EMPTY_SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u8, i16> =
+        Config::new(Input::u8(0, 255), Output::i16(-100, 100)).change_threshold(0.1);
 
-    let mut pot = PotHead::new(&CONFIG).expect("Valid config");
+    let mut pot = PotHead::new(&CONFIG);
 
     // Initial value at center
     let output = pot.process(127); // ~50%
@@ -154,27 +108,4 @@ fn test_hysteresis_with_different_types() {
     let output = pot.process(180); // ~70%
     assert_ne!(output, 0);
     assert!((output - 40).abs() < 2); // ~40
-}
-
-#[test]
-fn test_invalid_schmitt_config() {
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 4095_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &EMPTY_SNAP_ZONES,
-        hysteresis: HysteresisMode::SchmittTrigger {
-            rising: 0.4, // Invalid: rising <= falling
-            falling: 0.6,
-        },
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
-
-    // Should fail validation
-    let result = PotHead::new(&CONFIG);
-    assert!(result.is_err());
 }

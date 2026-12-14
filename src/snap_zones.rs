@@ -1,64 +1,69 @@
-//! Snap zone implementations for value snapping and dead zones.
-//!
-//! Operates on normalized values (0.0-1.0) in the processing pipeline.
+//! Snap and dead zones, applied to the Q15 value after hysteresis.
 
-/// Snap zone behavior types
+use crate::fixed::{ONE, from_fraction, is_fraction};
+
+/// What a pot outputs inside a snap zone.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SnapZoneType {
-    /// Snap to target value when within threshold
+    /// The zone's target.
     Snap,
-
-    /// Dead zone - ignore input changes within threshold
+    /// The last output from before the value entered the zone.
     Dead,
 }
 
-/// Snap zone configuration.
-/// Defines a target value and threshold range around it.
+/// A zone covering `target ± threshold`, in normalized units, converted to fixed point when it is built.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SnapZone {
-    /// Centre of the zone, and the output of a `Snap` zone. Normalized.
-    pub target: f32,
-    /// Half-width of the zone, which covers `target ± threshold`. Normalized.
-    pub threshold: f32,
-    /// What the pot outputs inside the zone.
-    pub zone_type: SnapZoneType,
+    target: u16,
+    low: u16,
+    high: u16,
+    zone_type: SnapZoneType,
 }
 
 impl SnapZone {
-    /// Create a new snap zone
+    /// A zone covering `target ± threshold`, clipped to 0.0..=1.0. A `Snap` zone outputs `target`.
+    ///
+    /// Panics unless `target` and `threshold` are in 0.0..=1.0, which in a `static` is a compile error.
+    ///
+    /// ```compile_fail,E0080
+    /// use pot_head::{SnapZone, SnapZoneType};
+    ///
+    /// static BAD: SnapZone = SnapZone::new(1.5, 0.1, SnapZoneType::Snap);
+    /// ```
     pub const fn new(target: f32, threshold: f32, zone_type: SnapZoneType) -> Self {
+        assert!(is_fraction(target), "snap zone target must be in 0.0..=1.0");
+        assert!(
+            is_fraction(threshold),
+            "snap zone threshold must be in 0.0..=1.0"
+        );
+        let target = from_fraction(target);
+        let threshold = from_fraction(threshold);
+        let high = target as u32 + threshold as u32;
         Self {
             target,
-            threshold,
+            low: target.saturating_sub(threshold),
+            high: if high > ONE as u32 { ONE } else { high as u16 },
             zone_type,
         }
     }
 
-    /// Check if value falls within this zone's range (target ± threshold)
-    pub(crate) fn contains(&self, value: f32) -> bool {
-        let min = self.target - self.threshold;
-        let max = self.target + self.threshold;
-        value >= min && value <= max
+    #[inline]
+    pub(crate) fn contains(&self, value: u16) -> bool {
+        self.low <= value && value <= self.high
     }
 
-    /// Apply this zone's behavior to the input value.
-    /// Assumes value is within the zone (call contains() first).
-    pub(crate) fn apply(&self, _value: f32, last_output: f32) -> f32 {
+    /// The output for a value inside the zone.
+    #[inline]
+    pub(crate) fn apply(&self, last_output: u16) -> u16 {
         match self.zone_type {
             SnapZoneType::Snap => self.target,
             SnapZoneType::Dead => last_output,
         }
     }
 
-    /// Check if this zone overlaps with another zone.
-    /// Two zones overlap if their ranges (target ± threshold) intersect.
-    pub fn overlaps(&self, other: &SnapZone) -> bool {
-        let self_min = self.target - self.threshold;
-        let self_max = self.target + self.threshold;
-        let other_min = other.target - other.threshold;
-        let other_max = other.target + other.threshold;
-
-        !(self_max < other_min || other_max < self_min)
+    /// Whether the two zones share a value.
+    pub(crate) const fn overlaps(&self, other: &SnapZone) -> bool {
+        self.low <= other.high && other.low <= self.high
     }
 }
 
@@ -67,52 +72,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_snap_zone_contains() {
+    fn contains_its_ends() {
         let zone = SnapZone::new(0.5, 0.1, SnapZoneType::Snap);
 
-        assert!(zone.contains(0.4)); // min boundary
-        assert!(zone.contains(0.5)); // target
-        assert!(zone.contains(0.6)); // max boundary
-        assert!(!zone.contains(0.39)); // below
-        assert!(!zone.contains(0.61)); // above
+        assert!(zone.contains(from_fraction(0.4)));
+        assert!(zone.contains(from_fraction(0.5)));
+        assert!(zone.contains(from_fraction(0.6)));
+        assert!(!zone.contains(from_fraction(0.39)));
+        assert!(!zone.contains(from_fraction(0.61)));
     }
 
     #[test]
-    fn test_snap_zone_apply() {
-        let zone = SnapZone::new(0.5, 0.1, SnapZoneType::Snap);
+    fn snap_outputs_target_and_dead_holds() {
+        let snap = SnapZone::new(0.5, 0.1, SnapZoneType::Snap);
+        let dead = SnapZone::new(0.5, 0.1, SnapZoneType::Dead);
 
-        // Snap mode always returns target
-        assert_eq!(zone.apply(0.45, 0.0), 0.5);
-        assert_eq!(zone.apply(0.55, 0.0), 0.5);
+        assert_eq!(snap.apply(123), ONE / 2);
+        assert_eq!(dead.apply(123), 123);
     }
 
     #[test]
-    fn test_dead_zone_apply() {
-        let zone = SnapZone::new(0.5, 0.1, SnapZoneType::Dead);
+    fn clips_to_the_normalized_range() {
+        let bottom = SnapZone::new(0.0, 0.02, SnapZoneType::Snap);
+        assert!(bottom.contains(0));
+        assert!(bottom.contains(from_fraction(0.02)));
 
-        // Dead zone returns last output
-        assert_eq!(zone.apply(0.45, 0.3), 0.3);
-        assert_eq!(zone.apply(0.55, 0.7), 0.7);
+        let top = SnapZone::new(1.0, 0.02, SnapZoneType::Snap);
+        assert!(top.contains(ONE));
+        assert_eq!(top.apply(0), ONE);
     }
 
     #[test]
-    fn test_snap_zone_overlaps() {
-        let zone1 = SnapZone::new(0.0, 0.05, SnapZoneType::Snap); // range: -0.05 to 0.05
-        let zone2 = SnapZone::new(0.5, 0.05, SnapZoneType::Snap); // range: 0.45 to 0.55
-        let zone3 = SnapZone::new(0.03, 0.03, SnapZoneType::Snap); // range: 0.0 to 0.06
+    fn overlaps() {
+        let a = SnapZone::new(0.0, 0.05, SnapZoneType::Snap);
+        let b = SnapZone::new(0.5, 0.05, SnapZoneType::Snap);
+        let c = SnapZone::new(0.03, 0.03, SnapZoneType::Snap);
 
-        assert!(!zone1.overlaps(&zone2)); // No overlap
-        assert!(!zone2.overlaps(&zone3)); // No overlap
-        assert!(zone1.overlaps(&zone3)); // Overlaps
-        assert!(zone3.overlaps(&zone1)); // Symmetric
-    }
-
-    #[test]
-    fn test_snap_zone_edge_cases() {
-        let zone = SnapZone::new(0.0, 0.02, SnapZoneType::Snap);
-
-        // Test negative range (wraps below 0.0)
-        assert!(zone.contains(0.0));
-        assert!(zone.contains(0.02));
+        assert!(!a.overlaps(&b));
+        assert!(!b.overlaps(&c));
+        assert!(a.overlaps(&c));
+        assert!(c.overlaps(&a));
     }
 }

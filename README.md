@@ -25,7 +25,8 @@ The library provides a complete processing pipeline for analog inputs in resourc
 - ✅ **Hysteresis modes** - Schmitt trigger and change threshold for stability
 - ✅ **Snap zones** - Snap-to values and dead zones for flexible control configuration
 - ✅ **Grab modes** - Pickup and PassThrough for avoiding output jumps
-- ✅ **Static ROM config** - Zero-copy configuration in flash memory
+- ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
+- ✅ **Fixed-point pipeline** - No floating-point arithmetic at run time for an integer output, and no dependencies
 
 ### What This Library Excludes
 
@@ -42,7 +43,7 @@ Input processing follows a fixed order:
 
 ```
 Input (TIn)
-  → Normalize to f32 (0.0-1.0)
+  → Normalize to a fixed-point fraction (0.0-1.0)
   → Noise Filter
   → Response Curve
   → Hysteresis
@@ -60,36 +61,34 @@ Input (TIn)
 
 ```toml
 [dependencies]
-pot-head = "0.2"
+pot-head = "0.3"
 
 # Optional features
-pot-head = { version = "0.2", features = ["std-math", "moving-average", "grab-mode"] }
+pot-head = { version = "0.3", features = ["moving-average", "grab-mode"] }
 ```
 
 ### Example - Logarithmic Volume Control
 
 ```rust
-use pot_head::{Config, GrabMode, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, SnapZone, SnapZoneType};
+use pot_head::{Config, GrabMode, Input, Output, PotHead, SnapZone, SnapZoneType};
 
-// Define static configuration (stored in flash)
-static VOLUME_CONFIG: Config<u16, f32> = Config {
-    input_min: 0,
-    input_max: 4095,        // 12-bit ADC
-    output_min: -60.0,      // -60dB to 0dB (silence to unity gain)
-    output_max: 0.0,
-    curve: ResponseCurve::Logarithmic,  // Requires 'std-math' feature
-    filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
-    hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.01 },  // 1% threshold
-    // Snap zones act on the normalized 0.0-1.0 curve output, not on the dB value
-    snap_zones: &[
-        SnapZone::new(0.0, 0.02, SnapZoneType::Snap),  // 0.00-0.02 snaps to -60dB
-        SnapZone::new(1.0, 0.02, SnapZoneType::Snap),  // 0.98-1.00 snaps to 0dB
-    ],
-    grab_mode: GrabMode::PassThrough,
-};
+// Define static configuration (stored in flash); a broken setting is a compile error
+static VOLUME_CONFIG: Config<u16, f32> = Config::new(
+    Input::u16(0, 4095),       // 12-bit ADC
+    Output::f32(-60.0, 0.0),   // -60dB to 0dB (silence to unity gain)
+)
+.ema(0.3)
+.logarithmic()
+.change_threshold(0.01)        // 1% threshold
+// Snap zones act on the normalized 0.0-1.0 curve output, not on the dB value
+.snap_zones(&[
+    SnapZone::new(0.0, 0.02, SnapZoneType::Snap),  // 0.00-0.02 snaps to -60dB
+    SnapZone::new(1.0, 0.02, SnapZoneType::Snap),  // 0.98-1.00 snaps to 0dB
+])
+.grab_mode(GrabMode::PassThrough);
 
-// Create potentiometer instance; `new` returns `Err(ConfigError)` for an invalid config
-let mut volume_pot = PotHead::new(&VOLUME_CONFIG).expect("valid volume config");
+// Create potentiometer instance; `new` is const and cannot fail
+let mut volume_pot = PotHead::new(&VOLUME_CONFIG);
 
 // In your main loop:
 loop {
@@ -115,7 +114,6 @@ loop {
 
 | Feature | Description | Dependencies | Default |
 |---------|-------------|--------------|---------|
-| `std-math` | Logarithmic response curves | `libm` | ✅ |
 | `grab-mode` | Pickup/PassThrough modes | None | ✅ |
 | `moving-average` | Moving average filter | None | ❌ |
 

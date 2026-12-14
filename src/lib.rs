@@ -3,33 +3,22 @@
 //! A [`PotHead`] is one pot. [`PotHead::process`] takes a reading and runs it through a fixed pipeline: normalize → filter → curve → hysteresis → snap zones → grab mode → denormalize. Its settings live in a [`Config`], a `&'static` value in flash that any number of pots can share. The library does no I/O: the application reads the ADC and passes the reading in.
 //!
 //! ```
-//! use pot_head::{Config, HysteresisMode, NoiseFilter, PotHead, ResponseCurve};
-//! # #[cfg(feature = "grab-mode")]
-//! # use pot_head::GrabMode;
+//! use pot_head::{Config, Input, Output, PotHead};
 //!
-//! static VOLUME: Config<u16, f32> = Config {
-//!     input_min: 0,
-//!     input_max: 4095,
-//!     output_min: 0.0,
-//!     output_max: 100.0,
-//!     hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.01 },
-//!     curve: ResponseCurve::Linear,
-//!     filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
-//!     snap_zones: &[],
-//! #   #[cfg(feature = "grab-mode")]
-//!     grab_mode: GrabMode::None,
-//! };
+//! static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 100.0))
+//!     .ema(0.3)
+//!     .change_threshold(0.01);
 //!
-//! let mut pot = PotHead::new(&VOLUME)?;
+//! let mut pot = PotHead::new(&VOLUME);
 //! let volume: f32 = pot.process(2048);
-//! # Ok::<(), pot_head::ConfigError>(())
 //! ```
+//!
+//! Inside the pipeline the value is a fixed-point fraction, so a pot with an integer output does no floating-point arithmetic at run time. The configuration is built by `const fn`s that convert its settings to fixed point and reject a broken one at compile time.
 //!
 //! | Feature | Default | Enables |
 //! |---------|---------|---------|
-//! | `std-math` | yes | `ResponseCurve::Logarithmic`, through `libm` |
 //! | `grab-mode` | yes | `Config::grab_mode`, `GrabMode` and the `PotHead` grab-mode methods |
-//! | `moving-average` | no | `NoiseFilter::MovingAverage` |
+//! | `moving-average` | no | `Config::moving_average` |
 
 #![no_std]
 #![warn(missing_docs)]
@@ -37,19 +26,19 @@
 mod config;
 mod curves;
 mod filters;
+mod fixed;
 mod hysteresis;
 mod pothead;
+mod range;
 mod snap_zones;
 mod state;
 
 #[cfg(feature = "grab-mode")]
 mod grab_mode;
 
-pub use config::{Config, ConfigError};
-pub use curves::ResponseCurve;
-pub use filters::NoiseFilter;
-pub use hysteresis::HysteresisMode;
+pub use config::Config;
 pub use pothead::PotHead;
+pub use range::{Input, Output, OutputType, ReadingType};
 pub use snap_zones::{SnapZone, SnapZoneType};
 
 #[cfg(feature = "grab-mode")]

@@ -90,8 +90,8 @@ EOF
 # Feature configurations
 # Format: "name:cargo_flags:description"
 FEATURES=(
-    "minimal:--no-default-features:No libm, no grab-mode"
-    "default::Logarithmic curves (libm) + grab-mode"
+    "minimal:--no-default-features:No grab-mode"
+    "default::grab-mode"
     "full:--all-features:All features enabled"
 )
 
@@ -229,13 +229,13 @@ Analysis of binary size impact per feature:
 EOF
 
 # Calculate feature costs (variables already set from build loop)
-# libm cost
-M0_LIBM_COST=$((M0_DEFAULT_TOTAL - M0_MINIMAL_TOTAL))
-M4F_LIBM_COST=$((M4F_DEFAULT_TOTAL - M4F_MINIMAL_TOTAL))
+# grab-mode cost
+M0_GRAB_COST=$((M0_DEFAULT_TOTAL - M0_MINIMAL_TOTAL))
+M4F_GRAB_COST=$((M4F_DEFAULT_TOTAL - M4F_MINIMAL_TOTAL))
 
-# heapless cost
-M0_HEAPLESS_COST=$((M0_FULL_TOTAL - M0_DEFAULT_TOTAL))
-M4F_HEAPLESS_COST=$((M4F_FULL_TOTAL - M4F_DEFAULT_TOTAL))
+# moving-average cost
+M0_MA_COST=$((M0_FULL_TOTAL - M0_DEFAULT_TOTAL))
+M4F_MA_COST=$((M4F_FULL_TOTAL - M4F_DEFAULT_TOTAL))
 
 # FPU savings
 if [ $M0_DEFAULT_TOTAL -gt 0 ] && [ $M4F_DEFAULT_TOTAL -gt 0 ]; then
@@ -247,34 +247,28 @@ else
 fi
 
 # Format costs for display
-M0_LIBM_KB=$(awk "BEGIN {printf \"%.1fKB\", $M0_LIBM_COST/1024}")
-M4F_LIBM_KB=$(awk "BEGIN {printf \"%.1fKB\", $M4F_LIBM_COST/1024}")
 FPU_SAVINGS_KB=$(awk "BEGIN {printf \"%.1fKB\", $FPU_SAVINGS/1024}")
 
 cat >> "$REPORT_FILE" << EOF
-### libm (std-math feature) - Logarithmic Curves
-
-- **M0+ soft-float**: +${M0_LIBM_COST}B ($M0_LIBM_KB)
-- **M4F hard-float**: +${M4F_LIBM_COST}B ($M4F_LIBM_KB)
-- **FPU savings**: ${FPU_SAVINGS}B ($FPU_SAVINGS_KB or ${FPU_PERCENT}% reduction)
-
-The logarithmic curve feature requires libm for transcendental functions.
-On M0+ (no FPU), this adds significant soft-float emulation code.
-On M4F (hardware FPU), libm is much more efficient.
-
-### heapless (moving-average feature)
-
-- **M0+**: +${M0_HEAPLESS_COST}B
-- **M4F**: +${M4F_HEAPLESS_COST}B
-
-Moving average filter uses \`heapless::Vec\` for sample storage.
-Impact is similar across targets (not FPU-dependent).
-
 ### grab-mode feature
 
-- **Both targets**: Negligible impact (~0B)
+- **M0+**: +${M0_GRAB_COST}B
+- **M4F**: +${M4F_GRAB_COST}B
 
-Grab mode (Pickup/PassThrough) has no external dependencies and minimal code.
+Pickup and PassThrough logic, which the test binary's configuration uses.
+
+### moving-average feature
+
+- **M0+**: +${M0_MA_COST}B
+- **M4F**: +${M4F_MA_COST}B
+
+The test binary's configuration uses the EMA filter, so this is the cost of enabling the feature without using the moving average.
+
+### Hardware FPU (default features)
+
+- **M4F smaller than M0+ by**: ${FPU_SAVINGS}B ($FPU_SAVINGS_KB or ${FPU_PERCENT}%)
+
+The pipeline is integer arithmetic. The test binary outputs \`f32\`, whose final conversion links soft-float routines on M0+.
 
 EOF
 

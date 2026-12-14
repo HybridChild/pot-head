@@ -1,127 +1,124 @@
-//! Response curve implementations.
-//!
-//! Transforms normalized input (0.0..1.0) through different response curves.
+//! Response curves, applied to the filtered Q15 value.
 
-/// Response curve types for potentiometer output.
+use crate::fixed::ONE;
+
+/// The configured response curve.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ResponseCurve {
-    /// Linear response (1:1 mapping).
+pub(crate) enum Curve {
+    /// Output equals input.
     Linear,
-
-    /// Logarithmic response (audio taper).
-    ///
-    /// Requires `std-math` feature and `libm` dependency.
-    #[cfg(feature = "std-math")]
+    /// Audio taper: `(e^(3x) − 1) / (e^3 − 1)`, from a table with linear interpolation.
     Logarithmic,
 }
 
-impl ResponseCurve {
-    /// Apply the response curve to a normalized value (0.0..1.0).
-    ///
-    /// Returns the transformed value, also in the range 0.0..1.0.
+impl Curve {
     #[inline]
-    pub(crate) fn apply(&self, normalized: f32) -> f32 {
+    pub(crate) fn apply(self, x: u16) -> u16 {
         match self {
-            ResponseCurve::Linear => normalized,
-
-            #[cfg(feature = "std-math")]
-            ResponseCurve::Logarithmic => apply_logarithmic(normalized),
+            Curve::Linear => x,
+            Curve::Logarithmic => logarithmic(x),
         }
     }
 }
 
-/// Apply logarithmic (audio taper) curve.
-///
-/// Uses exponential function to create logarithmic response:
-/// output = (e^(3x) - 1) / (e^3 - 1)
-///
-/// This gives perceptually linear volume control where:
-/// - Lower values spread out (fine control at low volumes)
-/// - Higher values compress (coarse control at high volumes)
-#[cfg(feature = "std-math")]
+/// log2 of the number of table segments. 128 segments keep the interpolation within 2.5 LSB of the exact curve, and the table takes 258 bytes of flash.
+const SEGMENT_BITS: u32 = 7;
+const SEGMENTS: usize = 1 << SEGMENT_BITS;
+/// Bits of a Q15 value below the segment index.
+const FRACTION_BITS: u32 = 15 - SEGMENT_BITS;
+
+/// The curve at each segment boundary, in Q15.
+static LOG_TABLE: [u16; SEGMENTS + 1] = log_table();
+
 #[inline]
-fn apply_logarithmic(normalized: f32) -> f32 {
-    const E3_MINUS_1: f32 = 19.085_537; // e^3 - 1 precomputed
+fn logarithmic(x: u16) -> u16 {
+    debug_assert!(x <= ONE);
+    let i = (x >> FRACTION_BITS) as usize;
+    if i >= SEGMENTS {
+        return ONE;
+    }
+    let low = LOG_TABLE[i] as u32;
+    let high = LOG_TABLE[i + 1] as u32;
+    let fraction = (x & ((1 << FRACTION_BITS) - 1)) as u32;
+    // The curve rises, so `high - low` cannot underflow.
+    (low + (((high - low) * fraction + (1 << (FRACTION_BITS - 1))) >> FRACTION_BITS)) as u16
+}
 
-    // Clamp to valid range to prevent edge cases
-    let x = normalized.clamp(0.0, 1.0);
+const fn log_table() -> [u16; SEGMENTS + 1] {
+    let top = exp(3.0) - 1.0;
+    let mut table = [0u16; SEGMENTS + 1];
+    let mut i = 0;
+    while i <= SEGMENTS {
+        let x = i as f64 / SEGMENTS as f64;
+        table[i] = ((exp(3.0 * x) - 1.0) / top * ONE as f64 + 0.5) as u16;
+        i += 1;
+    }
+    table
+}
 
-    // Compute e^(3x) using libm
-    let exp_3x = libm::expf(3.0 * x);
-
-    // Apply formula: (e^(3x) - 1) / (e^3 - 1)
-    (exp_3x - 1.0) / E3_MINUS_1
+/// `e^x` for 0 ≤ x ≤ 3 by its Taylor series, for building the table at compile time. 40 terms leave the remainder far below `f64` precision.
+const fn exp(x: f64) -> f64 {
+    let mut sum = 1.0;
+    let mut term = 1.0;
+    let mut n = 1;
+    while n < 40 {
+        term = term * x / n as f64;
+        sum += term;
+        n += 1;
+    }
+    sum
 }
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
     use super::*;
 
-    #[test]
-    fn test_linear_curve() {
-        let curve = ResponseCurve::Linear;
-
-        assert_eq!(curve.apply(0.0), 0.0);
-        assert_eq!(curve.apply(0.25), 0.25);
-        assert_eq!(curve.apply(0.5), 0.5);
-        assert_eq!(curve.apply(0.75), 0.75);
-        assert_eq!(curve.apply(1.0), 1.0);
-    }
-
-    #[cfg(feature = "std-math")]
-    #[test]
-    fn test_logarithmic_curve() {
-        let curve = ResponseCurve::Logarithmic;
-
-        // Boundary conditions
-        let result_0 = curve.apply(0.0);
-        let result_1 = curve.apply(1.0);
-
-        assert!(
-            (result_0 - 0.0).abs() < 0.001,
-            "Expected ~0.0, got {}",
-            result_0
-        );
-        assert!(
-            (result_1 - 1.0).abs() < 0.001,
-            "Expected ~1.0, got {}",
-            result_1
-        );
-
-        // Logarithmic curve should have more resolution at lower values
-        // i.e., output at 0.25 should be significantly less than 0.25
-        let result_quarter = curve.apply(0.25);
-        assert!(
-            result_quarter < 0.15,
-            "Expected <0.15, got {}",
-            result_quarter
-        );
-
-        // Output at 0.5 should be less than 0.5 (shifted down)
-        let result_half = curve.apply(0.5);
-        assert!(result_half < 0.5, "Expected <0.5, got {}", result_half);
-
-        // Monotonically increasing
-        assert!(result_0 < result_quarter);
-        assert!(result_quarter < result_half);
-        assert!(result_half < result_1);
-    }
-
-    #[cfg(feature = "std-math")]
-    #[test]
-    fn test_logarithmic_curve_clamping() {
-        let curve = ResponseCurve::Logarithmic;
-
-        // Values outside range should be clamped
-        assert!((curve.apply(-0.1) - 0.0).abs() < 0.001);
-        assert!((curve.apply(1.1) - 1.0).abs() < 0.001);
+    fn exact(x: u16) -> f64 {
+        let x = x as f64 / ONE as f64;
+        ((3.0 * x).exp() - 1.0) / (3.0f64.exp() - 1.0) * ONE as f64
     }
 
     #[test]
-    fn test_response_curve_copy() {
-        let curve1 = ResponseCurve::Linear;
-        let curve2 = curve1;
+    fn linear_passes_through() {
+        for x in [0, 1, 8192, 16384, ONE] {
+            assert_eq!(Curve::Linear.apply(x), x);
+        }
+    }
 
-        assert_eq!(curve1, curve2);
+    #[test]
+    fn table_matches_the_exact_curve() {
+        for (i, &entry) in LOG_TABLE.iter().enumerate() {
+            let x = (i << FRACTION_BITS) as u16;
+            assert!((entry as f64 - exact(x)).abs() <= 0.5, "entry {i}");
+        }
+        assert_eq!(LOG_TABLE[0], 0);
+        assert_eq!(LOG_TABLE[SEGMENTS], ONE);
+    }
+
+    #[test]
+    fn logarithmic_is_within_3_lsb_everywhere() {
+        for x in 0..=ONE {
+            let error = (Curve::Logarithmic.apply(x) as f64 - exact(x)).abs();
+            assert!(error < 3.0, "{x}: off by {error}");
+        }
+    }
+
+    #[test]
+    fn logarithmic_is_monotonic_and_maps_the_ends_exactly() {
+        assert_eq!(Curve::Logarithmic.apply(0), 0);
+        assert_eq!(Curve::Logarithmic.apply(ONE), ONE);
+        let mut last = 0;
+        for x in 0..=ONE {
+            let y = Curve::Logarithmic.apply(x);
+            assert!(y >= last);
+            last = y;
+        }
+    }
+
+    #[test]
+    fn logarithmic_spreads_the_bottom() {
+        assert!(Curve::Logarithmic.apply(ONE / 4) < ONE / 8);
+        assert!(Curve::Logarithmic.apply(ONE / 2) < ONE / 4);
     }
 }

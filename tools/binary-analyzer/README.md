@@ -22,8 +22,8 @@ Analyzes:
 
 ## Feature Combinations Tested
 
-1. **minimal** - `--no-default-features` (linear curves only)
-2. **default** - `std-math` + `grab-mode` (logarithmic curves)
+1. **minimal** - `--no-default-features`
+2. **default** - `grab-mode`
 3. **full** - `--all-features` (all features enabled)
 
 ## Requirements

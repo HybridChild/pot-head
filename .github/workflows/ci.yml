@@ -119,7 +119,6 @@ jobs:
           - thumbv7em-none-eabihf
         features:
           - ""
-          - "std-math"
           - "moving-average"
           - "grab-mode"
     steps:

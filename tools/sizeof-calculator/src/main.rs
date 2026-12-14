@@ -23,7 +23,6 @@ fn main() {
 /// The pot-head features this build enables, as Cargo names them.
 fn enabled_features() -> String {
     let features: Vec<&str> = [
-        (cfg!(feature = "std-math"), "std-math"),
         (cfg!(feature = "grab-mode"), "grab-mode"),
         (cfg!(feature = "moving-average"), "moving-average"),
     ]
@@ -41,13 +40,12 @@ fn enabled_features() -> String {
 /// The named feature set this build matches, from the breakdown in `feature_comparison`.
 fn build_name() -> &'static str {
     match (
-        cfg!(feature = "std-math"),
         cfg!(feature = "grab-mode"),
         cfg!(feature = "moving-average"),
     ) {
-        (true, true, true) => "full",
-        (true, true, false) => "default",
-        (false, false, false) => "minimal",
+        (true, true) => "full",
+        (true, false) => "default",
+        (false, false) => "minimal",
         _ => "custom",
     }
 }
@@ -94,7 +92,7 @@ fn filter_comparison() {
             size_of::<PotHead<u16, f32, 32>>()
         );
         println!();
-        println!("The moving-average buffer adds 4 bytes per sample of the window `W`.\n");
+        println!("The moving-average buffer adds 2 bytes per sample of the window `W`.\n");
     }
 
     #[cfg(not(feature = "moving-average"))]
@@ -126,8 +124,8 @@ fn feature_comparison() {
     println!();
     println!("**Feature breakdown:**");
     println!("- `minimal`: No features (--no-default-features)");
-    println!("- `default`: std-math + grab-mode");
-    println!("- `full`: std-math + grab-mode + moving-average");
+    println!("- `default`: grab-mode");
+    println!("- `full`: grab-mode + moving-average");
     println!();
     println!(
         "To measure another set, run the tool with `--no-default-features` and `--features`, as in `cargo run --release --no-default-features --features grab-mode`.\n"
@@ -146,9 +144,8 @@ fn common_configs() {
         "| Simple volume knob | u16→f32 | EMA | minimal | ~{} bytes |",
         base_pothead
     );
-    #[cfg(feature = "std-math")]
     println!(
-        "| Audio taper control | u16→f32 | EMA | std-math | ~{} bytes |",
+        "| Audio taper control | u16→f32 | EMA | minimal | ~{} bytes |",
         base_pothead
     );
     println!(

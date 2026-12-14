@@ -9,6 +9,7 @@ This document holds the reasons that span several declarations. A reason that go
 - [What this is](#what-this-is)
 - [The pipeline](#the-pipeline)
 - [Normalized space](#normalized-space)
+- [Fixed point](#fixed-point)
 - [Time](#time)
 - [Configuration](#configuration)
 - [Grab mode](#grab-mode)
@@ -26,7 +27,7 @@ Every reading passes through the same stages in the same order:
 
 ```text
   TIn ──► normalize ──► filter ──► curve ──► hysteresis ──► snap zones ──► grab mode ──► denormalize ──► TOut
-                  └──────────────────────────── f32, 0.0 to 1.0 ────────────────────────────┘
+                  └───────────────────── u16, 0 to 0x8000 (0.0 to 1.0) ─────────────────────┘
 ```
 
 A stage that is not configured passes its value through unchanged. The order is fixed, and each position has a reason.
@@ -55,16 +56,30 @@ Every stage between normalize and denormalize works on a fraction of the range: 
 
 **A setting means the same whatever the ranges.** A snap zone 0.02 wide is 2% of the range for a 12-bit ADC feeding a dB value and for a 10-bit ADC feeding a MIDI value, and changing either range does not retune a zone or a threshold.
 
-**No stage sees `TIn` or `TOut`.** The generic types meet the pipeline only at its two ends, so each stage is written once, for `f32`. An inverted output range, with `output_min` above `output_max`, reverses the pot without any stage knowing.
+**No stage sees `TIn` or `TOut`.** The generic types meet the pipeline only at its two ends, so each stage is written once, for the fixed-point fraction described next. An inverted output range, with `output_min` above `output_max`, reverses the pot without any stage knowing.
 
 The cost is that settings are fractions of the output, not output units, and through a non-linear curve a fraction of the output is not the same fraction of knob travel.
+
+## Fixed point
+
+The normalized value is a `u16` in which `0x8000` is 1.0.
+
+**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and a pot with an integer output links no soft-float code at all. An `f32` output pays for one conversion, one multiply and one add, at the end.
+
+**1.0 is a power of two.** A snap target of 1.0 is exact, the product of two fractions fits a `u32`, and scaling by a fraction is a multiply and a shift rather than a division. The 32769 levels are finer than any pot reading: a 16-bit ADC loses only its lowest bit, which is below a pot's noise.
+
+**Settings are converted once, when the configuration is built.** The application writes `f32` fractions, and the `const fn`s that build the `static` turn them into fixed point, so `process()` never sees an `f32` setting.
+
+**Readings round to the nearest level.** A knob at 70% of its travel then normalizes to the same level as `set_virtual_value` of 70% of the output, so grab mode sees the two as equal.
+
+**The logarithmic curve is a table.** A 129-entry table of the curve, computed by a `const fn` and interpolated linearly, replaces a run-time `expf`. It costs 258 bytes of flash, is within 3/32768 of the exact curve, and needs no math library.
 
 ## Time
 
 **Filters count samples, not time.** The EMA's `alpha` weights each call, the moving average's window is a number of calls, and `process()` takes no timestamp.
 
 - A pot is normally read at a fixed rate, from a timer or a fixed-period loop, and at a fixed rate a per-sample filter has a fixed time constant.
-- A time-based EMA needs `alpha = 1 − e^(−Δt/τ)` on every call: an `expf`, the function that makes the logarithmic curve the most expensive stage.
+- A time-based EMA needs `alpha = 1 − e^(−Δt/τ)` on every call: an `expf` per call, where a fixed `alpha` is converted to fixed point once, at compile time.
 - A time-based moving-average window would hold a varying number of samples, so its buffer could not be sized in advance.
 - Every call site would need a clock reading, and every test a made-up one.
 
@@ -74,9 +89,13 @@ The application therefore chooses `alpha` or the window for its own sample rate,
 
 **The configuration is a `&'static Config`.** It sits in flash and any number of pots share it, so a pot holds only the reference and its runtime state.
 
-**`new` validates, and `process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once `new` has accepted it, it stays valid, and `process()` returns a value rather than a `Result` on every sample. A reading outside `input_min..=input_max` is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
+**A broken configuration does not compile.** The configuration is built by `const fn`s in a `static`, and each one panics on a broken rule, which the compiler reports as an error. `PotHead::new` is therefore `const` and infallible, and a pot can itself be a `static`. A configuration built at run time panics instead, once, before any pot uses it.
 
-**A feature that is off costs nothing.** Grab mode's state and its `grab_mode` configuration field exist only with the `grab-mode` feature, so a pot built without it carries none of that state. The price is that a `Config` literal naming a gated field compiles only with that feature.
+**`process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once it is built it stays valid, and `process()` returns a value rather than a `Result` on every sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
+
+**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names nothing a feature gates, and `moving_average` reads the window from the `static`'s type, so a window that disagrees with the filter cannot be written.
+
+**A feature that is off costs nothing.** Grab mode's state and the `grab_mode` method exist only with the `grab-mode` feature, so a pot built without it carries none of that state.
 
 ## Grab mode
 

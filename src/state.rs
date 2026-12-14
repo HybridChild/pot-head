@@ -1,56 +1,54 @@
+use crate::filters::{Filter, FilterState};
 use crate::hysteresis::HysteresisState;
 
-use crate::filters::{FilterState, NoiseFilter};
-
-pub(crate) struct State<T, const W: usize = 0> {
-    /// Hysteresis processing state
+/// A pot's runtime state. Every value is in Q15.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct State<const W: usize> {
     pub hysteresis: HysteresisState,
-
-    /// Noise filter state, matching the configured filter
     pub filter: FilterState<W>,
 
-    /// Last output value (for dead zones)
-    pub last_output: T,
+    /// The last output, which a dead zone holds.
+    pub last_output: u16,
 
-    /// Grab mode: whether pot has been grabbed
+    /// Grab mode: whether the knob controls the parameter.
     #[cfg(feature = "grab-mode")]
     pub grabbed: bool,
 
-    /// Grab mode: virtual parameter value (locked when not grabbed)
+    /// Grab mode: the parameter value, held until the knob grabs it.
     #[cfg(feature = "grab-mode")]
-    pub virtual_value: T,
+    pub virtual_value: u16,
 
-    /// Grab mode: physical position after processing (before snap zones)
+    /// Grab mode: the knob after hysteresis, before snap zones.
     #[cfg(feature = "grab-mode")]
-    pub physical_position: T,
+    pub physical_position: u16,
 
-    /// Grab mode: last physical position (for PassThrough crossing detection)
+    /// Grab mode: the previous physical position, for `PassThrough` crossing detection.
     #[cfg(feature = "grab-mode")]
-    pub last_physical: T,
+    pub last_physical: u16,
 
-    /// Grab mode: whether we've initialized last_physical (for PassThrough first read)
+    /// Grab mode: whether `last_physical` holds a reading since the last reset.
     #[cfg(feature = "grab-mode")]
     pub passthrough_initialized: bool,
 }
 
-impl<T, const W: usize> State<T, W>
-where
-    T: Default + Copy,
-{
-    /// Initial state for a pot using `filter`
-    pub fn new(filter: &NoiseFilter) -> Self {
+impl<const W: usize> State<W> {
+    /// The initial state for a pot using `filter`.
+    pub const fn new(filter: Filter) -> Self {
         Self {
-            hysteresis: HysteresisState::default(),
+            hysteresis: HysteresisState {
+                last_output: 0,
+                high: false,
+            },
             filter: FilterState::new(filter),
-            last_output: T::default(),
+            last_output: 0,
             #[cfg(feature = "grab-mode")]
             grabbed: false,
             #[cfg(feature = "grab-mode")]
-            virtual_value: T::default(),
+            virtual_value: 0,
             #[cfg(feature = "grab-mode")]
-            physical_position: T::default(),
+            physical_position: 0,
             #[cfg(feature = "grab-mode")]
-            last_physical: T::default(),
+            last_physical: 0,
             #[cfg(feature = "grab-mode")]
             passthrough_initialized: false,
         }

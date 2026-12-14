@@ -1,50 +1,26 @@
-use pot_head::{Config, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, SnapZone};
+mod common;
+use common::assert_near;
 
-#[cfg(feature = "grab-mode")]
-use pot_head::GrabMode;
-
-static EMPTY_SNAP_ZONES: [SnapZone; 0] = [];
+use pot_head::{Config, Input, Output, PotHead};
 
 #[test]
 fn test_linear_curve_integration() {
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &EMPTY_SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0));
 
-    let mut pot = PotHead::new(&CONFIG).unwrap();
+    let mut pot = PotHead::new(&CONFIG);
 
     // Linear curve should map directly
     assert_eq!(pot.process(0), 0.0);
-    assert_eq!(pot.process(50), 0.5);
+    assert_near(pot.process(50), 0.5);
     assert_eq!(pot.process(100), 1.0);
 }
 
-#[cfg(feature = "std-math")]
 #[test]
 fn test_logarithmic_curve_integration() {
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Logarithmic,
-        filter: NoiseFilter::None,
-        snap_zones: &EMPTY_SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).logarithmic();
 
-    let mut pot = PotHead::new(&CONFIG).unwrap();
+    let mut pot = PotHead::new(&CONFIG);
 
     // Logarithmic curve boundaries
     let min_output = pot.process(0);

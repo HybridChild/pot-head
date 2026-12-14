@@ -3,57 +3,20 @@
 //! This example shows how to use EMA and Moving Average filters
 //! to smooth noisy ADC readings.
 
-use pot_head::{Config, GrabMode, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, SnapZone};
+use pot_head::{Config, Input, Output, PotHead};
 
-static EMPTY_SNAP_ZONES: [SnapZone; 0] = [];
+static NO_FILTER_CONFIG: Config<u16, u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 4095));
 
-static NO_FILTER_CONFIG: Config<u16, u16> = Config {
-    input_min: 0_u16,
-    input_max: 4095_u16,
-    output_min: 0_u16,
-    output_max: 4095_u16,
-    hysteresis: HysteresisMode::None,
-    curve: ResponseCurve::Linear,
-    filter: NoiseFilter::None,
-    snap_zones: &EMPTY_SNAP_ZONES,
-    grab_mode: GrabMode::None,
-};
+static MA_FILTER_CONFIG: Config<u16, u16, 5> =
+    Config::new(Input::u16(0, 4095), Output::u16(0, 4095)).moving_average();
 
-static MA_FILTER_CONFIG: Config<u16, u16, 5> = Config {
-    input_min: 0_u16,
-    input_max: 4095_u16,
-    output_min: 0_u16,
-    output_max: 4095_u16,
-    hysteresis: HysteresisMode::None,
-    curve: ResponseCurve::Linear,
-    filter: NoiseFilter::MovingAverage,
-    snap_zones: &EMPTY_SNAP_ZONES,
-    grab_mode: GrabMode::None,
-};
+static EMA_FILTER_CONFIG: Config<u16, u16> =
+    Config::new(Input::u16(0, 4095), Output::u16(0, 4095)).ema(0.3);
 
-static EMA_FILTER_CONFIG: Config<u16, u16> = Config {
-    input_min: 0_u16,
-    input_max: 4095_u16,
-    output_min: 0_u16,
-    output_max: 4095_u16,
-    hysteresis: HysteresisMode::None,
-    curve: ResponseCurve::Linear,
-    filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
-    snap_zones: &EMPTY_SNAP_ZONES,
-    grab_mode: GrabMode::None,
-};
-
-static FILTER_HYSTERESIS_CONFIG: Config<u16, u16> = Config {
-    input_min: 0_u16,
-    input_max: 4095_u16,
-    output_min: 0_u16,
-    output_max: 4095_u16,
-    hysteresis: HysteresisMode::ChangeThreshold { threshold: 0.01 },
-    curve: ResponseCurve::Linear,
-    filter: NoiseFilter::ExponentialMovingAverage { alpha: 0.3 },
-    snap_zones: &EMPTY_SNAP_ZONES,
-    grab_mode: GrabMode::None,
-};
+static FILTER_HYSTERESIS_CONFIG: Config<u16, u16> =
+    Config::new(Input::u16(0, 4095), Output::u16(0, 4095))
+        .ema(0.3)
+        .change_threshold(0.01);
 
 fn main() {
     println!("=== pot-head Filtering Examples ===\n");
@@ -62,7 +25,7 @@ fn main() {
 
     // Example 1: No Filter (for comparison)
     println!("1. No Filter (raw passthrough)");
-    let mut pot = PotHead::new(&NO_FILTER_CONFIG).expect("Valid config");
+    let mut pot = PotHead::new(&NO_FILTER_CONFIG);
 
     println!("   Input → Output");
     for &sample in &noisy_samples {
@@ -73,7 +36,7 @@ fn main() {
 
     // Example 2: Moving Average Filter
     println!("2. Moving Average Filter (window=5)");
-    let mut pot = PotHead::new(&MA_FILTER_CONFIG).expect("Valid config");
+    let mut pot = PotHead::new(&MA_FILTER_CONFIG);
 
     // Simulate noisy readings
     println!("   Input → Output (filtered)");
@@ -85,7 +48,7 @@ fn main() {
 
     // Example 3: EMA Filter (Exponential Moving Average)
     println!("3. EMA Filter (alpha=0.3)");
-    let mut pot = PotHead::new(&EMA_FILTER_CONFIG).expect("Valid config");
+    let mut pot = PotHead::new(&EMA_FILTER_CONFIG);
 
     // Simulate noisy readings around 2048 (50%)
     println!("   Input → Output (filtered)");
@@ -97,7 +60,7 @@ fn main() {
 
     // Example 4: Filter + Hysteresis
     println!("4. EMA Filter + 1% Threshold hysteresis");
-    let mut pot = PotHead::new(&FILTER_HYSTERESIS_CONFIG).expect("Valid config");
+    let mut pot = PotHead::new(&FILTER_HYSTERESIS_CONFIG);
 
     println!("   Combining smooth filtering with change threshold");
     println!("   Small changes ignored, large changes smoothed");

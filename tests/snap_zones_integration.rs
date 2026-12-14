@@ -1,9 +1,7 @@
-use pot_head::{
-    Config, HysteresisMode, NoiseFilter, PotHead, ResponseCurve, SnapZone, SnapZoneType,
-};
+mod common;
+use common::assert_near;
 
-#[cfg(feature = "grab-mode")]
-use pot_head::GrabMode;
+use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
 
 #[test]
 fn test_snap_zone_basic() {
@@ -11,20 +9,10 @@ fn test_snap_zone_basic() {
         SnapZone::new(0.0, 0.05, SnapZoneType::Snap), // Snap to 0% within ±5%
     ];
 
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
-    let mut pot = PotHead::new(&CONFIG).unwrap();
+    let mut pot = PotHead::new(&CONFIG);
 
     // Within snap zone - should snap to 0.0
     let result = pot.process(2); // 2% of range
@@ -50,24 +38,14 @@ fn test_multiple_snap_zones() {
         SnapZone::new(1.0, 0.02, SnapZoneType::Snap), // 100% ±2%
     ];
 
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
-    let mut pot = PotHead::new(&CONFIG).unwrap();
+    let mut pot = PotHead::new(&CONFIG);
 
     // Test each snap zone
     assert_eq!(pot.process(1), 0.0); // Snap to 0%
-    assert_eq!(pot.process(50), 0.5); // Snap to 50%
+    assert_near(pot.process(50), 0.5); // Snap to 50%
     assert_eq!(pot.process(99), 1.0); // Snap to 100%
 
     // Test between zones - no snapping
@@ -85,20 +63,10 @@ fn test_dead_zone_basic() {
         SnapZone::new(0.5, 0.05, SnapZoneType::Dead), // Dead zone at 50% ±5%
     ];
 
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
-    let mut pot = PotHead::new(&CONFIG).unwrap();
+    let mut pot = PotHead::new(&CONFIG);
 
     // Move to 25% (outside dead zone)
     let result = pot.process(25);
@@ -140,20 +108,10 @@ fn test_mixed_snap_and_dead_zones() {
         SnapZone::new(0.5, 0.05, SnapZoneType::Dead), // Dead zone at 50%
     ];
 
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
-    let mut pot = PotHead::new(&CONFIG).unwrap();
+    let mut pot = PotHead::new(&CONFIG);
 
     // Snap zone behavior
     assert_eq!(pot.process(3), 0.0, "Should snap to 0.0");
@@ -183,20 +141,10 @@ fn test_overlapping_zones_first_match_wins() {
         SnapZone::new(0.05, 0.03, SnapZoneType::Snap), // 5% ±3% (range: 0.02 to 0.08, overlaps!)
     ];
 
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
-    let mut pot = PotHead::new(&CONFIG).unwrap();
+    let mut pot = PotHead::new(&CONFIG);
 
     // Input at 5% - matches both zones, but first one wins
     let result = pot.process(5);
@@ -211,76 +159,13 @@ fn test_overlapping_zones_first_match_wins() {
 fn test_empty_snap_zones() {
     static SNAP_ZONES: [SnapZone; 0] = [];
 
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &SNAP_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
+    static CONFIG: Config<u16, f32> =
+        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
-    let mut pot = PotHead::new(&CONFIG).unwrap();
+    let mut pot = PotHead::new(&CONFIG);
 
     // Should pass through unchanged
     assert_eq!(pot.process(0), 0.0);
-    assert_eq!(pot.process(50), 0.5);
+    assert_near(pot.process(50), 0.5);
     assert_eq!(pot.process(100), 1.0);
-}
-
-#[test]
-fn test_snap_zone_validation_overlaps() {
-    static OVERLAPPING_ZONES: [SnapZone; 2] = [
-        SnapZone::new(0.0, 0.1, SnapZoneType::Snap),
-        SnapZone::new(0.05, 0.1, SnapZoneType::Snap), // Overlaps with first
-    ];
-
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &OVERLAPPING_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
-
-    // Config is valid - overlaps are allowed by default
-    assert!(CONFIG.validate().is_ok());
-
-    // But optional validation should catch overlap
-    assert!(CONFIG.validate_snap_zones().is_err());
-}
-
-#[test]
-fn test_snap_zone_validation_no_overlaps() {
-    static NON_OVERLAPPING_ZONES: [SnapZone; 3] = [
-        SnapZone::new(0.0, 0.02, SnapZoneType::Snap),
-        SnapZone::new(0.5, 0.03, SnapZoneType::Snap),
-        SnapZone::new(1.0, 0.02, SnapZoneType::Snap),
-    ];
-
-    static CONFIG: Config<u16, f32> = Config {
-        input_min: 0_u16,
-        input_max: 100_u16,
-        output_min: 0.0_f32,
-        output_max: 1.0_f32,
-        hysteresis: HysteresisMode::None,
-        curve: ResponseCurve::Linear,
-        filter: NoiseFilter::None,
-        snap_zones: &NON_OVERLAPPING_ZONES,
-        #[cfg(feature = "grab-mode")]
-        grab_mode: GrabMode::None,
-    };
-
-    // Should pass both validations
-    assert!(CONFIG.validate().is_ok());
-    assert!(CONFIG.validate_snap_zones().is_ok());
 }
