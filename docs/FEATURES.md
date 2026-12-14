@@ -220,6 +220,9 @@ User moves pot upward → catches at 70% ✓
 
 Scenario B: Virtual = 30%, Physical = 80% (above)
 User moves pot downward → catches at 30% ✓
+
+Scenario C: Virtual = 0%, Physical = 0% (on it)
+Catches on the first reading ✓
 ```
 
 *More intuitive UX—faster to grab, better for bidirectional controls.*

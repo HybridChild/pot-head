@@ -54,6 +54,18 @@ static CONFIG_PASSTHROUGH_SNAPPED: Config<u16, f32> = Config {
     grab_mode: GrabMode::PassThrough,
 };
 
+static CONFIG_PASSTHROUGH_BOTTOM_SNAP: Config<u16, f32> = Config {
+    input_min: 0,
+    input_max: 1000,
+    output_min: 0.0,
+    output_max: 1.0,
+    hysteresis: HysteresisMode::None,
+    curve: ResponseCurve::Linear,
+    filter: NoiseFilter::None,
+    snap_zones: &[SnapZone::new(0.0, 0.02, SnapZoneType::Snap)],
+    grab_mode: GrabMode::PassThrough,
+};
+
 fn create_test_config(grab_mode: GrabMode) -> &'static Config<u16, f32> {
     match grab_mode {
         GrabMode::None => &CONFIG_NONE,
@@ -393,4 +405,44 @@ fn test_grab_mode_getters_use_output_space() {
     pot.set_virtual_value(pot.current_output());
     assert_eq!(pot.current_output(), 150.0);
     assert_eq!(pot.process(250), 150.0);
+}
+
+#[test]
+fn test_passthrough_grabs_pot_resting_at_initial_virtual_value() {
+    let mut pot = PotHead::new(&CONFIG_PASSTHROUGH).unwrap();
+
+    // A new pot's virtual value is 0.0, where this pot rests
+    assert_eq!(pot.process(0), 0.0);
+    assert!(!pot.is_waiting_for_grab());
+    assert_eq!(pot.process(0), 0.0);
+}
+
+#[test]
+fn test_passthrough_grabs_pot_swept_up_from_initial_virtual_value() {
+    let mut pot = PotHead::new(&CONFIG_PASSTHROUGH).unwrap();
+
+    pot.process(0);
+    assert_eq!(pot.process(300), 0.3);
+    assert_eq!(pot.process(600), 0.6);
+    assert!(!pot.is_waiting_for_grab());
+}
+
+#[test]
+fn test_passthrough_grabs_pot_resting_at_set_virtual_value() {
+    let mut pot = PotHead::new(&CONFIG_PASSTHROUGH).unwrap();
+
+    pot.set_virtual_value(0.5);
+    assert_eq!(pot.process(500), 0.5);
+    assert!(!pot.is_waiting_for_grab());
+    assert_eq!(pot.process(600), 0.6);
+}
+
+#[test]
+fn test_passthrough_grabs_pot_resting_in_snap_zone_at_initial_virtual_value() {
+    let mut pot = PotHead::new(&CONFIG_PASSTHROUGH_BOTTOM_SNAP).unwrap();
+
+    // 1% snaps to 0.0, the initial virtual value
+    assert_eq!(pot.process(10), 0.0);
+    assert!(!pot.is_waiting_for_grab());
+    assert_eq!(pot.process(500), 0.5);
 }
