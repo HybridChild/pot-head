@@ -1,6 +1,6 @@
 //! Turns raw potentiometer readings into clean output values, for `no_std` targets with and without an FPU.
 //!
-//! A [`PotHead`] is one pot. [`PotHead::process`] takes a reading and runs it through a fixed pipeline: normalize → filter → curve → hysteresis → snap zones → grab mode → denormalize. Its settings live in a [`Config`], a `&'static` value in flash that any number of pots can share. The library does no I/O: the application reads the ADC and passes the reading in.
+//! A [`PotHead`] is one pot. [`PotHead::process`] takes a reading, runs it through a fixed pipeline: normalize → filter → curve → hysteresis → snap zones → grab mode → denormalize, and returns the output when it changed. Its settings live in a [`Config`], a `&'static` value in flash that any number of pots can share. The library does no I/O: the application reads the ADC and passes the reading in.
 //!
 //! ```
 //! use pot_head::{Config, Input, Output, PotHead};
@@ -10,7 +10,10 @@
 //!     .change_threshold(0.01);
 //!
 //! let mut pot = PotHead::new(&VOLUME);
-//! let volume: f32 = pot.process(2048);
+//! if let Some(volume) = pot.process(2048) {
+//!     // Act on the new volume.
+//! }
+//! let volume: f32 = pot.output();
 //! ```
 //!
 //! Inside the pipeline the value is a fixed-point fraction, so a pot with an integer output does no floating-point arithmetic at run time. The configuration is built by `const fn`s that convert its settings to fixed point and reject a broken one at compile time.

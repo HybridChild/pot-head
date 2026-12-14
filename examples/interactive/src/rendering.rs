@@ -229,8 +229,8 @@ pub fn render(state: &mut AppState) -> Result<()> {
             stdout,
             MoveTo(0, line),
             Print(format!(
-                "     Output [{} - {}]: {}",
-                info.output_range.0, info.output_range.1, info.output_value,
+                "     Output [{} - {}]: {}  (Updates: {})",
+                info.output_range.0, info.output_range.1, info.output_value, info.updates,
             )),
         )?;
         line += 1;

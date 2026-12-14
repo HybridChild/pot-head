@@ -18,7 +18,9 @@ static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(-
     .snap_zones(&[SnapZone::new(1.0, 0.01, SnapZoneType::Snap)]);
 
 let mut pot = PotHead::new(&VOLUME);
-let level: f32 = pot.process(adc_value);
+if let Some(level) = pot.process(adc_value) {
+    set_volume(level);
+}
 ```
 
 | Method | Stage |
@@ -53,7 +55,23 @@ static PWM: Config<u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000))
 
 - `Output::*(min, max)` with `min` above `max` reverses the pot.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs one conversion, one multiply and one add per call.
+- An `f32` output costs two conversions, two multiplies and two adds on a call whose output changed, one set for the new output and one for the previous output it is compared with, and none on a call whose output is held.
+
+## Reading the Output
+
+`process()` returns `Some(output)` when the output changed and `None` when it did not, so the application acts only on a change:
+
+```rust
+if let Some(level) = pot.process(adc_value) {
+    set_volume(level);
+}
+```
+
+- The first call always returns `Some`, even when the output is the bottom of the range.
+- Hysteresis, a dead zone and grab mode waiting for a grab hold the output, and a held output returns `None`.
+- The output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps.
+- A value passed to `set_virtual_value` is the output at once: `output()` returns it, and `process()` does not report it.
+- `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
 
 ## Fixed-Point Pipeline
 
@@ -255,13 +273,15 @@ let mut active: usize = 0;
 
 // In the main loop:
 let raw_adc: u16 = read_adc();
-eq_gains[active] = pots[active].process(raw_adc);
-apply_eq_gain(active, eq_gains[active]);
+if let Some(gain) = pots[active].process(raw_adc) {
+    eq_gains[active] = gain;
+    apply_eq_gain(active, gain);
+}
 ```
 
 Switching involves two steps — one on the outgoing instance, one on the incoming:
 
-- **`detach()`** — call on the outgoing instance. If the pot was grabbed, snaps its virtual value to the current physical position so the user must pass through it again to re-grab on the next `attach()`. If the pot was not yet grabbed, `virtual_value` is left unchanged — it already holds the correct stored parameter value. Safe to call unconditionally in both cases.
+- **`detach()`** — call on the outgoing instance. The pot keeps its output as the parameter's virtual value, so the user must reach it again to re-grab on the next `attach()`: the last value the knob set if it was grabbed, the value it was waiting for if not. Safe to call unconditionally in both cases.
 - **`attach(raw_adc)`** — call on the incoming instance. Seeds the filter with the current physical position so no cold-start ramp occurs, which PassThrough mode would otherwise misread as physical movement and trigger a false grab.
 
 ```rust
@@ -294,11 +314,11 @@ For automation on an already-active pot, use `set_virtual_value` directly — th
 Query physical position during grab mode for dual-state display. Both values are in output units, like `process()` returns and `set_virtual_value` takes:
 
 ```rust
-let output = pot.process(raw_adc);
+pot.process(raw_adc);
 
 if pot.is_waiting_for_grab() {
     let physical = pot.physical_position();  // Where pot actually is
-    let virtual_val = pot.current_output();  // Locked virtual value
+    let virtual_val = pot.output();          // Locked virtual value
 
     // Display both values to guide user
     display.show_bar(virtual_val, Color::Yellow);

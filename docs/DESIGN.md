@@ -17,9 +17,15 @@ This document holds the reasons that span several declarations. A reason that go
 
 ## What this is
 
-The application reads its ADC and passes the reading to `process()`, which returns the value the pot should produce. The library reads no ADC, no clock and no hardware: a reading goes in as a number and the output comes out as a number, so a host test runs exactly the code the device runs.
+The application reads its ADC and passes the reading to `process()`, which returns the value the pot should produce when that value changed. The library reads no ADC, no clock and no hardware: a reading goes in as a number and the output comes out as a number, so a host test runs exactly the code the device runs.
 
 A `PotHead` is one pot. It holds a reference to its configuration and its runtime state, and nothing else.
+
+**`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and hysteresis, dead zones and grab mode exist to hold the value still. The pot already keeps its last output for dead zones, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
+
+- The comparison is in `TOut`, because neighbouring fixed-point levels can round to the same integer output, and a MIDI pot should not report a change its value does not show.
+- The first call always reports, so the application learns the starting value even when it equals the initial state.
+- A held call stops before the denormalize, so an `f32` pot that holds still costs no soft-float. A changed call denormalizes the previous output as well, which costs a second conversion but stores no `TOut` in the pot.
 
 ## The pipeline
 
@@ -64,7 +70,7 @@ The cost is that settings are fractions of the output, not output units, and thr
 
 The normalized value is a `u16` in which `0x8000` is 1.0.
 
-**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and a pot with an integer output links no soft-float code at all. An `f32` output pays for one conversion, one multiply and one add, at the end.
+**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and a pot with an integer output links no soft-float code at all. An `f32` output pays for the conversion at the end, and only when the output changed.
 
 **1.0 is a power of two.** A snap target of 1.0 is exact, the product of two fractions fits a `u32`, and scaling by a fraction is a multiply and a shift rather than a division. The 32769 levels are finer than any pot reading: a 16-bit ADC loses only its lowest bit, which is below a pot's noise.
 
@@ -91,7 +97,7 @@ The application therefore chooses `alpha` or the window for its own sample rate,
 
 **A broken configuration does not compile.** The configuration is built by `const fn`s in a `static`, and each one panics on a broken rule, which the compiler reports as an error. `PotHead::new` is therefore `const` and infallible, and a pot can itself be a `static`. A configuration built at run time panics instead, once, before any pot uses it.
 
-**`process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once it is built it stays valid, and `process()` returns a value rather than a `Result` on every sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
+**`process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once it is built it stays valid, and `process()` has no error to return on any sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
 
 **A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names nothing a feature gates, and `moving_average` reads the window from the `static`'s type, so a window that disagrees with the filter cannot be written.
 

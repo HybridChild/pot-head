@@ -11,8 +11,9 @@ pub struct PotAdapter<TIn: 'static, TOut: 'static + OutputType> {
     label: &'static str,
     color_scheme: ColorScheme,
     precision: usize,
-    last_output: TOut,
     last_input: TIn,
+    /// How many `process()` calls reported a changed output.
+    updates: u32,
     input_min: TIn,
     input_max: TIn,
     output_min: TOut,
@@ -30,20 +31,14 @@ where
     pub fn new(pot: PotHead<TIn, TOut>, spec: &PotSpec<TIn, TOut>) -> Self {
         let (input_min, input_max) = spec.input_range;
         let (output_min, output_max) = spec.output_range;
-        // Shown until the first process() call
-        let initial_output = if output_min.as_() < output_max.as_() {
-            output_min
-        } else {
-            output_max
-        };
 
         Self {
             pot,
             label: spec.label,
             color_scheme: spec.color_scheme,
             precision: spec.precision,
-            last_output: initial_output,
             last_input: input_min,
+            updates: 0,
             input_min,
             input_max,
             output_min,
@@ -76,7 +71,9 @@ where
     fn process(&mut self, normalized_input: f32) {
         let input = self.denormalize_input(normalized_input);
         self.last_input = input;
-        self.last_output = self.pot.process(input);
+        if self.pot.process(input).is_some() {
+            self.updates += 1;
+        }
     }
 
     fn get_render_info(&self) -> RenderInfo {
@@ -86,7 +83,7 @@ where
         let input_max_f = self.input_max.as_();
         let output_min_f = output_min.as_();
         let output_max_f = output_max.as_();
-        let output_f = self.last_output.as_();
+        let output_f = self.pot.output().as_();
 
         // Format hysteresis info
         let hysteresis_info = match self.hysteresis {
@@ -179,6 +176,7 @@ where
                 format!("{:.prec$}", display_min.as_(), prec = self.precision),
                 format!("{:.prec$}", display_max.as_(), prec = self.precision),
             ),
+            updates: self.updates,
             output_position,
             threshold_positions,
             snap_zones,

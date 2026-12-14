@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Input` and `Output` ranges, built by a `const fn` named after their type, as in `Input::u16(0, 4095)` and `Output::f32(0.0, 100.0)`. Readings are `u8`, `u16`, `u32`, `i8`, `i16` or `i32`; outputs are the same or `f32`.
 - `Config::disjoint_snap_zones()`, which rejects overlapping snap zones.
 - `PotHead` derives `Clone`, `Copy` and `Debug`.
+- `PotHead::output()` returns the pot's current output, with or without the `grab-mode` feature.
 
 ### Changed
+- `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, compared as `TOut`, and `None` while the output is held. A held call skips the conversion to `TOut`.
 - A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.ema(alpha)`, `.moving_average()`, `.logarithmic()`, `.change_threshold(t)`, `.schmitt_trigger(rising, falling)`, `.snap_zones(zones)` and `.grab_mode(mode)`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
 - The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
@@ -22,11 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first reading, and the reading passed to `attach()`, fills the whole moving-average window, so the output never averages a partly filled one.
 - `SnapZone::new` is a `const fn` that panics on a target or threshold outside 0.0–1.0. `SnapZone` takes no type parameter.
 - The modules `curves`, `filters`, `hysteresis`, `snap_zones` and `grab_mode` are private. Import their types from the crate root, as in `pot_head::SnapZone`.
-- `PotHead::current_output()` and `PotHead::physical_position()` return `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
+- A value passed to `PotHead::set_virtual_value` is the pot's output at once: `output()` returns it and a dead zone holds it.
+- `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
 
 ### Removed
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
 - `f32` readings.
+- `PotHead::current_output()`. `output()` returns the same value in output units.
 - `ConfigError`, `Config::validate` and `Config::validate_snap_zones`. A broken configuration does not compile.
 - `ResponseCurve`, `NoiseFilter` and `HysteresisMode` from the public API, replaced by the builder methods.
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `FilterState`, `EmaFilter`, `MovingAvgFilter`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains` and `ResponseCurve::apply`. `PotHead::process` runs them.

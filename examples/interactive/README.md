@@ -39,6 +39,7 @@ Each potentiometer showcases different pot-head configurations:
 - **Blue zones** - Snap zones
 - **Gray zones** - Dead zones
 - **Value display** - Shows output value with configured precision
+- **Updates** - How many times `process()` reported a changed output. With noise turned up, a pot without hysteresis counts up on every frame and one with hysteresis holds still
 
 ## Implementation
 

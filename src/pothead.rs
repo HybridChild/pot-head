@@ -30,10 +30,12 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
         self.config
     }
 
-    /// Run one reading through the pipeline and return the output.
+    /// Run one reading through the pipeline and return the output if it changed.
     ///
-    /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. The filters act per call, so the call rate sets the smoothing time.
-    pub fn process(&mut self, input: TIn) -> TOut {
+    /// Returns `Some` on the first call and whenever the output differs from the previous call's, compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while hysteresis, a dead zone or grab mode holds the output; [`output`](Self::output) reads it then.
+    ///
+    /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. A call whose output is unchanged skips the denormalize, so an `f32` output costs no floating point on it; a changed one denormalizes twice. The filters act per call, so the call rate sets the smoothing time.
+    pub fn process(&mut self, input: TIn) -> Option<TOut> {
         let normalized = input.normalize(&self.config.input);
 
         let filtered = self.state.filter.apply(self.config.filter, normalized);
@@ -61,10 +63,25 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
         #[cfg(not(feature = "grab-mode"))]
         let output = snapped;
 
-        // Update last output for dead zones
-        self.state.last_output = output;
+        let previous = core::mem::replace(&mut self.state.last_output, output);
+        let first = !core::mem::replace(&mut self.state.has_output, true);
+        if !first && output == previous {
+            return None;
+        }
 
-        TOut::denormalize(output, &self.config.output)
+        // Neighbouring Q15 levels can denormalize to the same integer, so compare as `TOut`.
+        let value = TOut::denormalize(output, &self.config.output);
+        if !first && value == TOut::denormalize(previous, &self.config.output) {
+            return None;
+        }
+        Some(value)
+    }
+
+    /// The pot's current output: what the last [`process`](Self::process) call produced, whether or not it reported a change.
+    ///
+    /// While grab mode waits for a grab this is the stored parameter value. Before the first `process()` it is the `min` the `Output` range was built with.
+    pub fn output(&self) -> TOut {
+        TOut::denormalize(self.state.last_output, &self.config.output)
     }
 
     fn apply_snap_zones(&self, value: u16) -> u16 {
@@ -77,29 +94,24 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
         value // No zone matched
     }
 
+    /// Until the knob grabs the parameter, holds its stored value, which is the last output.
     #[cfg(feature = "grab-mode")]
     fn apply_grab_mode(&mut self, value: u16) -> u16 {
+        let stored = self.state.last_output;
         match self.config.grab_mode {
             GrabMode::None => {
                 // Direct control, no grab logic
                 self.state.grabbed = true; // Always consider grabbed
-                self.state.virtual_value = value;
-                value
             }
 
             GrabMode::Pickup => {
+                // Check if pot crosses the stored value from below
                 if !self.state.grabbed {
-                    // Check if pot crosses virtual value from below
-                    if value >= self.state.virtual_value {
-                        self.state.grabbed = true;
-                    } else {
-                        // Hold virtual value until grabbed
-                        return self.state.virtual_value;
+                    if value < stored {
+                        return stored;
                     }
+                    self.state.grabbed = true;
                 }
-                // Pot is grabbed - update virtual value
-                self.state.virtual_value = value;
-                value
             }
 
             GrabMode::PassThrough => {
@@ -114,25 +126,22 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
                     self.state.passthrough_initialized = true;
                     self.state.last_physical = value;
 
-                    // Grab when the virtual value lies between the last reading and this one,
+                    // Grab when the stored value lies between the last reading and this one,
                     // ends included: a strict test never grabs a pot that starts on the value.
-                    let target = self.state.virtual_value;
                     let reached =
-                        (last <= target && target <= value) || (value <= target && target <= last);
+                        (last <= stored && stored <= value) || (value <= stored && stored <= last);
                     if !reached {
-                        return target;
+                        return stored;
                     }
                     self.state.grabbed = true;
                 }
-                // Pot is grabbed - update both physical and virtual
                 self.state.last_physical = value;
-                self.state.virtual_value = value;
-                value
             }
         }
+        value
     }
 
-    /// Returns the current physical input position, in the same output space as `process()` returns.
+    /// Returns the current physical input position, in the same output space as `output()`.
     /// Useful for UI display when grab mode is active.
     ///
     /// This always reflects where the pot physically is (after normalize→filter→curve→hysteresis),
@@ -144,17 +153,8 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
         TOut::denormalize(self.state.physical_position, &self.config.output)
     }
 
-    /// Returns the current output value, in the same output space as `process()` returns, without updating state.
-    /// Useful for reading the locked virtual value in grab mode.
-    ///
-    /// Requires the `grab-mode` feature.
-    #[cfg(feature = "grab-mode")]
-    pub fn current_output(&self) -> TOut {
-        TOut::denormalize(self.state.virtual_value, &self.config.output)
-    }
-
     /// Returns true if grab mode is active but not yet grabbed.
-    /// When true, `physical_position() != current_output()`
+    /// When true, `physical_position() != output()`
     ///
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
@@ -168,7 +168,7 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
     /// Set the virtual parameter value (e.g., after preset change or automation).
     /// This unlocks grab mode, requiring the pot to be grabbed again.
     ///
-    /// `value` is in the same output space as `process()` returns.
+    /// `value` is in the same output space as `output()`, and becomes the output at once: `output()` returns it, and `process()` reports no change until the knob grabs it and moves.
     ///
     /// When switching which parameter a physical pot controls, use [`attach`](Self::attach) instead —
     /// it also seeds the filter to prevent false grabs on reactivation.
@@ -176,7 +176,7 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn set_virtual_value(&mut self, value: TOut) {
-        self.state.virtual_value = value.normalize_output(&self.config.output);
+        self.state.last_output = value.normalize_output(&self.config.output);
         self.state.grabbed = false;
         self.state.passthrough_initialized = false;
     }
@@ -202,12 +202,7 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
 
     /// Detach the physical pot from this parameter.
     ///
-    /// If the pot was grabbed (actively tracking this parameter), snapshots the current
-    /// physical position into `virtual_value` so the user must pass through it again to
-    /// re-grab on the next [`attach`](Self::attach). If the pot was not yet grabbed
-    /// (still waiting to cross the stored value), `virtual_value` is left unchanged —
-    /// it already holds the correct stored parameter value and overwriting it with the
-    /// physical position would corrupt it.
+    /// The pot's output stays as the parameter's stored value, so after the next [`attach`](Self::attach) the knob must reach it again to grab it. That is the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
     ///
     /// Safe to call unconditionally when switching pot control to another parameter.
     /// Pair with [`attach`](Self::attach) on the incoming parameter.
@@ -215,9 +210,6 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn detach(&mut self) {
-        if self.state.grabbed {
-            self.state.virtual_value = self.state.last_output;
-        }
         self.state.grabbed = false;
         self.state.passthrough_initialized = false;
     }

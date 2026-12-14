@@ -24,8 +24,7 @@ use crate::grab_mode::GrabMode;
 ///     .snap_zones(&[SnapZone::new(1.0, 0.01, SnapZoneType::Snap)]);
 ///
 /// let mut pot = PotHead::new(&VOLUME);
-/// let level: f32 = pot.process(4095);
-/// assert_eq!(level, 0.0);
+/// assert_eq!(pot.process(4095), Some(0.0));
 /// ```
 ///
 /// A broken rule does not compile:

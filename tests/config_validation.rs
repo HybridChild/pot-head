@@ -1,7 +1,7 @@
 //! Each rule a configuration must follow panics when broken. In a `static` that panic is a compile error, which the `compile_fail` doctests cover; these tests call the same `const fn`s at run time to check each rule and its message.
 
 mod common;
-use common::assert_near;
+use common::{assert_near, output_after};
 
 use pot_head::{Config, Input, Output, SnapZone, SnapZoneType};
 
@@ -45,8 +45,8 @@ fn equal_integer_output_ends() {
 fn reversed_output_range_is_allowed() {
     static CONFIG: Config<u16, i16> = Config::new(Input::u16(0, 100), Output::i16(100, -100));
     let mut pot = pot_head::PotHead::new(&CONFIG);
-    assert_eq!(pot.process(0), 100);
-    assert_eq!(pot.process(100), -100);
+    assert_eq!(output_after(&mut pot, 0), 100);
+    assert_eq!(output_after(&mut pot, 100), -100);
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn overlapping_snap_zones_are_allowed() {
 
     // The first zone that matches wins.
     let mut pot = pot_head::PotHead::new(&CONFIG);
-    assert_eq!(pot.process(10), 0.0);
+    assert_eq!(output_after(&mut pot, 10), 0.0);
 }
 
 #[test]
@@ -141,7 +141,7 @@ fn disjoint_snap_zones_accepts_separate_zones() {
         .disjoint_snap_zones();
 
     let mut pot = pot_head::PotHead::new(&CONFIG);
-    assert_near(pot.process(50), 0.5);
+    assert_near(output_after(&mut pot, 50), 0.5);
 }
 
 #[test]
@@ -150,12 +150,12 @@ fn pot_head_lives_in_a_static() {
     static POT: pot_head::PotHead<u8, u8> = pot_head::PotHead::new(&CONFIG);
 
     let mut pot = POT;
-    assert_eq!(pot.process(255), 100);
+    assert_eq!(output_after(&mut pot, 255), 100);
 }
 
 #[test]
 fn output_type_defaults_to_the_reading_type() {
     static PWM: Config<u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000));
     let mut pot: pot_head::PotHead<u16> = pot_head::PotHead::new(&PWM);
-    assert_eq!(pot.process(4095), 1000);
+    assert_eq!(output_after(&mut pot, 4095), 1000);
 }
