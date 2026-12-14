@@ -3,6 +3,7 @@ name = "sizeof-calculator"
 version = "0.1.0"
 edition = "2024"
 publish = false
+default-run = "sizeof-calculator"
 
 [[bin]]
 name = "sizeof-calculator"
@@ -13,7 +14,13 @@ name = "sizeof-embedded"
 path = "src/bin/sizeof-embedded.rs"
 
 [dependencies]
-pot-head = { path = "../..", features = ["std-math", "grab-mode", "moving-average"] }
+pot-head = { path = "../..", default-features = false }
+
+[features]
+default = ["std-math", "grab-mode", "moving-average"]
+std-math = ["pot-head/std-math"]
+grab-mode = ["pot-head/grab-mode"]
+moving-average = ["pot-head/moving-average"]
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 chrono = "0.4"
