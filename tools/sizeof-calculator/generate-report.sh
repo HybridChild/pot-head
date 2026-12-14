@@ -16,32 +16,35 @@ rustup target add "$TARGET" >/dev/null 2>&1 || true
 # Build the embedded binary
 cargo build --release --target "$TARGET" --bin sizeof-embedded
 
-# Use objdump to dump .rodata and parse values
 BINARY="target/${TARGET}/release/sizeof-embedded"
 
-# Extract the hex dump lines
-RODATA=$(arm-none-eabi-objdump -s -j .rodata "$BINARY" | grep "^ ")
-
-# Parse little-endian 32-bit values from first two lines
-# Line 1: 100e4 2c000000 28000000 28000000 e4000000
-# Line 2: 100f4 e0000000 e0000000 b8000000
-parse_le32() {
-    local hex=$1
+# Print the value of the 32-bit little-endian `usize` static named $1. It is
+# looked up by symbol because the linker does not promise to keep the statics
+# in declaration order.
+read_size() {
+    local symbol=$1 addr hex
+    addr=$(arm-none-eabi-nm "$BINARY" | awk -v s="$symbol" '$3 == s { print $1 }')
+    if [[ -z $addr ]]; then
+        echo "error: no symbol $symbol in $BINARY" >&2
+        return 1
+    fi
+    hex=$(arm-none-eabi-objdump -s \
+        --start-address="0x$addr" \
+        --stop-address="$(printf '0x%x' $((0x$addr + 4)))" \
+        "$BINARY" | awk '/^ [0-9a-f]+ [0-9a-f]{8}/ { print $2; exit }')
+    if [[ ${#hex} -ne 8 ]]; then
+        echo "error: cannot read the value of $symbol in $BINARY" >&2
+        return 1
+    fi
     printf "%d" "0x${hex:6:2}${hex:4:2}${hex:2:2}${hex:0:2}"
 }
 
-# Get hex values from the dump
-VALUES=$(echo "$RODATA" | awk '{for(i=2;i<=5;i++) if($i!="") print $i}')
-
-# Convert to array
-IFS=$'\n' read -d '' -r -a HEX_ARRAY <<< "$VALUES" || true
-
-SIZE_CONFIG_U16_F32=$(parse_le32 "${HEX_ARRAY[0]}")
-SIZE_CONFIG_U16_U16=$(parse_le32 "${HEX_ARRAY[1]}")
-SIZE_CONFIG_U8_F32=$(parse_le32 "${HEX_ARRAY[2]}")
-SIZE_POTHEAD_U16_F32=$(parse_le32 "${HEX_ARRAY[3]}")
-SIZE_POTHEAD_U16_U16=$(parse_le32 "${HEX_ARRAY[4]}")
-SIZE_POTHEAD_U8_F32=$(parse_le32 "${HEX_ARRAY[5]}")
+SIZE_CONFIG_U16_F32=$(read_size SIZE_CONFIG_U16_F32)
+SIZE_CONFIG_U16_U16=$(read_size SIZE_CONFIG_U16_U16)
+SIZE_CONFIG_U8_F32=$(read_size SIZE_CONFIG_U8_F32)
+SIZE_POTHEAD_U16_F32=$(read_size SIZE_POTHEAD_U16_F32)
+SIZE_POTHEAD_U16_U16=$(read_size SIZE_POTHEAD_U16_U16)
+SIZE_POTHEAD_U8_F32=$(read_size SIZE_POTHEAD_U8_F32)
 
 # Map target to description
 case "$TARGET" in
