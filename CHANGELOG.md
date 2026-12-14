@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `HysteresisMode::none()`, replaced by the `HysteresisMode::None` variant.
 - `HysteresisMode::validate` and `NoiseFilter::validate`. `Config::validate` and `PotHead::new` run both and report a `ConfigError`.
 
+### Fixed
+- `GrabMode::PassThrough` grabs a pot that rests on the virtual value or starts from it. A new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
+
 ## [0.2.1] - 2026-03-13
 
 ### Fixed

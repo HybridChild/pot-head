@@ -164,30 +164,25 @@ where
 
             GrabMode::PassThrough => {
                 if !self.state.grabbed {
-                    // First read after grab reset - initialize last_physical position
-                    if !self.state.passthrough_initialized {
-                        self.state.last_physical = value;
-                        self.state.passthrough_initialized = true;
-                        return self.state.virtual_value;
-                    }
-
-                    // Check if pot crosses virtual value from either direction
-                    let crossing_from_below = value >= self.state.virtual_value
-                        && self.state.last_physical < self.state.virtual_value;
-
-                    let crossing_from_above = value <= self.state.virtual_value
-                        && self.state.last_physical > self.state.virtual_value;
-
-                    if crossing_from_below || crossing_from_above {
-                        self.state.grabbed = true;
-                        self.state.last_physical = value;
-                        self.state.virtual_value = value;
-                        return value;
-                    }
-
-                    // Not grabbed yet - update last physical and hold virtual value
+                    // The first reading after a reset has no previous one, so it stands in
+                    // for both and grabs only a pot resting on the virtual value.
+                    let last = if self.state.passthrough_initialized {
+                        self.state.last_physical
+                    } else {
+                        value
+                    };
+                    self.state.passthrough_initialized = true;
                     self.state.last_physical = value;
-                    return self.state.virtual_value;
+
+                    // Grab when the virtual value lies between the last reading and this one,
+                    // ends included: a strict test never grabs a pot that starts on the value.
+                    let target = self.state.virtual_value;
+                    let reached =
+                        (last <= target && target <= value) || (value <= target && target <= last);
+                    if !reached {
+                        return target;
+                    }
+                    self.state.grabbed = true;
                 }
                 // Pot is grabbed - update both physical and virtual
                 self.state.last_physical = value;

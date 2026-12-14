@@ -16,7 +16,8 @@ pub enum GrabMode {
     /// Industry standard in professional audio equipment.
     Pickup,
 
-    /// PassThrough mode - catches when pot crosses virtual value from either direction.
+    /// PassThrough mode - catches when pot crosses virtual value from either direction,
+    /// or at once when it rests on the virtual value.
     /// More intuitive UX - catches from whichever direction you approach.
     PassThrough,
 }
