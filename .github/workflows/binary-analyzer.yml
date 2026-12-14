@@ -81,7 +81,7 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const reportPath = 'tools/binary-analyzer/report.md';
+            const reportPath = 'reports/binary_report.md';
             const report = fs.readFileSync(reportPath, 'utf8');
 
             // Extract the summary (header + Target Comparison table, before individual target sections)
