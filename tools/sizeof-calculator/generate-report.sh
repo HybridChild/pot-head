@@ -46,6 +46,9 @@ SIZE_POTHEAD_U16_F32=$(read_size SIZE_POTHEAD_U16_F32)
 SIZE_POTHEAD_U16_U16=$(read_size SIZE_POTHEAD_U16_U16)
 SIZE_POTHEAD_U8_F32=$(read_size SIZE_POTHEAD_U8_F32)
 
+CONFIG_MIN=$(printf '%s\n' "$SIZE_CONFIG_U16_F32" "$SIZE_CONFIG_U16_U16" "$SIZE_CONFIG_U8_F32" | sort -n | head -1)
+CONFIG_MAX=$(printf '%s\n' "$SIZE_CONFIG_U16_F32" "$SIZE_CONFIG_U16_U16" "$SIZE_CONFIG_U8_F32" | sort -n | tail -1)
+
 # Map target to description
 case "$TARGET" in
     thumbv6m-none-eabi)
@@ -75,6 +78,8 @@ cat > "$REPORT_FILE" << EOF
 
 **Generated:** $(date -u '+%Y-%m-%d %H:%M:%S UTC')
 
+**Toolchain:** $(rustc --version)
+
 **Target:** $TARGET_DESC (\`$TARGET\`)
 
 ## Component Sizes
@@ -100,7 +105,7 @@ Real-world embedded usage scenarios:
 
 ## Summary
 
-- **Config storage** (flash): $(($SIZE_CONFIG_U16_F32))-$(($SIZE_CONFIG_U16_F32)) bytes (depends on type parameters)
+- **Config storage** (flash): $CONFIG_MIN-$CONFIG_MAX bytes (depends on type parameters)
 - **Runtime state** (RAM): ~$SIZE_POTHEAD_U16_F32 bytes per \`PotHead\`, a reference to its config plus its state
 
 These measurements are for **$TARGET_DESC** and represent actual embedded target sizes.
