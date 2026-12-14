@@ -75,6 +75,8 @@ cat > "$REPORT_FILE" << EOF
 
 **Generated:** $TIMESTAMP
 
+**Toolchain:** $(rustc --version)
+
 **Targets:**
 - Cortex-M0+ (\`thumbv6m-none-eabi\`) - No FPU, soft-float
 - Cortex-M4F (\`thumbv7em-none-eabihf\`) - Hardware FPU, hard-float
