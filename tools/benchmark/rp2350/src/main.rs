@@ -117,7 +117,7 @@ fn bench_baseline() {
             *pot_ptr = Some(PotHead::new(&BASELINE));
         }
 
-        let input = core::ptr::read_volatile(&2048u16);
+        let input = next_input();
         let output = (*pot_ptr).as_mut().unwrap().process(input);
         core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
     }
@@ -133,7 +133,7 @@ fn bench_with_ema() {
             *pot_ptr = Some(PotHead::new(&WITH_EMA));
         }
 
-        let input = core::ptr::read_volatile(&2048u16);
+        let input = next_input();
         let output = (*pot_ptr).as_mut().unwrap().process(input);
         core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
     }
@@ -149,7 +149,7 @@ fn bench_with_log_curve() {
             *pot_ptr = Some(PotHead::new(&WITH_LOG_CURVE));
         }
 
-        let input = core::ptr::read_volatile(&2048u16);
+        let input = next_input();
         let output = (*pot_ptr).as_mut().unwrap().process(input);
         core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
     }
@@ -165,7 +165,7 @@ fn bench_full_featured() {
             *pot_ptr = Some(PotHead::new(&FULL_FEATURED));
         }
 
-        let input = core::ptr::read_volatile(&2048u16);
+        let input = next_input();
         let output = (*pot_ptr).as_mut().unwrap().process(input);
         core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
     }
@@ -182,7 +182,7 @@ fn bench_ma_window_4() {
             *pot_ptr = Some(PotHead::new(&MA_WINDOW_4));
         }
 
-        let input = core::ptr::read_volatile(&2048u16);
+        let input = next_input();
         let output = (*pot_ptr).as_mut().unwrap().process(input);
         core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
     }
@@ -199,7 +199,7 @@ fn bench_ma_window_16() {
             *pot_ptr = Some(PotHead::new(&MA_WINDOW_16));
         }
 
-        let input = core::ptr::read_volatile(&2048u16);
+        let input = next_input();
         let output = (*pot_ptr).as_mut().unwrap().process(input);
         core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
     }
@@ -215,12 +215,25 @@ fn bench_u16_to_u16() {
             *pot_ptr = Some(PotHead::new(&U16_TO_U16));
         }
 
-        let input = core::ptr::read_volatile(&2048u16);
+        let input = next_input();
         let output = (*pot_ptr).as_mut().unwrap().process(input);
         core::ptr::write_volatile(&raw mut OUTPUT_U16, output);
     }
 }
 
 // Black box outputs to prevent dead code elimination
-static mut OUTPUT_F32: f32 = 0.0;
-static mut OUTPUT_U16: u16 = 0;
+static mut OUTPUT_F32: Option<f32> = None;
+static mut OUTPUT_U16: Option<u16> = None;
+
+/// Cycles through three readings, so every call changes the output and runs the whole of `process()`, the denormalize included.
+/// A held output skips the denormalize, and two alternating readings would average to a constant in a moving average whose window is even.
+#[inline(always)]
+fn next_input() -> u16 {
+    static mut STEP: u8 = 0;
+
+    unsafe {
+        let step = core::ptr::read_volatile(&raw const STEP);
+        core::ptr::write_volatile(&raw mut STEP, if step == 2 { 0 } else { step + 1 });
+        1024 + 1024 * step as u16
+    }
+}

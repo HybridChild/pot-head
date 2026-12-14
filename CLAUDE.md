@@ -35,6 +35,7 @@ FEATURES.md is the reference. The mistakes most easily made:
 - Snap zones and hysteresis thresholds are normalized, not in output units. `SnapZone::new(1.0, 0.02, …)` is the top of the range whatever `output_max` is. Through a logarithmic curve, 0.02 at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.3%.
 - A `Config` is built with `Config::new(Input::u16(..), Output::f32(..))` and chained methods, never a struct literal; every stage is off until its method is called. Built outside a `static`, a broken setting panics at run time instead of failing to compile.
 - Settings and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact fraction uses `tests/common`'s `assert_near`.
+- `process()` returns `Some` only when the output changed, so `unwrap()` on it is a bug; `output()` reads the value on any call. A test about a value rather than its reporting uses `tests/common`'s `output_after`.
 - Snap zones are checked in order and the first match wins. Overlaps are allowed unless the config calls `disjoint_snap_zones()`. A `Snap` zone outputs its target; a `Dead` zone holds the last output.
 - `schmitt_trigger` outputs only `rising` or `falling`, turning the pot into a two-level switch. For a continuous value with less jitter, use `change_threshold`.
 - EMA `alpha` and the moving-average window act per call, so calling `process()` at a different rate changes the smoothing time.
@@ -46,7 +47,7 @@ FEATURES.md is the reference. The mistakes most easily made:
 
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
-- Every stage is integer arithmetic. Without an FPU only an `f32` output costs soft-float: one conversion, one multiply and one add per call. An integer output links no soft-float code.
+- Every stage is integer arithmetic. Without an FPU only an `f32` output costs soft-float: two conversions, two multiplies and two adds on a call whose output changed, and none on a held one. An integer output links no soft-float code.
 - The logarithmic curve is a table lookup and a linear interpolation.
 - The moving average costs the same per call whatever its window.
 

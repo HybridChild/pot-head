@@ -15,7 +15,7 @@ pub(crate) mod sealed {
     }
 
     /// Maps Q15 into an output value, and an output value back into Q15.
-    pub trait Scale: Copy + Sized {
+    pub trait Scale: Copy + PartialEq + Sized {
         /// What the output range precomputes for the conversion.
         type Factors: Copy + core::fmt::Debug;
         fn denormalize(n: u16, output: &Output<Self>) -> Self

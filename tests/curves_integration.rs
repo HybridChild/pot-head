@@ -1,7 +1,7 @@
 //! The builder applies the configured curve. The curve's shape and accuracy are unit-tested in `src/curves.rs`.
 
 mod common;
-use common::assert_near;
+use common::{assert_near, output_after};
 
 use pot_head::{Config, Input, Output, PotHead};
 
@@ -11,7 +11,7 @@ fn a_new_config_is_linear() {
 
     let mut pot = PotHead::new(&CONFIG);
 
-    assert_near(pot.process(50), 0.5);
+    assert_near(output_after(&mut pot, 50), 0.5);
 }
 
 #[test]
@@ -22,5 +22,5 @@ fn logarithmic_applies_the_audio_taper() {
     let mut pot = PotHead::new(&CONFIG);
 
     let taper = (1.5f32.exp() - 1.0) / (3.0f32.exp() - 1.0);
-    assert_near(pot.process(50), taper);
+    assert_near(output_after(&mut pot, 50), taper);
 }

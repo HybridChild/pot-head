@@ -1,5 +1,5 @@
 mod common;
-use common::assert_near;
+use common::{assert_near, output_after};
 
 use pot_head::{Config, Input, Output, PotHead};
 
@@ -11,16 +11,16 @@ fn test_pothead_with_ema_filter() {
     let mut pot = PotHead::new(&CONFIG);
 
     // First value initializes filter
-    let out1 = pot.process(0);
+    let out1 = output_after(&mut pot, 0);
     assert_eq!(out1, 0.0);
 
     // Step to max - should be smoothed
-    let out2 = pot.process(4095);
+    let out2 = output_after(&mut pot, 4095);
     // With alpha=0.3: 0.3 * 1.0 + 0.7 * 0.0 = 0.3
     assert!((out2 - 0.3).abs() < 0.001, "Expected ~0.3, got {}", out2);
 
     // Another step - continues smoothing
-    let out3 = pot.process(4095);
+    let out3 = output_after(&mut pot, 4095);
     // 0.3 * 1.0 + 0.7 * 0.3 = 0.51
     assert!((out3 - 0.51).abs() < 0.01, "Expected ~0.51, got {}", out3);
 }
@@ -34,12 +34,12 @@ fn test_pothead_with_moving_average_filter() {
     let mut pot = PotHead::new(&CONFIG);
 
     // The first reading fills the window
-    assert_eq!(pot.process(0), 0.0); // [0.0, 0.0, 0.0]
-    assert_near(pot.process(30), 0.1); // [0.0, 0.0, 0.3]
-    assert_near(pot.process(60), 0.3); // [0.0, 0.3, 0.6]
+    assert_eq!(output_after(&mut pot, 0), 0.0); // [0.0, 0.0, 0.0]
+    assert_near(output_after(&mut pot, 30), 0.1); // [0.0, 0.0, 0.3]
+    assert_near(output_after(&mut pot, 60), 0.3); // [0.0, 0.3, 0.6]
 
     // Window slides
-    let out = pot.process(90); // [0.3, 0.6, 0.9]
+    let out = output_after(&mut pot, 90); // [0.3, 0.6, 0.9]
     assert!((out - 0.6).abs() < 0.001, "Expected 0.6, got {}", out);
 }
 
@@ -55,7 +55,7 @@ fn test_filter_smooths_noisy_input() {
     let mut outputs = Vec::new();
 
     for &sample in &noisy_samples {
-        outputs.push(pot.process(sample));
+        outputs.push(output_after(&mut pot, sample));
     }
 
     // Output should be less noisy than input
@@ -86,9 +86,9 @@ fn test_no_filter_passes_through() {
     let mut pot = PotHead::new(&CONFIG);
 
     // No filtering - direct mapping
-    assert_eq!(pot.process(0), 0.0);
-    assert_near(pot.process(50), 0.5);
-    assert_eq!(pot.process(100), 1.0);
+    assert_eq!(output_after(&mut pot, 0), 0.0);
+    assert_near(output_after(&mut pot, 50), 0.5);
+    assert_eq!(output_after(&mut pot, 100), 1.0);
 }
 
 #[test]
@@ -100,15 +100,15 @@ fn test_filter_combined_with_hysteresis() {
     let mut pot = PotHead::new(&CONFIG);
 
     // Initialize at midpoint
-    let initial = pot.process(500);
+    let initial = output_after(&mut pot, 500);
     assert!((initial - 0.5).abs() < 0.001);
 
     // Small change - filtered but still below hysteresis threshold
-    let out2 = pot.process(550); // Filtered to ~0.525, below 0.1 threshold
+    let out2 = output_after(&mut pot, 550); // Filtered to ~0.525, below 0.1 threshold
     // Should stay at 0.5 due to hysteresis
     assert_eq!(out2, initial);
 
     // Large change - exceeds hysteresis after filtering
-    let out3 = pot.process(800);
+    let out3 = output_after(&mut pot, 800);
     assert!(out3 > initial);
 }

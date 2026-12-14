@@ -28,18 +28,15 @@ fn panic(_info: &PanicInfo) -> ! {
 pub extern "C" fn _start() -> ! {
     let mut pot = PotHead::new(&CONFIG);
 
-    // Exercise update path with volatile operations
-    // to prevent LLVM from optimizing away the entire logic
-    let input = unsafe { core::ptr::read_volatile(&2048u16) };
-    let output = pot.process(input);
-
-    // Store result to prevent optimization
-    unsafe {
-        core::ptr::write_volatile(&mut OUTPUT as *mut f32, output);
+    // Volatile input and output keep LLVM from folding the pipeline away, and the loop links both the first call and the comparison with the previous output.
+    loop {
+        unsafe {
+            let input = core::ptr::read_volatile(&raw const INPUT);
+            core::ptr::write_volatile(&raw mut OUTPUT, pot.process(input));
+        }
     }
-
-    loop {}
 }
 
 // Static mutable for output storage (prevents DCE)
-static mut OUTPUT: f32 = 0.0;
+static mut OUTPUT: Option<f32> = None;
+static INPUT: u16 = 2048;
