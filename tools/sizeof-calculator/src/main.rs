@@ -12,11 +12,44 @@ fn main() {
         std::env::consts::OS,
         std::env::consts::ARCH
     );
+    println!("**Features:** {} ({})\n", build_name(), enabled_features());
 
     component_sizes();
     filter_comparison();
     feature_comparison();
     common_configs();
+}
+
+/// The pot-head features this build enables, as Cargo names them.
+fn enabled_features() -> String {
+    let features: Vec<&str> = [
+        (cfg!(feature = "std-math"), "std-math"),
+        (cfg!(feature = "grab-mode"), "grab-mode"),
+        (cfg!(feature = "moving-average"), "moving-average"),
+    ]
+    .into_iter()
+    .filter_map(|(enabled, name)| enabled.then_some(name))
+    .collect();
+
+    if features.is_empty() {
+        "none".to_string()
+    } else {
+        features.join(" + ")
+    }
+}
+
+/// The named feature set this build matches, from the breakdown in `feature_comparison`.
+fn build_name() -> &'static str {
+    match (
+        cfg!(feature = "std-math"),
+        cfg!(feature = "grab-mode"),
+        cfg!(feature = "moving-average"),
+    ) {
+        (true, true, true) => "full",
+        (true, true, false) => "default",
+        (false, false, false) => "minimal",
+        _ => "custom",
+    }
 }
 
 fn component_sizes() {
@@ -68,50 +101,26 @@ fn filter_comparison() {
     {
         println!();
         println!(
-            "Moving average feature is not enabled - add `--features moving-average` to see MovingAverage sizes.\n"
+            "This build leaves out the `moving-average` feature, so it has no MovingAverage sizes.\n"
         );
     }
 }
 
 fn feature_comparison() {
     println!("## Feature Flag Impact\n");
-    println!("Comparing Config and PotHead sizes with different feature combinations:\n");
+    println!("Config and PotHead sizes for the features this build enables:\n");
 
     println!("| Features | Config<u16,f32> | PotHead<u16,f32> |");
     println!("|----------|-----------------|------------------|");
 
-    // Current build (all features in Cargo.toml)
     let config_size = size_of::<Config<u16, f32>>();
     let pothead_size = size_of::<PotHead<u16, f32>>();
 
-    #[cfg(all(
-        feature = "std-math",
-        feature = "grab-mode",
-        feature = "moving-average"
-    ))]
     println!(
-        "| full (current build) | {} | {} |",
-        config_size, pothead_size
-    );
-
-    #[cfg(all(
-        feature = "std-math",
-        feature = "grab-mode",
-        not(feature = "moving-average")
-    ))]
-    println!(
-        "| default (current build) | {} | {} |",
-        config_size, pothead_size
-    );
-
-    #[cfg(all(
-        not(feature = "std-math"),
-        not(feature = "grab-mode"),
-        not(feature = "moving-average")
-    ))]
-    println!(
-        "| minimal (current build) | {} | {} |",
-        config_size, pothead_size
+        "| {} (current build) | {} | {} |",
+        build_name(),
+        config_size,
+        pothead_size
     );
 
     println!();
@@ -120,8 +129,9 @@ fn feature_comparison() {
     println!("- `default`: std-math + grab-mode");
     println!("- `full`: std-math + grab-mode + moving-average");
     println!();
-    println!("**Note:** This tool was built with all features. To see minimal/default sizes,");
-    println!("rebuild with different feature flags and run again.\n");
+    println!(
+        "To measure another set, run the tool with `--no-default-features` and `--features`, as in `cargo run --release --no-default-features --features grab-mode`.\n"
+    );
 }
 
 fn common_configs() {
@@ -136,6 +146,7 @@ fn common_configs() {
         "| Simple volume knob | u16→f32 | EMA | minimal | ~{} bytes |",
         base_pothead
     );
+    #[cfg(feature = "std-math")]
     println!(
         "| Audio taper control | u16→f32 | EMA | std-math | ~{} bytes |",
         base_pothead
@@ -146,37 +157,32 @@ fn common_configs() {
     );
 
     #[cfg(feature = "grab-mode")]
-    {
-        println!(
-            "| Synth parameter (w/ pickup) | u16→f32 | EMA | default | ~{} bytes |",
-            base_pothead
-        );
-    }
-
+    println!(
+        "| Synth parameter (w/ pickup) | u16→f32 | EMA | default | ~{} bytes |",
+        base_pothead
+    );
     #[cfg(feature = "moving-average")]
-    {
-        println!(
-            "| High-precision w/ MA(16) | u16→f32 | MA(16) | full | ~{} bytes |",
-            base_pothead
-        );
-    }
+    println!(
+        "| High-precision w/ MA(16) | u16→f32 | MA(16) | full | ~{} bytes |",
+        size_of::<PotHead<u16, f32, 16>>()
+    );
 
     println!();
     println!("## Summary\n");
 
-    let min_config = size_of::<PotHead<u16, u16>>();
-    let typical_config = size_of::<PotHead<u16, f32>>();
-
     println!(
-        "- **Minimal config**: ~{} bytes (u16→u16, no filter, no features)",
-        min_config
+        "- **Smallest pot**: ~{} bytes (u16→u16, no moving average)",
+        size_of::<PotHead<u16, u16>>()
     );
     println!(
-        "- **Typical config**: ~{} bytes (u16→f32, EMA filter)",
-        typical_config
+        "- **Typical pot**: ~{} bytes (u16→f32, EMA filter)",
+        size_of::<PotHead<u16, f32>>()
     );
+    #[cfg(feature = "moving-average")]
     println!(
-        "- **Maximum config**: ~{} bytes (all features, largest filter)",
-        typical_config
+        "- **Largest pot measured**: ~{} bytes (u16→f32, MovingAverage with W = 32)",
+        size_of::<PotHead<u16, f32, 32>>()
     );
+    println!();
+    println!("All sizes are for the features this build enables, listed above.");
 }
