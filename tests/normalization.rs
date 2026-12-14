@@ -17,12 +17,12 @@ fn test_u16_to_u16_normalization() {
 
     // Test middle (should be approximately 127-128)
     let mid = output_after(&mut pot, 2047);
-    assert!(mid >= 127 && mid <= 128, "Middle value was {}", mid);
+    assert!((127..=128).contains(&mid), "Middle value was {}", mid);
 
     // Test quarter point
     let quarter = output_after(&mut pot, 1023);
     assert!(
-        quarter >= 63 && quarter <= 64,
+        (63..=64).contains(&quarter),
         "Quarter value was {}",
         quarter
     );

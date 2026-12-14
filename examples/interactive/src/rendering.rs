@@ -1,4 +1,5 @@
 use crate::app_state::AppState;
+use crate::color_scheme::ColorScheme;
 use crate::renderable_pot::SnapZoneRange;
 use crossterm::{
     cursor::MoveTo,
@@ -11,23 +12,17 @@ use std::io::{Result, Write, stdout};
 // Bar properties
 pub const BAR_WIDTH: usize = 64;
 
+/// Draws one pot's bar. Both positions are normalized to 0.0–1.0.
 pub fn render_bar(
-    processed_value: f32,
-    physical_value: f32,
-    min: f32,
-    max: f32,
+    processed_position: f32,
+    physical_position: f32,
     width: usize,
-    bar_color: Color,
-    processed_indicator_color: Color,
-    physical_indicator_color: Color,
-    threshold_color: Color,
-    snap_zone_color: Color,
-    dead_zone_color: Color,
+    colors: &ColorScheme,
     threshold_positions: &[f32],
     snap_zones: &[SnapZoneRange],
 ) -> String {
-    let processed_normalized = ((processed_value - min) / (max - min)).clamp(0.0, 1.0);
-    let physical_normalized = ((physical_value - min) / (max - min)).clamp(0.0, 1.0);
+    let processed_normalized = processed_position.clamp(0.0, 1.0);
+    let physical_normalized = physical_position.clamp(0.0, 1.0);
 
     // Total character positions inside the bar (excluding the pipe characters)
     let inner_width = width - 2;
@@ -53,7 +48,7 @@ pub fn render_bar(
     };
 
     // Start bar
-    bar.push_str(&set_color(bar_color));
+    bar.push_str(&set_color(colors.bar_color));
     bar.push('|');
 
     // Build the bar character by character
@@ -79,35 +74,35 @@ pub fn render_bar(
 
         // Physical indicator has priority (drawn on top)
         if is_physical {
-            bar.push_str(&set_color(physical_indicator_color));
+            bar.push_str(&set_color(colors.physical_indicator_color));
             bar.push('|');
-            bar.push_str(&set_color(bar_color));
+            bar.push_str(&set_color(colors.bar_color));
         } else if is_processed_left {
-            bar.push_str(&set_color(processed_indicator_color));
+            bar.push_str(&set_color(colors.processed_indicator_color));
             bar.push('<');
-            bar.push_str(&set_color(bar_color));
+            bar.push_str(&set_color(colors.bar_color));
         } else if is_processed_center {
-            bar.push_str(&set_color(processed_indicator_color));
+            bar.push_str(&set_color(colors.processed_indicator_color));
             bar.push('◯');
-            bar.push_str(&set_color(bar_color));
+            bar.push_str(&set_color(colors.bar_color));
         } else if is_processed_right {
-            bar.push_str(&set_color(processed_indicator_color));
+            bar.push_str(&set_color(colors.processed_indicator_color));
             bar.push('>');
-            bar.push_str(&set_color(bar_color));
+            bar.push_str(&set_color(colors.bar_color));
         } else if is_threshold {
-            bar.push_str(&set_color(threshold_color));
+            bar.push_str(&set_color(colors.threshold_color));
             bar.push('┊');
-            bar.push_str(&set_color(bar_color));
+            bar.push_str(&set_color(colors.bar_color));
         } else if let Some(zone) = in_snap_zone {
             // Color the dash based on snap zone type
             use crate::renderable_pot::SnapZoneKind;
             let zone_color = match zone.kind {
-                SnapZoneKind::Snap => snap_zone_color,
-                SnapZoneKind::Dead => dead_zone_color,
+                SnapZoneKind::Snap => colors.snap_zone_color,
+                SnapZoneKind::Dead => colors.dead_zone_color,
             };
             bar.push_str(&set_color(zone_color));
             bar.push('-');
-            bar.push_str(&set_color(bar_color));
+            bar.push_str(&set_color(colors.bar_color));
         } else {
             bar.push('-');
         }
@@ -250,15 +245,8 @@ pub fn render(state: &mut AppState) -> Result<()> {
                 render_bar(
                     info.output_position, // Processed position (normalized output)
                     physical_position,    // Physical position (normalized input with noise)
-                    0.0,
-                    1.0,
                     BAR_WIDTH,
-                    colors.bar_color,
-                    colors.processed_indicator_color,
-                    colors.physical_indicator_color,
-                    colors.threshold_color,
-                    colors.snap_zone_color,
-                    colors.dead_zone_color,
+                    &colors,
                     &info.threshold_positions,
                     &info.snap_zones
                 )
