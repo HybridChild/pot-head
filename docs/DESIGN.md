@@ -20,7 +20,7 @@ The application reads its ADC and passes the reading to `process()`, which retur
 
 A `PotHead` is one pot. It holds a reference to its configuration and its runtime state, and nothing else.
 
-**`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and hysteresis, dead zones and grab mode exist to hold the value still. The pot already keeps its last output for dead zones, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
+**`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and the change threshold, dead zones and grab mode exist to hold the value still. The pot already keeps its last output for dead zones, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
 
 - The comparison is in `TOut`, because neighbouring fixed-point levels can round to the same integer output, and a MIDI pot should not report a change its value does not show.
 - The first call always reports, so the application learns the starting value even when it equals the initial state.
@@ -31,19 +31,19 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 Every reading passes through the same stages in the same order:
 
 ```text
-  TIn ──► normalize ──► curve ──► hysteresis ──► snap zones ──► grab mode ──► denormalize ──► TOut
-                  └──────────────── u16, 0 to 0x8000 (0.0 to 1.0) ───────────────┘
+  TIn ──► normalize ──► curve ──► change threshold ──► snap zones ──► grab mode ──► denormalize ──► TOut
+                  └─────────────────── u16, 0 to 0x8000 (0.0 to 1.0) ──────────────────┘
 ```
 
 A stage that is not configured passes its value through unchanged. The order is fixed, and each position has a reason.
 
 **Normalize first, denormalize last.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. Only these two stages know `TIn` and `TOut`.
 
-**Hysteresis comes after the curve.** Hysteresis decides when the output may move, so its thresholds measure change in the output: a `ChangeThreshold` of 0.01 means the output never moves by less than 1% of its range, at either end of the knob. A Schmitt trigger outputs its thresholds themselves, so they must be values the output takes.
+**The change threshold comes after the curve.** It decides when the output may move, so it measures change in the output: a threshold of 0.01 means the output never moves by less than 1% of its range, at either end of the knob.
 
-**Snap zones come after hysteresis.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so the only stage after it is grab mode, which holds or passes the value but never changes it.
+**Snap zones come after the change threshold.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so the only stage after it is grab mode, which holds or passes the value but never changes it.
 
-**Never apply hysteresis after snap zones.** A `ChangeThreshold` would hold the output short of a target closer than the threshold, so a snap to 1.0 could stop at 0.99.
+**Never apply the change threshold after snap zones.** It would hold the output short of a target closer than the threshold, so a snap to 1.0 could stop at 0.99.
 
 **Grab mode comes last.** Grab mode compares the knob with the parameter's stored value, which is an output value, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the stored value grabs it there.
 
@@ -53,7 +53,7 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 ## Normalized space
 
-Every stage between normalize and denormalize works on a fraction of the range: 0.0 at the bottom, 1.0 at the top. The settings those stages take are fractions too: snap-zone targets and widths, and hysteresis thresholds.
+Every stage between normalize and denormalize works on a fraction of the range: 0.0 at the bottom, 1.0 at the top. The settings those stages take are fractions too: snap-zone targets and widths, and the change threshold.
 
 **A setting means the same whatever the ranges.** A snap zone 0.02 wide is 2% of the range for a 12-bit ADC feeding a dB value and for a 10-bit ADC feeding a MIDI value, and changing either range does not retune a zone or a threshold.
 
@@ -95,4 +95,5 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 - **Reading hardware.** The application reads the ADC and passes the reading in.
 - **Filtering noise.** Noise belongs to the knob, while a pot belongs to a parameter: a filter inside the pot would give a knob shared by N parameters N filters, all but the active one stale. Normalizing is linear, so a filter works as well on the raw readings, and better at the two ends, where clamping the noise first would pull the average inward. [FEATURES.md](FEATURES.md#noisy-readings) has a recipe.
+- **Switching on a threshold.** An application that needs a switch compares `output()` with two levels, one to turn on and a lower one to turn off. A stage that did it would reduce the pot to two values, and the curve, snap zones and grab mode mean nothing for those.
 - **Parameter management.** Which parameter a knob controls, presets and their storage belong to the application. A pot holds one parameter's grab state.

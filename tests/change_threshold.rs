@@ -1,10 +1,10 @@
 mod common;
-use common::{assert_near, output_after};
+use common::output_after;
 
 use pot_head::{Config, Input, Output, PotHead};
 
 #[test]
-fn test_pothead_with_no_hysteresis() {
+fn test_pothead_without_change_threshold() {
     static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0));
 
     let mut pot = PotHead::new(&CONFIG);
@@ -13,19 +13,31 @@ fn test_pothead_with_no_hysteresis() {
     let output1 = output_after(&mut pot, 2048);
     assert!((output1 - 0.5).abs() < 0.001);
 
-    // Small change should pass through (no hysteresis blocking it)
+    // Small change should pass through (no threshold blocking it)
     let output2 = output_after(&mut pot, 2049);
     assert!(
         output2 > output1,
-        "Small changes should pass through with no hysteresis"
+        "Small changes should pass through without a threshold"
     );
 
     // Another small change should also pass through
     let output3 = output_after(&mut pot, 2050);
     assert!(
         output3 > output2,
-        "Every change should update with no hysteresis"
+        "Every change should update without a threshold"
     );
+}
+
+#[test]
+fn test_change_threshold_of_zero_reports_every_change() {
+    static CONFIG: Config<u16> =
+        Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).change_threshold(0.0);
+
+    let mut pot = PotHead::new(&CONFIG);
+    for reading in [500, 501, 500, 499, 0] {
+        assert_eq!(pot.process(reading), Some(reading));
+        assert_eq!(pot.process(reading), None);
+    }
 }
 
 #[test]
@@ -61,35 +73,7 @@ fn test_pothead_with_change_threshold() {
 }
 
 #[test]
-fn test_pothead_with_schmitt_trigger() {
-    static CONFIG: Config<u16, f32> =
-        Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).schmitt_trigger(0.6, 0.4);
-
-    let mut pot = PotHead::new(&CONFIG);
-
-    // Start below falling threshold - should output falling value
-    let output = output_after(&mut pot, 1000); // ~24%
-    assert_near(output, 0.4);
-
-    // Move between thresholds - should stay at falling value
-    let output = output_after(&mut pot, 2048); // ~50%
-    assert_near(output, 0.4);
-
-    // Cross rising threshold - should switch to rising value
-    let output = output_after(&mut pot, 2700); // ~66%
-    assert_near(output, 0.6);
-
-    // Move between thresholds - should stay at rising value
-    let output = output_after(&mut pot, 2048); // ~50%
-    assert_near(output, 0.6);
-
-    // Cross falling threshold - should switch to falling value
-    let output = output_after(&mut pot, 1500); // ~37%
-    assert_near(output, 0.4);
-}
-
-#[test]
-fn test_hysteresis_with_different_types() {
+fn test_change_threshold_with_different_types() {
     // Test u8 -> i16
     static CONFIG: Config<u8, i16> =
         Config::new(Input::u8(0, 255), Output::i16(-100, 100)).change_threshold(0.1);

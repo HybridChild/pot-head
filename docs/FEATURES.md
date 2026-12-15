@@ -25,13 +25,10 @@ if let Some(level) = pot.process(adc_value) {
 | Method | Stage |
 |--------|-------|
 | `logarithmic()` | Logarithmic response curve |
-| `change_threshold(threshold)` | Change-threshold hysteresis |
-| `schmitt_trigger(rising, falling)` | Schmitt-trigger hysteresis |
+| `change_threshold(threshold)` | Minimum change that moves the output |
 | `snap_zones(zones)` | Snap and dead zones |
 | `disjoint_snap_zones()` | Rejects overlapping snap zones |
 | `grab_mode(mode)` | Pickup or PassThrough grab mode (`grab-mode` feature) |
-
-Each hysteresis method replaces the other, so the last call wins.
 
 ## Input and Output Types
 
@@ -65,7 +62,7 @@ if let Some(level) = pot.process(adc_value) {
 ```
 
 - The first call always returns `Some`, even when the output is the bottom of the range.
-- Hysteresis, a dead zone and grab mode waiting for a grab hold the output, and a held output returns `None`.
+- The change threshold, a dead zone and grab mode waiting for a grab hold the output, and a held output returns `None`.
 - The output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps.
 - A value passed to `set_virtual_value` is the output at once: `output()` returns it, and `process()` does not report it.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
@@ -138,39 +135,22 @@ loop {
 - It settles on exactly the reading for every 12-bit value, so a filtered pot still reaches both ends of its range.
 - It returns ADC counts, so it adds no resolution beyond the ADC's own.
 
-## Hysteresis
+## Change Threshold
 
-Prevent rapid output oscillation from noisy or boundary-crossing inputs.
-
-### Change Threshold
-
-Ignore changes smaller than threshold:
+Hold the output still until the knob moves it by more than a set amount:
 
 ```rust
 .change_threshold(0.05)
 ```
 
-Output only updates when input differs from last output by more than threshold. Effective for gradual jitter and noise.
+The threshold is a fraction of the output range and applies after the curve: the value moves only when it differs from the held one by more than the threshold. It is off by default, and a threshold of 0.0 passes every change through.
 
-*Operates on normalized values (0.0-1.0).*
-
-### Schmitt Trigger
-
-Separate rising and falling thresholds prevent boundary oscillation:
+To use a pot as a switch, compare `output()` with two levels, one to turn on and a lower one to turn off, further apart than the noise so that it does not chatter:
 
 ```rust
-.schmitt_trigger(0.6, 0.4)
+pot.process(adc_value);
+on = if on { pot.output() > 0.4 } else { pot.output() >= 0.6 };
 ```
-
-- When input ≥ `rising`: output = `rising`
-- When input ≤ `falling`: output = `falling`
-- Between thresholds: output maintains previous state
-
-*Requires `rising > falling`. Ideal for digital-like behavior and preventing chatter at switching points.*
-
-### No Hysteresis
-
-Hysteresis is off unless `change_threshold` or `schmitt_trigger` is called.
 
 ## Snap Zones
 
@@ -351,7 +331,6 @@ error[E0080]: evaluation panicked: input_min must be below input_max
 | `min < max` | `Input::*` |
 | `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
 | `threshold` in 0.0–1.0 | `change_threshold` |
-| 0.0 ≤ `falling` < `rising` ≤ 1.0 | `schmitt_trigger` |
 | `target` and `threshold` in 0.0–1.0 | `SnapZone::new` |
 | No two zones overlap | `disjoint_snap_zones` (optional) |
 
@@ -399,7 +378,7 @@ For maximum ROM/RAM efficiency:
 pot-head = { version = "0.3", default-features = false }
 ```
 
-Provides: linear and logarithmic curves, both hysteresis modes, snap zones.
+Provides: linear and logarithmic curves, change threshold, snap zones.
 
 ## Performance Characteristics
 

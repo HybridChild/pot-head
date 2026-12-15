@@ -7,7 +7,7 @@ A `no_std` Rust library for processing raw potmeter inputs in embedded systems.
 
 ## Overview
 
-**pot-head** transforms raw ADC values into clean, processed output values through configurable response shaping, hysteresis, snap zones, and grab modes.
+**pot-head** transforms raw ADC values into clean, processed output values through configurable response shaping, a change threshold, snap zones, and grab modes.
 
 The library provides a complete processing pipeline for analog inputs in resource-constrained embedded systems. Perfect for audio equipment, industrial control panels, and any embedded device with physical controls.
 
@@ -21,7 +21,7 @@ The library provides a complete processing pipeline for analog inputs in resourc
 
 - ✅ **Dual type parameters** - Separate input (ADC) and output types (`PotHead<u16, f32>`)
 - ✅ **Response curves** - Linear and logarithmic
-- ✅ **Hysteresis modes** - Schmitt trigger and change threshold for stability
+- ✅ **Change threshold** - Hysteresis that holds the output still until the knob moves it by more than a set amount
 - ✅ **Snap zones** - Snap-to values and dead zones for flexible control configuration
 - ✅ **Grab modes** - Pickup and PassThrough for avoiding output jumps
 - ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
@@ -45,7 +45,7 @@ Input processing follows a fixed order:
 Input (TIn)
   → Normalize to a fixed-point fraction (0.0-1.0)
   → Response Curve
-  → Hysteresis
+  → Change Threshold
   → Snap Zones
   → Grab Mode
   → Denormalize to TOut

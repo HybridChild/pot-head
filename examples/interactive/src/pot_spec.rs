@@ -38,24 +38,16 @@ const DEFAULT_COLOR_SCHEME: ColorScheme = ColorScheme {
     }, // Gray for dead zones
 };
 
-/// How a pot's hysteresis is drawn. A `Config` keeps its settings private, so each spec repeats the constants its config is built from.
-#[derive(Clone, Copy)]
-pub enum HysteresisSpec {
-    None,
-    ChangeThreshold(f32),
-    SchmittTrigger { rising: f32, falling: f32 },
-}
-
 /// A snap zone as drawn: the same `target`, `threshold` and type passed to `SnapZone::new`.
 pub type ZoneSpec = (f32, f32, SnapZoneType);
 
-/// Specification for creating a pot with all its display properties
+/// Specification for creating a pot with all its display properties. A `Config` keeps its settings private, so each spec repeats the constants its config is built from.
 pub struct PotSpec<TIn: 'static, TOut: 'static + OutputType> {
     pub label: &'static str,
     pub config: &'static Config<TIn, TOut>,
     pub input_range: (TIn, TIn),
     pub output_range: (TOut, TOut),
-    pub hysteresis: HysteresisSpec,
+    pub change_threshold: Option<f32>,
     pub zones: &'static [ZoneSpec],
     pub color_scheme: ColorScheme,
     pub precision: usize,
@@ -83,12 +75,6 @@ static REVERSED_POT_CONFIG: Config<u16, f32> = Config::new(
     Input::u16(INPUT.0, INPUT.1),
     Output::f32(REVERSED.0, REVERSED.1),
 );
-
-const MIDI: (i32, i32) = (0, 127);
-const SCHMITT: (f32, f32) = (0.6, 0.4);
-static SCHMITT_POT_CONFIG: Config<u16, i32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::i32(MIDI.0, MIDI.1))
-        .schmitt_trigger(SCHMITT.0, SCHMITT.1);
 
 const DECIBELS: (f32, f32) = (-60.0, 0.0);
 static LOG_POT_CONFIG: Config<u16, f32> = Config::new(
@@ -122,8 +108,9 @@ static _PICKUP_POT_CONFIG: Config<u16, f32> =
     Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))
         .grab_mode(GrabMode::Pickup);
 
-static PASSTHROUGH_POT_CONFIG: Config<u16, f32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))
+const MIDI: (i32, i32) = (0, 127);
+static PASSTHROUGH_POT_CONFIG: Config<u16, i32> =
+    Config::new(Input::u16(INPUT.0, INPUT.1), Output::i32(MIDI.0, MIDI.1))
         .grab_mode(GrabMode::PassThrough);
 
 // Pre-defined pot specifications
@@ -132,7 +119,7 @@ pub const RAW_POT: PotSpec<u16, f32> = PotSpec {
     config: &RAW_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
-    hysteresis: HysteresisSpec::None,
+    change_threshold: None,
     zones: &[],
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
@@ -143,24 +130,10 @@ pub const REVERSED_POT: PotSpec<u16, f32> = PotSpec {
     config: &REVERSED_POT_CONFIG,
     input_range: INPUT,
     output_range: REVERSED,
-    hysteresis: HysteresisSpec::None,
+    change_threshold: None,
     zones: &[],
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 2,
-};
-
-pub const SCHMITT_POT: PotSpec<u16, i32> = PotSpec {
-    label: "Schmitt Pot",
-    config: &SCHMITT_POT_CONFIG,
-    input_range: INPUT,
-    output_range: MIDI,
-    hysteresis: HysteresisSpec::SchmittTrigger {
-        rising: SCHMITT.0,
-        falling: SCHMITT.1,
-    },
-    zones: &[],
-    color_scheme: DEFAULT_COLOR_SCHEME,
-    precision: 0,
 };
 
 pub const LOG_POT: PotSpec<u16, f32> = PotSpec {
@@ -168,7 +141,7 @@ pub const LOG_POT: PotSpec<u16, f32> = PotSpec {
     config: &LOG_POT_CONFIG,
     input_range: INPUT,
     output_range: DECIBELS,
-    hysteresis: HysteresisSpec::None,
+    change_threshold: None,
     zones: &[],
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
@@ -179,7 +152,7 @@ pub const THRESHOLD_POT: PotSpec<u16, f32> = PotSpec {
     config: &THRESHOLD_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
-    hysteresis: HysteresisSpec::ChangeThreshold(THRESHOLD),
+    change_threshold: Some(THRESHOLD),
     zones: &[],
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
@@ -190,7 +163,7 @@ pub const SNAP_POT: PotSpec<u16, f32> = PotSpec {
     config: &SNAP_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
-    hysteresis: HysteresisSpec::None,
+    change_threshold: None,
     zones: &SNAP_ZONES,
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
@@ -201,19 +174,19 @@ pub const _PICKUP_POT: PotSpec<u16, f32> = PotSpec {
     config: &_PICKUP_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
-    hysteresis: HysteresisSpec::None,
+    change_threshold: None,
     zones: &[],
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
 };
 
-pub const PASSTHROUGH_POT: PotSpec<u16, f32> = PotSpec {
+pub const PASSTHROUGH_POT: PotSpec<u16, i32> = PotSpec {
     label: "PassThrough Mode Pot",
     config: &PASSTHROUGH_POT_CONFIG,
     input_range: INPUT,
-    output_range: UNIT,
-    hysteresis: HysteresisSpec::None,
+    output_range: MIDI,
+    change_threshold: None,
     zones: &[],
     color_scheme: DEFAULT_COLOR_SCHEME,
-    precision: 3,
+    precision: 0,
 };

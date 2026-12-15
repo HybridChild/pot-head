@@ -56,18 +56,6 @@ fn change_threshold_above_one() {
 }
 
 #[test]
-#[should_panic]
-fn schmitt_falling_above_rising() {
-    Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).schmitt_trigger(0.4, 0.6);
-}
-
-#[test]
-#[should_panic]
-fn schmitt_falling_equal_to_rising() {
-    Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).schmitt_trigger(0.5, 0.5);
-}
-
-#[test]
 #[should_panic(expected = "snap zone target must be in 0.0..=1.0")]
 fn snap_zone_target_out_of_range() {
     SnapZone::new(1.5, 0.1, SnapZoneType::Snap);

@@ -1,6 +1,5 @@
 use crate::curves::Curve;
 use crate::fixed::{from_fraction, is_fraction};
-use crate::hysteresis::Hysteresis;
 use crate::range::{Input, Output, OutputType, ReadingType};
 use crate::snap_zones::SnapZone;
 
@@ -35,7 +34,8 @@ pub struct Config<TIn, TOut: OutputType = TIn> {
     pub(crate) input: Input<TIn>,
     pub(crate) output: Output<TOut>,
     pub(crate) curve: Curve,
-    pub(crate) hysteresis: Hysteresis,
+    /// In Q15; 0 when the stage is off.
+    pub(crate) change_threshold: u16,
     pub(crate) snap_zones: &'static [SnapZone],
     #[cfg(feature = "grab-mode")]
     pub(crate) grab_mode: GrabMode,
@@ -48,7 +48,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
             input,
             output,
             curve: Curve::Linear,
-            hysteresis: Hysteresis::None,
+            change_threshold: 0,
             snap_zones: &[],
             #[cfg(feature = "grab-mode")]
             grab_mode: GrabMode::None,
@@ -61,7 +61,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
         self
     }
 
-    /// Hold the output until the value differs from it by more than `threshold`, a fraction of the output range.
+    /// Hold the output until the value differs from it by more than `threshold`, a fraction of the output range. 0.0 passes every change through, as without this call.
     ///
     /// Panics unless `threshold` is in 0.0..=1.0.
     ///
@@ -75,38 +75,11 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
             is_fraction(threshold),
             "change threshold must be in 0.0..=1.0"
         );
-        self.hysteresis = Hysteresis::ChangeThreshold {
-            threshold: from_fraction(threshold),
-        };
+        self.change_threshold = from_fraction(threshold);
         self
     }
 
-    /// Turn the pot into a two-level switch: the output becomes `rising` when the value reaches `rising`, and `falling` when it falls to `falling`. Both are normalized.
-    ///
-    /// Panics unless 0.0 <= `falling` < `rising` <= 1.0, with the two at least 1/32768 apart.
-    ///
-    /// ```compile_fail,E0080
-    /// use pot_head::{Config, Input, Output};
-    ///
-    /// static BAD: Config<u16, f32> =
-    ///     Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).schmitt_trigger(0.25, 0.75);
-    /// ```
-    pub const fn schmitt_trigger(mut self, rising: f32, falling: f32) -> Self {
-        assert!(
-            is_fraction(rising) && is_fraction(falling),
-            "Schmitt trigger thresholds must be in 0.0..=1.0"
-        );
-        let rising = from_fraction(rising);
-        let falling = from_fraction(falling);
-        assert!(
-            falling < rising,
-            "Schmitt trigger: rising threshold must be greater than falling threshold"
-        );
-        self.hysteresis = Hysteresis::SchmittTrigger { rising, falling };
-        self
-    }
-
-    /// Apply snap and dead zones after hysteresis. Zones are checked in order and the first one containing the value applies; overlaps are allowed unless `disjoint_snap_zones` follows.
+    /// Apply snap and dead zones after the change threshold. Zones are checked in order and the first one containing the value applies; overlaps are allowed unless `disjoint_snap_zones` follows.
     pub const fn snap_zones(mut self, zones: &'static [SnapZone]) -> Self {
         self.snap_zones = zones;
         self

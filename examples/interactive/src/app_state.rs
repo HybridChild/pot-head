@@ -1,6 +1,6 @@
 use crate::ema::Ema;
 use crate::pot_spec::{
-    INPUT, LOG_POT, PASSTHROUGH_POT, RAW_POT, REVERSED_POT, SCHMITT_POT, SNAP_POT, THRESHOLD_POT,
+    INPUT, LOG_POT, PASSTHROUGH_POT, RAW_POT, REVERSED_POT, SNAP_POT, THRESHOLD_POT,
 };
 use crate::renderable_pot::RenderablePot;
 use crate::rendering::BAR_WIDTH;
@@ -27,7 +27,6 @@ impl AppState {
             RAW_POT.build(),
             THRESHOLD_POT.build(),
             LOG_POT.build(),
-            SCHMITT_POT.build(),
             SNAP_POT.build(),
             PASSTHROUGH_POT.build(),
             REVERSED_POT.build(),

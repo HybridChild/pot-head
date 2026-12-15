@@ -16,17 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, compared as `TOut`, and `None` while the output is held. A held call skips the conversion to `TOut`.
-- A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)`, `.schmitt_trigger(rising, falling)`, `.snap_zones(zones)` and `.grab_mode(mode)`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
+- A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)`, `.snap_zones(zones)` and `.grab_mode(mode)`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
 - The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
 - `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
 - `SnapZone::new` is a `const fn` that panics on a target or threshold outside 0.0–1.0. `SnapZone` takes no type parameter.
-- The modules `curves`, `hysteresis`, `snap_zones` and `grab_mode` are private. Import their types from the crate root, as in `pot_head::SnapZone`.
+- The modules `curves`, `snap_zones` and `grab_mode` are private. Import their types from the crate root, as in `pot_head::SnapZone`.
 - A value passed to `PotHead::set_virtual_value` is the pot's output at once: `output()` returns it and a dead zone holds it.
 - `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
 
 ### Removed
 - Noise filtering: `NoiseFilter`, `EmaFilter`, `MovingAvgFilter` and the `moving-average` feature. Filter each ADC channel before `process()`, with one filter per knob; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe.
+- The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how.
 - `PotHead::attach()` and `PotHead::detach()`, replaced by `PotHead::release()`. The incoming pot needs no call.
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
 - `f32` readings.

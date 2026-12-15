@@ -1,9 +1,8 @@
-use crate::hysteresis::HysteresisState;
-
 /// A pot's runtime state. Every value is in Q15.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct State {
-    pub hysteresis: HysteresisState,
+    /// The knob's position after the change threshold, which moves it only when the curve's output differs from it by more than the threshold.
+    pub held: u16,
 
     /// The last output, which a dead zone holds and the next output is compared with. With grab mode it is also the parameter's stored value, held until the knob grabs it.
     pub last_output: u16,
@@ -15,11 +14,7 @@ pub(crate) struct State {
     #[cfg(feature = "grab-mode")]
     pub grabbed: bool,
 
-    /// Grab mode: the knob after hysteresis, before snap zones.
-    #[cfg(feature = "grab-mode")]
-    pub physical_position: u16,
-
-    /// Grab mode: the previous physical position, for `PassThrough` crossing detection.
+    /// Grab mode: the value last compared with the stored one, for `PassThrough` crossing detection.
     #[cfg(feature = "grab-mode")]
     pub last_physical: u16,
 
@@ -32,16 +27,11 @@ impl State {
     /// The state of a pot that has processed nothing.
     pub const fn new() -> Self {
         Self {
-            hysteresis: HysteresisState {
-                last_output: 0,
-                high: false,
-            },
+            held: 0,
             last_output: 0,
             has_output: false,
             #[cfg(feature = "grab-mode")]
             grabbed: false,
-            #[cfg(feature = "grab-mode")]
-            physical_position: 0,
             #[cfg(feature = "grab-mode")]
             last_physical: 0,
             #[cfg(feature = "grab-mode")]

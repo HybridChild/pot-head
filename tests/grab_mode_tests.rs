@@ -521,3 +521,38 @@ fn test_set_virtual_value_on_an_idle_pot_is_enough_to_resume_it() {
     assert_near(output_after(&mut pot, 400), 0.4);
     assert!(!pot.is_waiting_for_grab());
 }
+
+#[test]
+fn test_physical_position_moves_only_past_the_change_threshold() {
+    let mut pot = PotHead::new(&CONFIG_PASSTHROUGH_THRESHOLD);
+    pot.set_virtual_value(0.7);
+
+    pot.process(300);
+    assert_near(pot.physical_position(), 0.3);
+    pot.process(330);
+    assert_near(pot.physical_position(), 0.3);
+    pot.process(400);
+    assert_near(pot.physical_position(), 0.4);
+    assert_near(pot.output(), 0.7);
+
+    // Grabbed, it still follows the same rule.
+    pot.process(800);
+    assert!(!pot.is_waiting_for_grab());
+    pot.process(830);
+    assert_near(pot.physical_position(), 0.8);
+    assert_near(pot.output(), 0.8);
+}
+
+#[test]
+fn test_physical_position_ignores_snap_and_dead_zones() {
+    for config in [&CONFIG_PASSTHROUGH_SNAPPED, &CONFIG_PASSTHROUGH_DEAD] {
+        let mut pot = PotHead::new(config);
+        pot.process(0);
+        pot.process(400);
+        assert!(!pot.is_waiting_for_grab());
+
+        pot.process(480);
+        assert_near(pot.physical_position(), 0.48);
+        assert!((pot.output() - 0.48).abs() > 0.01);
+    }
+}
