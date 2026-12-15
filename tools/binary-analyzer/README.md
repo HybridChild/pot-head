@@ -49,7 +49,7 @@ The script will:
 2. Build test binary for all target/feature combinations
 3. Extract size information
 4. Analyze top symbols
-5. Generate markdown report with recommendations
+5. Generate markdown report
 
 ## Output
 
@@ -58,12 +58,11 @@ Generates `reports/binary_report.md` with:
 - **Flash Footprint Summary** - Size table for all combinations
 - **Feature Cost Breakdown** - Cost per feature, FPU savings
 - **Top Symbols by Size** - What's consuming space
-- **Deployment Recommendations** - Guidance for different constraints
 
 ## Test Binary
 
 The `test-binary/` directory contains a minimal `no_std` application that:
-- Uses realistic static ROM configuration (pot-head v0.1 pattern)
+- Uses realistic static ROM configuration
 - Exercises all code paths to prevent dead code elimination
 - Compiles with aggressive size optimization (`opt-level = "z"`, LTO)
 - Measures actual embedded binary size (not host builds)

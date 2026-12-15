@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `Input` and `Output` ranges, built by a `const fn` named after their type, as in `Input::u16(0, 4095)` and `Output::f32(0.0, 100.0)`. Readings are `u8`, `u16`, `u32`, `i8`, `i16` or `i32`; outputs are the same or `f32`.
 - `Config::disjoint_snap_zones()`, which rejects overlapping snap zones.
-- `PotHead` derives `Clone`, `Copy` and `Debug`.
+- `PotHead` and `Config` derive `Clone`, `Copy` and `Debug`.
 - `PotHead::output()` returns the pot's current output, with or without the `grab-mode` feature.
 - `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters. It replaces `attach()` and `detach()`.
 
@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)`, `.snap_zones(zones)` and `.grab_mode(mode)`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
 - The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
+- An integer output is rounded to the nearest step instead of truncated.
 - `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
-- `SnapZone::new` is a `const fn` that panics on a target or threshold outside 0.0–1.0. `SnapZone` takes no type parameter.
+- `SnapZone::new` panics on a target or threshold outside 0.0–1.0. `SnapZone` takes no type parameter, and its fields are private.
 - The modules `curves`, `snap_zones` and `grab_mode` are private. Import their types from the crate root, as in `pot_head::SnapZone`.
 - A value passed to `PotHead::set_virtual_value` is the pot's output at once: `output()` returns it and a dead zone holds it.
 - `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
@@ -30,11 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how.
 - `PotHead::attach()` and `PotHead::detach()`, replaced by `PotHead::release()`. The incoming pot needs no call.
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
-- `f32` readings.
+- Readings and outputs of any other primitive number type, such as `f32` readings.
 - `PotHead::current_output()`. `output()` returns the same value in output units.
 - `ConfigError`, `Config::validate` and `Config::validate_snap_zones`. A broken configuration does not compile.
 - `ResponseCurve` and `HysteresisMode` from the public API, replaced by the builder methods.
-- The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `FilterState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains` and `ResponseCurve::apply`. `PotHead::process` runs them.
+- The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains`, `SnapZone::overlaps` and `ResponseCurve::apply`. `PotHead::process` runs them.
 
 ### Fixed
 - A dead zone no longer fakes a grab. While grab mode waited, a knob inside a dead zone grabbed the stored value at once, wherever the knob was, and the output jumped on leaving the zone. Grab mode now compares the knob's own position inside a dead zone.
