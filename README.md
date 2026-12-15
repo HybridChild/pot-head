@@ -7,11 +7,9 @@ A `no_std` Rust library for processing raw potmeter inputs in embedded systems.
 
 ## Overview
 
-**pot-head** transforms raw ADC values into clean, processed output values through configurable response shaping, a change threshold, snap zones, and grab modes.
+**pot-head** turns a potentiometer's ADC reading into the value the knob controls, such as a volume in dB, a MIDI value or a PWM duty. It maps the reading to your output range through a response curve, holds the output still until the knob moves it far enough, snaps to exact values such as 0 dB, and keeps a parameter from jumping when the knob is not where the parameter is.
 
-The library provides a complete processing pipeline for analog inputs in resource-constrained embedded systems. Perfect for audio equipment, industrial control panels, and any embedded device with physical controls.
-
-**Design Philosophy:** Pure mathematical abstraction—no I/O, no interrupts, no HAL integration. Just transformations.
+A reading goes in as a number and the output comes out as a number, so the same code runs on any microcontroller and in a host test. The library does only what has to happen between the two: reading the ADC and filtering its noise come before it, and acting on the output comes after. [DESIGN.md](docs/DESIGN.md#non-goals) explains where that line is drawn.
 
 ---
 
@@ -34,6 +32,7 @@ The library provides a complete processing pipeline for analog inputs in resourc
 - ❌ Interrupt handling
 - ❌ Dynamic memory allocation
 - ❌ Noise filtering - one filter per ADC channel belongs before `process()`; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe
+- ❌ Switching on a threshold - compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how
 
 See `docs/FEATURES.md` for complete feature documentation.
 

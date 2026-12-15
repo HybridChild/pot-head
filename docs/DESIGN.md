@@ -93,6 +93,10 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 ## Non-goals
 
+**A stage belongs in pot-head only if it cannot move outside `process()` without losing something.** Outside means before the normalize or after the denormalize, and [the pipeline](#the-pipeline) gives each stage's reason to sit between the two. The change threshold comes closest to failing the rule, since an application could easily write one. Before the pot it would measure knob travel rather than output change, and after the pot it would hold the output short of a snap target, so it stays inside.
+
+What the rule leaves out belongs to the application:
+
 - **Reading hardware.** The application reads the ADC and passes the reading in.
 - **Filtering noise.** Noise belongs to the knob, while a pot belongs to a parameter: a filter inside the pot would give a knob shared by N parameters N filters, all but the active one stale. Normalizing is linear, so a filter works as well on the raw readings, and better at the two ends, where clamping the noise first would pull the average inward. [FEATURES.md](FEATURES.md#noisy-readings) has a recipe.
 - **Switching on a threshold.** An application that needs a switch compares `output()` with two levels, one to turn on and a lower one to turn off. A stage that did it would reduce the pot to two values, and the curve, snap zones and grab mode mean nothing for those.
