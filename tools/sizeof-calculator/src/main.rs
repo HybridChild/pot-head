@@ -15,38 +15,25 @@ fn main() {
     println!("**Features:** {} ({})\n", build_name(), enabled_features());
 
     component_sizes();
-    filter_comparison();
     feature_comparison();
     common_configs();
 }
 
 /// The pot-head features this build enables, as Cargo names them.
-fn enabled_features() -> String {
-    let features: Vec<&str> = [
-        (cfg!(feature = "grab-mode"), "grab-mode"),
-        (cfg!(feature = "moving-average"), "moving-average"),
-    ]
-    .into_iter()
-    .filter_map(|(enabled, name)| enabled.then_some(name))
-    .collect();
-
-    if features.is_empty() {
-        "none".to_string()
+fn enabled_features() -> &'static str {
+    if cfg!(feature = "grab-mode") {
+        "grab-mode"
     } else {
-        features.join(" + ")
+        "none"
     }
 }
 
 /// The named feature set this build matches, from the breakdown in `feature_comparison`.
 fn build_name() -> &'static str {
-    match (
-        cfg!(feature = "grab-mode"),
-        cfg!(feature = "moving-average"),
-    ) {
-        (true, true) => "full",
-        (true, false) => "default",
-        (false, false) => "minimal",
-        _ => "custom",
+    if cfg!(feature = "grab-mode") {
+        "default"
+    } else {
+        "minimal"
     }
 }
 
@@ -65,43 +52,6 @@ fn component_sizes() {
     println!("| PotHead<u16, u16> | {} |", size_of::<PotHead<u16, u16>>());
     println!("| PotHead<u8, f32> | {} |", size_of::<PotHead<u8, f32>>());
     println!();
-}
-
-fn filter_comparison() {
-    println!("## Filter Impact on RAM\n");
-    println!("| Filter | PotHead<u16, f32, W> Size |");
-    println!("|--------|---------------------------|");
-    println!("| None or EMA | {} bytes |", size_of::<PotHead<u16, f32>>());
-
-    #[cfg(feature = "moving-average")]
-    {
-        println!(
-            "| MovingAverage, W = 4 | {} bytes |",
-            size_of::<PotHead<u16, f32, 4>>()
-        );
-        println!(
-            "| MovingAverage, W = 8 | {} bytes |",
-            size_of::<PotHead<u16, f32, 8>>()
-        );
-        println!(
-            "| MovingAverage, W = 16 | {} bytes |",
-            size_of::<PotHead<u16, f32, 16>>()
-        );
-        println!(
-            "| MovingAverage, W = 32 | {} bytes |",
-            size_of::<PotHead<u16, f32, 32>>()
-        );
-        println!();
-        println!("The moving-average buffer adds 2 bytes per sample of the window `W`.\n");
-    }
-
-    #[cfg(not(feature = "moving-average"))]
-    {
-        println!();
-        println!(
-            "This build leaves out the `moving-average` feature, so it has no MovingAverage sizes.\n"
-        );
-    }
 }
 
 fn feature_comparison() {
@@ -125,60 +75,43 @@ fn feature_comparison() {
     println!("**Feature breakdown:**");
     println!("- `minimal`: No features (--no-default-features)");
     println!("- `default`: grab-mode");
-    println!("- `full`: grab-mode + moving-average");
     println!();
-    println!(
-        "To measure another set, run the tool with `--no-default-features` and `--features`, as in `cargo run --release --no-default-features --features grab-mode`.\n"
-    );
+    println!("To measure the minimal set, run `cargo run --release --no-default-features`.\n");
 }
 
 fn common_configs() {
     println!("## Common Embedded Configurations\n");
     println!("Real-world usage scenarios:\n");
-    println!("| Use Case | Type Combo | Filter | Features Needed | Est. Total RAM |");
-    println!("|----------|------------|--------|-----------------|----------------|");
+    println!("| Use Case | Type Combo | Features Needed | Est. Total RAM |");
+    println!("|----------|------------|-----------------|----------------|");
 
     let base_pothead = size_of::<PotHead<u16, f32>>();
 
     println!(
-        "| Simple volume knob | u16→f32 | EMA | minimal | ~{} bytes |",
+        "| Simple volume knob | u16→f32 | minimal | ~{} bytes |",
         base_pothead
     );
     println!(
-        "| Audio taper control | u16→f32 | EMA | minimal | ~{} bytes |",
+        "| Audio taper control | u16→f32 | minimal | ~{} bytes |",
         base_pothead
     );
     println!(
-        "| Integer scaler | u16→u16 | None | minimal | ~{} bytes |",
+        "| Integer scaler | u16→u16 | minimal | ~{} bytes |",
         size_of::<PotHead<u16, u16>>()
     );
 
     #[cfg(feature = "grab-mode")]
     println!(
-        "| Synth parameter (w/ pickup) | u16→f32 | EMA | default | ~{} bytes |",
+        "| Synth parameter (w/ pickup) | u16→f32 | default | ~{} bytes |",
         base_pothead
-    );
-    #[cfg(feature = "moving-average")]
-    println!(
-        "| High-precision w/ MA(16) | u16→f32 | MA(16) | full | ~{} bytes |",
-        size_of::<PotHead<u16, f32, 16>>()
     );
 
     println!();
     println!("## Summary\n");
 
     println!(
-        "- **Smallest pot**: ~{} bytes (u16→u16, no moving average)",
-        size_of::<PotHead<u16, u16>>()
-    );
-    println!(
-        "- **Typical pot**: ~{} bytes (u16→f32, EMA filter)",
-        size_of::<PotHead<u16, f32>>()
-    );
-    #[cfg(feature = "moving-average")]
-    println!(
-        "- **Largest pot measured**: ~{} bytes (u16→f32, MovingAverage with W = 32)",
-        size_of::<PotHead<u16, f32, 32>>()
+        "- **Runtime state**: ~{} bytes per pot, whatever its type parameters and stages",
+        base_pothead
     );
     println!();
     println!("All sizes are for the features this build enables, listed above.");

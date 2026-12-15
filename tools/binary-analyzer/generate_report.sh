@@ -94,7 +94,6 @@ EOF
 FEATURES=(
     "minimal:--no-default-features:No grab-mode"
     "default::grab-mode"
-    "full:--all-features:All features enabled"
 )
 
 # Targets to test
@@ -110,9 +109,6 @@ M0_MINIMAL_TOTAL=0
 M0_DEFAULT_TEXT=0
 M0_DEFAULT_DATA=0
 M0_DEFAULT_TOTAL=0
-M0_FULL_TEXT=0
-M0_FULL_DATA=0
-M0_FULL_TOTAL=0
 
 M4F_MINIMAL_TEXT=0
 M4F_MINIMAL_DATA=0
@@ -120,9 +116,6 @@ M4F_MINIMAL_TOTAL=0
 M4F_DEFAULT_TEXT=0
 M4F_DEFAULT_DATA=0
 M4F_DEFAULT_TOTAL=0
-M4F_FULL_TEXT=0
-M4F_FULL_DATA=0
-M4F_FULL_TOTAL=0
 
 # Build and analyze each combination
 for target_spec in "${TARGETS[@]}"; do
@@ -178,11 +171,6 @@ for target_spec in "${TARGETS[@]}"; do
                 M0_DEFAULT_DATA=$DATA
                 M0_DEFAULT_TOTAL=$TOTAL
                 ;;
-            "M0+_full")
-                M0_FULL_TEXT=$TEXT
-                M0_FULL_DATA=$DATA
-                M0_FULL_TOTAL=$TOTAL
-                ;;
             "M4F_minimal")
                 M4F_MINIMAL_TEXT=$TEXT
                 M4F_MINIMAL_DATA=$DATA
@@ -192,11 +180,6 @@ for target_spec in "${TARGETS[@]}"; do
                 M4F_DEFAULT_TEXT=$TEXT
                 M4F_DEFAULT_DATA=$DATA
                 M4F_DEFAULT_TOTAL=$TOTAL
-                ;;
-            "M4F_full")
-                M4F_FULL_TEXT=$TEXT
-                M4F_FULL_DATA=$DATA
-                M4F_FULL_TOTAL=$TOTAL
                 ;;
         esac
 
@@ -235,10 +218,6 @@ EOF
 M0_GRAB_COST=$((M0_DEFAULT_TOTAL - M0_MINIMAL_TOTAL))
 M4F_GRAB_COST=$((M4F_DEFAULT_TOTAL - M4F_MINIMAL_TOTAL))
 
-# moving-average cost
-M0_MA_COST=$((M0_FULL_TOTAL - M0_DEFAULT_TOTAL))
-M4F_MA_COST=$((M4F_FULL_TOTAL - M4F_DEFAULT_TOTAL))
-
 # FPU savings
 if [ $M0_DEFAULT_TOTAL -gt 0 ] && [ $M4F_DEFAULT_TOTAL -gt 0 ]; then
     FPU_SAVINGS=$((M0_DEFAULT_TOTAL - M4F_DEFAULT_TOTAL))
@@ -258,13 +237,6 @@ cat >> "$REPORT_FILE" << EOF
 - **M4F**: +${M4F_GRAB_COST}B
 
 Pickup and PassThrough logic, which the test binary's configuration uses.
-
-### moving-average feature
-
-- **M0+**: +${M0_MA_COST}B
-- **M4F**: +${M4F_MA_COST}B
-
-The test binary's configuration uses the EMA filter, so this is the cost of enabling the feature without using the moving average.
 
 ### Hardware FPU (default features)
 

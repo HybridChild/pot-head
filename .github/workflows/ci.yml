@@ -42,9 +42,6 @@ jobs:
       - name: Run tests (no features)
         run: cargo test --no-default-features
 
-      - name: Run tests (default features)
-        run: cargo test
-
       - name: Run tests (all features)
         run: cargo test --all-features
 
@@ -99,8 +96,7 @@ jobs:
 
       - name: Check formatting (examples)
         run: |
-          cd examples/filtering && cargo fmt -- --check
-          cd ../interactive && cargo fmt -- --check
+          cd examples/interactive && cargo fmt -- --check
 
       - name: Check formatting (tools)
         run: |
@@ -119,7 +115,6 @@ jobs:
           - thumbv7em-none-eabihf
         features:
           - ""
-          - "moving-average"
           - "grab-mode"
     steps:
       - uses: actions/checkout@v7
@@ -161,7 +156,6 @@ jobs:
     strategy:
       matrix:
         example:
-          - filtering
           - interactive
     steps:
       - uses: actions/checkout@v7

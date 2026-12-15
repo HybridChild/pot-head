@@ -26,7 +26,7 @@ impl<TIn, TOut> PotAdapter<TIn, TOut>
 where
     TIn: ReadingType + PartialOrd + AsPrimitive<f32>,
     TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display,
-    f32: AsPrimitive<TIn> + AsPrimitive<TOut>,
+    u16: AsPrimitive<TIn>,
 {
     pub fn new(pot: PotHead<TIn, TOut>, spec: &PotSpec<TIn, TOut>) -> Self {
         let (input_min, input_max) = spec.input_range;
@@ -48,14 +48,6 @@ where
         }
     }
 
-    /// Convert normalized input (0.0-1.0) to actual input type
-    fn denormalize_input(&self, normalized: f32) -> TIn {
-        let min_f = self.input_min.as_();
-        let max_f = self.input_max.as_();
-        let value_f = min_f + normalized * (max_f - min_f);
-        value_f.as_()
-    }
-
     /// Get the output range as (min, max) in ascending order
     fn output_range(&self) -> (TOut, TOut) {
         (self.output_min, self.output_max)
@@ -66,10 +58,10 @@ impl<TIn, TOut> RenderablePot for PotAdapter<TIn, TOut>
 where
     TIn: ReadingType + PartialOrd + AsPrimitive<f32>,
     TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display,
-    f32: AsPrimitive<TIn> + AsPrimitive<TOut>,
+    u16: AsPrimitive<TIn>,
 {
-    fn process(&mut self, normalized_input: f32) {
-        let input = self.denormalize_input(normalized_input);
+    fn process(&mut self, reading: u16) {
+        let input = reading.as_();
         self.last_input = input;
         if self.pot.process(input).is_some() {
             self.updates += 1;
@@ -191,7 +183,7 @@ where
         }
     }
 
-    fn detach(&mut self) {
-        self.pot.detach();
+    fn release(&mut self) {
+        self.pot.release();
     }
 }

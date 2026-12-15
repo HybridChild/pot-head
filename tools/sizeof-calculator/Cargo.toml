@@ -17,9 +17,8 @@ path = "src/bin/sizeof-embedded.rs"
 pot-head = { path = "../..", default-features = false }
 
 [features]
-default = ["grab-mode", "moving-average"]
+default = ["grab-mode"]
 grab-mode = ["pot-head/grab-mode"]
-moving-average = ["pot-head/moving-average"]
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 chrono = "0.4"

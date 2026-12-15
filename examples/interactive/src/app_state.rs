@@ -1,5 +1,6 @@
+use crate::ema::Ema;
 use crate::pot_spec::{
-    FILTERED_POT, LOG_POT, PASSTHROUGH_POT, RAW_POT, REVERSED_POT, SCHMITT_POT, SNAP_POT,
+    INPUT, LOG_POT, PASSTHROUGH_POT, RAW_POT, REVERSED_POT, SCHMITT_POT, SNAP_POT, THRESHOLD_POT,
 };
 use crate::renderable_pot::RenderablePot;
 use crate::rendering::BAR_WIDTH;
@@ -13,6 +14,8 @@ const NOISE_STEP_SIZE: f32 = 0.05; // 5% increments for noise level
 pub struct AppState {
     pub normalized_input: f32, // Always 0.0 to 1.0 (clean input before noise)
     pub noise_level: f32,      // 0.0 to 1.0, controls noise amplitude
+    filter: Ema,               // The knob's one filter, shared by every pot
+    pub filter_enabled: bool,
     pub pots: Vec<Box<dyn RenderablePot>>,
     pub selected_pot_index: usize,
     pub running: bool,
@@ -22,7 +25,7 @@ impl AppState {
     pub fn new() -> Result<Self> {
         let mut pots: Vec<Box<dyn RenderablePot>> = vec![
             RAW_POT.build(),
-            FILTERED_POT.build(),
+            THRESHOLD_POT.build(),
             LOG_POT.build(),
             SCHMITT_POT.build(),
             SNAP_POT.build(),
@@ -33,12 +36,14 @@ impl AppState {
         // Initialize all pots with centered input
         let initial_input = 0.5;
         for pot in pots.iter_mut() {
-            pot.process(initial_input);
+            pot.process(adc_reading(initial_input));
         }
 
         Ok(Self {
             normalized_input: initial_input, // Start centered
             noise_level: 0.05,               // Start with 5% noise
+            filter: Ema::new(adc_reading(initial_input)),
+            filter_enabled: true,
             pots,
             selected_pot_index: 0,
             running: true,
@@ -56,7 +61,7 @@ impl AppState {
     pub fn select_next_pot(&mut self) {
         if !self.pots.is_empty() {
             // Release the current pot before switching
-            self.pots[self.selected_pot_index].detach();
+            self.pots[self.selected_pot_index].release();
 
             self.selected_pot_index = (self.selected_pot_index + 1) % self.pots.len();
         }
@@ -65,7 +70,7 @@ impl AppState {
     pub fn select_prev_pot(&mut self) {
         if !self.pots.is_empty() {
             // Release the current pot before switching
-            self.pots[self.selected_pot_index].detach();
+            self.pots[self.selected_pot_index].release();
 
             self.selected_pot_index = if self.selected_pot_index == 0 {
                 self.pots.len() - 1
@@ -81,6 +86,22 @@ impl AppState {
 
     pub fn decrease_noise(&mut self) {
         self.noise_level = (self.noise_level - NOISE_STEP_SIZE).max(0.0);
+    }
+
+    pub fn toggle_filter(&mut self) {
+        self.filter_enabled = !self.filter_enabled;
+    }
+
+    /// Filter one reading of the knob, or pass it through while the filter is toggled off.
+    ///
+    /// The filter sees every reading, whichever pot is selected and even while it is toggled off, so it always holds the knob's current position.
+    pub fn filter_reading(&mut self, reading: u16) -> u16 {
+        let filtered = self.filter.update(reading);
+        if self.filter_enabled {
+            filtered
+        } else {
+            reading
+        }
     }
 
     /// Get the current input with noise applied
@@ -103,4 +124,10 @@ impl AppState {
         // Apply noise and clamp to valid range
         (self.normalized_input + noise).clamp(0.0, 1.0)
     }
+}
+
+/// The ADC reading for a knob position in 0.0 to 1.0
+pub fn adc_reading(position: f32) -> u16 {
+    let (min, max) = (INPUT.0 as f32, INPUT.1 as f32);
+    (min + position * (max - min)).round() as u16
 }

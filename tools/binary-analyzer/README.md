@@ -24,7 +24,6 @@ Analyzes:
 
 1. **minimal** - `--no-default-features`
 2. **default** - `grab-mode`
-3. **full** - `--all-features` (all features enabled)
 
 ## Requirements
 

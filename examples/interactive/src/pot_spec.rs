@@ -65,14 +65,14 @@ impl<TIn, TOut> PotSpec<TIn, TOut>
 where
     TIn: ReadingType + PartialOrd + AsPrimitive<f32> + 'static,
     TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display + 'static,
-    f32: AsPrimitive<TIn> + AsPrimitive<TOut>,
+    u16: AsPrimitive<TIn>,
 {
     pub fn build(&self) -> Box<dyn RenderablePot> {
         Box::new(PotAdapter::new(PotHead::new(self.config), self))
     }
 }
 
-const INPUT: (u16, u16) = (0, 4095);
+pub const INPUT: (u16, u16) = (0, 4095);
 const UNIT: (f32, f32) = (0.0, 1.0);
 
 static RAW_POT_CONFIG: Config<u16, f32> =
@@ -98,9 +98,8 @@ static LOG_POT_CONFIG: Config<u16, f32> = Config::new(
 .logarithmic();
 
 const THRESHOLD: f32 = 0.05;
-static FILTERED_POT_CONFIG: Config<u16, f32> =
+static THRESHOLD_POT_CONFIG: Config<u16, f32> =
     Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))
-        .ema(0.3)
         .change_threshold(THRESHOLD);
 
 // Snap to 0% and 100%, and a dead zone at 50%, each ±10%
@@ -175,9 +174,9 @@ pub const LOG_POT: PotSpec<u16, f32> = PotSpec {
     precision: 3,
 };
 
-pub const FILTERED_POT: PotSpec<u16, f32> = PotSpec {
-    label: "Filtered Pot (EMA)",
-    config: &FILTERED_POT_CONFIG,
+pub const THRESHOLD_POT: PotSpec<u16, f32> = PotSpec {
+    label: "Change Threshold Pot",
+    config: &THRESHOLD_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
     hysteresis: HysteresisSpec::ChangeThreshold(THRESHOLD),

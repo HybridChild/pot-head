@@ -1,5 +1,6 @@
 mod app_state;
 mod color_scheme;
+mod ema;
 mod pot_adapter;
 mod pot_spec;
 mod renderable_pot;
@@ -39,6 +40,7 @@ fn handle_event(state: &mut AppState, event: Event) {
             KeyCode::Down => state.select_next_pot(),
             KeyCode::Char('-') => state.decrease_noise(),
             KeyCode::Char('+') => state.increase_noise(),
+            KeyCode::Char('f') => state.toggle_filter(),
             KeyCode::Char('q') | KeyCode::Esc => state.running = false,
             _ => {}
         }

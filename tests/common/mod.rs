@@ -13,8 +13,8 @@ pub fn assert_near(actual: f32, expected: f32) {
 }
 
 /// Process `input` and return the pot's output, whether or not it changed, for a test about the value rather than its reporting.
-pub fn output_after<TIn: ReadingType, TOut: OutputType, const W: usize>(
-    pot: &mut PotHead<TIn, TOut, W>,
+pub fn output_after<TIn: ReadingType, TOut: OutputType>(
+    pot: &mut PotHead<TIn, TOut>,
     input: TIn,
 ) -> TOut {
     pot.process(input);

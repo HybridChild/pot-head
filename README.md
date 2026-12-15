@@ -7,7 +7,7 @@ A `no_std` Rust library for processing raw potmeter inputs in embedded systems.
 
 ## Overview
 
-**pot-head** transforms raw ADC values into clean, processed output values through configurable noise filtering, response shaping, and grab modes.
+**pot-head** transforms raw ADC values into clean, processed output values through configurable response shaping, hysteresis, snap zones, and grab modes.
 
 The library provides a complete processing pipeline for analog inputs in resource-constrained embedded systems. Perfect for audio equipment, industrial control panels, and any embedded device with physical controls.
 
@@ -21,7 +21,6 @@ The library provides a complete processing pipeline for analog inputs in resourc
 
 - ✅ **Dual type parameters** - Separate input (ADC) and output types (`PotHead<u16, f32>`)
 - ✅ **Response curves** - Linear and logarithmic
-- ✅ **Noise filtering** - Exponential moving average and moving average
 - ✅ **Hysteresis modes** - Schmitt trigger and change threshold for stability
 - ✅ **Snap zones** - Snap-to values and dead zones for flexible control configuration
 - ✅ **Grab modes** - Pickup and PassThrough for avoiding output jumps
@@ -34,6 +33,7 @@ The library provides a complete processing pipeline for analog inputs in resourc
 - ❌ HAL integration
 - ❌ Interrupt handling
 - ❌ Dynamic memory allocation
+- ❌ Noise filtering - one filter per ADC channel belongs before `process()`; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe
 
 See `docs/FEATURES.md` for complete feature documentation.
 
@@ -44,7 +44,6 @@ Input processing follows a fixed order:
 ```
 Input (TIn)
   → Normalize to a fixed-point fraction (0.0-1.0)
-  → Noise Filter
   → Response Curve
   → Hysteresis
   → Snap Zones
@@ -63,8 +62,8 @@ Input (TIn)
 [dependencies]
 pot-head = "0.3"
 
-# Optional features
-pot-head = { version = "0.3", features = ["moving-average", "grab-mode"] }
+# Without grab mode
+pot-head = { version = "0.3", default-features = false }
 ```
 
 ### Example - Logarithmic Volume Control
@@ -77,7 +76,6 @@ static VOLUME_CONFIG: Config<u16, f32> = Config::new(
     Input::u16(0, 4095),       // 12-bit ADC
     Output::f32(-60.0, 0.0),   // -60dB to 0dB (silence to unity gain)
 )
-.ema(0.3)
 .logarithmic()
 .change_threshold(0.01)        // 1% threshold
 // Snap zones act on the normalized 0.0-1.0 curve output, not on the dB value
@@ -116,7 +114,6 @@ loop {
 | Feature | Description | Dependencies | Default |
 |---------|-------------|--------------|---------|
 | `grab-mode` | Pickup/PassThrough modes | None | ✅ |
-| `moving-average` | Moving average filter | None | ❌ |
 
 ---
 
@@ -128,9 +125,7 @@ loop {
 
 **Typical costs:**
 - `PotHead<u16, u16>` and `PotHead<u16, f32>`: 40 bytes RAM (the output type does not change the size)
-- EMA filter state: 8 bytes, included in base cost
 - Grab mode state: 16 bytes, included in base cost
-- `moving-average` feature: 4 bytes per sample of the window for a pot that uses it (`PotHead<u16, f32, 16>` is 112 bytes), and 8 bytes more for a pot that uses another filter
 
 **Binary sizes (library logic):**
 - **Cortex-M0+ (no FPU):** 1.7KB (minimal) to 2.9KB (default with std-math)
@@ -146,12 +141,10 @@ loop {
 
 | Platform | Configuration | Time | Cycles |
 |----------|--------------|------|--------|
-| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear, no filter) | 8.99µs | 1,123 |
-| | With EMA filter | 12.72µs | 1,590 |
+| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 8.99µs | 1,123 |
 | | With logarithmic curve | 32.52µs | 4,065 |
 | | Full featured | 47.02µs | 5,877 |
-| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear, no filter) | 0.86µs | 128 |
-| | With EMA filter | 1.00µs | 150 |
+| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.86µs | 128 |
 | | With logarithmic curve | 1.76µs | 264 |
 | | Full featured | 2.28µs | 341 |
 

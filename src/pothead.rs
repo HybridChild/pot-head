@@ -8,26 +8,26 @@ use crate::grab_mode::GrabMode;
 
 /// One pot: a reference to its shared `Config` and its runtime state.
 ///
-/// `TIn` is the reading type, `TOut` the output type and `W` the moving-average window, all matching the `Config`.
+/// `TIn` is the reading type and `TOut` the output type, both matching the `Config`.
 ///
 /// A `PotHead` can live in a `static`, since `new` is a `const fn`.
 #[derive(Debug, Clone, Copy)]
-pub struct PotHead<TIn: 'static, TOut: 'static + OutputType = TIn, const W: usize = 0> {
-    config: &'static Config<TIn, TOut, W>,
-    state: State<W>,
+pub struct PotHead<TIn: 'static, TOut: 'static + OutputType = TIn> {
+    config: &'static Config<TIn, TOut>,
+    state: State,
 }
 
-impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
+impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     /// A pot in its initial state. The `Config` was validated when it was built, so this cannot fail.
-    pub const fn new(config: &'static Config<TIn, TOut, W>) -> Self {
+    pub const fn new(config: &'static Config<TIn, TOut>) -> Self {
         Self {
             config,
-            state: State::new(config.filter),
+            state: State::new(),
         }
     }
 
     /// The configuration this pot was created with.
-    pub fn config(&self) -> &Config<TIn, TOut, W> {
+    pub fn config(&self) -> &Config<TIn, TOut> {
         self.config
     }
 
@@ -35,13 +35,11 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
     ///
     /// Returns `Some` on the first call and whenever the output differs from the previous call's, compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while hysteresis, a dead zone or grab mode holds the output; [`output`](Self::output) reads it then.
     ///
-    /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. A call whose output is unchanged skips the denormalize, so an `f32` output costs no floating point on it; a changed one denormalizes twice. The filters act per call, so the call rate sets the smoothing time.
+    /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. A call whose output is unchanged skips the denormalize, so an `f32` output costs no floating point on it; a changed one denormalizes twice.
     pub fn process(&mut self, input: TIn) -> Option<TOut> {
         let normalized = input.normalize(&self.config.input);
 
-        let filtered = self.state.filter.apply(self.config.filter, normalized);
-
-        let curved = self.config.curve.apply(filtered);
+        let curved = self.config.curve.apply(normalized);
 
         let hysteresis_applied = self
             .config
@@ -152,7 +150,7 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
     /// Returns the current physical input position, in the same output space as `output()`.
     /// Useful for UI display when grab mode is active.
     ///
-    /// This always reflects where the pot physically is (after normalize→filter→curve→hysteresis),
+    /// This always reflects where the pot physically is (after normalize→curve→hysteresis),
     /// but BEFORE virtual modifications like snap zones and grab mode logic.
     ///
     /// Requires the `grab-mode` feature.
@@ -178,46 +176,22 @@ impl<TIn: ReadingType, TOut: OutputType, const W: usize> PotHead<TIn, TOut, W> {
     ///
     /// `value` is in the same output space as `output()`, and becomes the output at once: `output()` returns it, and `process()` reports no change until the knob grabs it and moves.
     ///
-    /// When switching which parameter a physical pot controls, use [`attach`](Self::attach) instead —
-    /// it also seeds the filter to prevent false grabs on reactivation.
+    /// This is all a preset load needs, on the active pot and on idle ones. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the stored value.
     ///
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn set_virtual_value(&mut self, value: TOut) {
         self.state.last_output = value.normalize_output(&self.config.output);
-        self.state.grabbed = false;
-        self.state.passthrough_initialized = false;
+        self.release();
     }
 
-    /// Attach a physical pot to this parameter.
+    /// Release the parameter from the knob, so the knob must reach its value again to grab it.
     ///
-    /// Call this when switching which parameter the pot controls. Seeds the filter, EMA or moving average, with the current physical position so grab detection starts from a clean state — no ramp from an old position that PassThrough mode could misread as physical movement.
-    ///
-    /// If the parameter value has changed since it was last active (e.g. after a preset
-    /// load), call `set_virtual_value` before `attach`.
-    ///
-    /// Pair with [`detach`](Self::detach) on the outgoing parameter.
+    /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from. The pot's output stays as the parameter's stored value: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
     ///
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
-    pub fn attach(&mut self, current_input: TIn) {
-        self.state
-            .filter
-            .seed(current_input.normalize(&self.config.input));
-        self.state.grabbed = false;
-        self.state.passthrough_initialized = false;
-    }
-
-    /// Detach the physical pot from this parameter.
-    ///
-    /// The pot's output stays as the parameter's stored value, so after the next [`attach`](Self::attach) the knob must reach it again to grab it. That is the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
-    ///
-    /// Safe to call unconditionally when switching pot control to another parameter.
-    /// Pair with [`attach`](Self::attach) on the incoming parameter.
-    ///
-    /// Requires the `grab-mode` feature.
-    #[cfg(feature = "grab-mode")]
-    pub fn detach(&mut self) {
+    pub fn release(&mut self) {
         self.state.grabbed = false;
         self.state.passthrough_initialized = false;
     }

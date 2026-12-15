@@ -1,4 +1,4 @@
-use crate::app_state::AppState;
+use crate::app_state::{AppState, adc_reading};
 use crate::color_scheme::ColorScheme;
 use crate::renderable_pot::SnapZoneRange;
 use crossterm::{
@@ -179,16 +179,29 @@ pub fn render(state: &mut AppState) -> Result<()> {
     )?;
     line += 1;
 
-    // Get noisy input once before the loop to avoid borrow checker issues
+    queue!(
+        stdout,
+        MoveTo(0, line),
+        SetForegroundColor(Color::Yellow),
+        Print(format!(
+            "   Knob filter: {}",
+            if state.filter_enabled { "on" } else { "off" }
+        )),
+        ResetColor,
+    )?;
+    line += 1;
+
+    // Read and filter the knob once per frame, ahead of the pots
     let noisy_input = state.get_noisy_input();
+    let reading = state.filter_reading(adc_reading(noisy_input));
 
     // Render each pot
     for (index, pot) in state.pots.iter_mut().enumerate() {
         let is_selected = index == state.selected_pot_index;
 
-        // Only update the selected pot with noisy input
+        // Only the selected pot gets the knob's reading
         if is_selected {
-            pot.process(noisy_input);
+            pot.process(reading);
         }
 
         let info = pot.get_render_info();
@@ -325,7 +338,7 @@ pub fn render(state: &mut AppState) -> Result<()> {
     queue!(
         stdout,
         MoveTo(0, line),
-        Print("║  ← → adjust input  |  + - noise  |  ↑ ↓ select pot  |  q/Esc quit      ║"),
+        Print("║ ← → input  |  + - noise  |  f filter  |  ↑ ↓ select pot  |  q/Esc quit ║"),
     )?;
     line += 1;
 

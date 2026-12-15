@@ -10,7 +10,6 @@ pot-head = { path = "../../..", default-features = false }
 [features]
 default = ["grab-mode"]
 grab-mode = ["pot-head/grab-mode"]
-moving-average = ["pot-head/moving-average"]
 
 [profile.release]
 opt-level = "z"      # Optimize for size
