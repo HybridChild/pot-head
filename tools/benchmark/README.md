@@ -50,7 +50,7 @@ The tool benchmarks 4 key scenarios:
 
 1. **Baseline** - Linear curve, every stage off (minimal processing)
 2. **With Log Curve** - Logarithmic curve
-3. **Full Featured** - Log + hysteresis + snap zones + grab mode (worst case)
+3. **Full Featured** - Log + change threshold + snap zones + grab mode (worst case)
 4. **u16→u16** - Integer-only path (u16→u16 vs u16→f32)
 
 ## Measurement Details

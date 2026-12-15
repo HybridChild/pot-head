@@ -1,5 +1,5 @@
 use crate::color_scheme::ColorScheme;
-use crate::pot_spec::{HysteresisSpec, PotSpec, ZoneSpec};
+use crate::pot_spec::{PotSpec, ZoneSpec};
 use crate::renderable_pot::{RenderInfo, RenderablePot, SnapZoneKind, SnapZoneRange};
 use num_traits::AsPrimitive;
 use pot_head::{OutputType, PotHead, ReadingType, SnapZoneType};
@@ -18,7 +18,7 @@ pub struct PotAdapter<TIn: 'static, TOut: 'static + OutputType> {
     input_max: TIn,
     output_min: TOut,
     output_max: TOut,
-    hysteresis: HysteresisSpec,
+    change_threshold: Option<f32>,
     zones: &'static [ZoneSpec],
 }
 
@@ -43,7 +43,7 @@ where
             input_max,
             output_min,
             output_max,
-            hysteresis: spec.hysteresis,
+            change_threshold: spec.change_threshold,
             zones: spec.zones,
         }
     }
@@ -77,15 +77,9 @@ where
         let output_max_f = output_max.as_();
         let output_f = self.pot.output().as_();
 
-        // Format hysteresis info
-        let hysteresis_info = match self.hysteresis {
-            HysteresisSpec::None => "None".to_string(),
-            HysteresisSpec::ChangeThreshold(threshold) => {
-                format!("Threshold: {:.1}%", threshold * 100.0)
-            }
-            HysteresisSpec::SchmittTrigger { rising, falling } => {
-                format!("Schmitt: ↑{:.0}% ↓{:.0}%", rising * 100.0, falling * 100.0)
-            }
+        let threshold_info = match self.change_threshold {
+            None => "None".to_string(),
+            Some(threshold) => format!("{:.1}%", threshold * 100.0),
         };
 
         // Use the actual input value that was last provided
@@ -127,16 +121,13 @@ where
         };
 
         // Calculate threshold positions for visualization
-        let threshold_positions = match self.hysteresis {
-            HysteresisSpec::None => vec![],
-            HysteresisSpec::ChangeThreshold(threshold) => {
+        let threshold_positions = match self.change_threshold {
+            None => vec![],
+            Some(threshold) => {
                 // Show the dead zone boundaries around the current input position
                 let lower_threshold = (input_normalized - threshold).max(0.0);
                 let upper_threshold = (input_normalized + threshold).min(1.0);
                 vec![lower_threshold, upper_threshold]
-            }
-            HysteresisSpec::SchmittTrigger { rising, falling } => {
-                vec![falling, rising]
             }
         };
 
@@ -157,7 +148,7 @@ where
 
         RenderInfo {
             label: self.label.to_string(),
-            hysteresis_info,
+            threshold_info,
             input_value: format!("{:.prec$}", input_f, prec = input_precision),
             input_range: (
                 format!("{:.prec$}", input_min_f, prec = input_precision),

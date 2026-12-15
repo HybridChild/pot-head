@@ -227,8 +227,8 @@ pub fn render(state: &mut AppState) -> Result<()> {
             stdout,
             MoveTo(0, line),
             Print(format!(
-                "     Input  [{} - {}]: {}  (Hysteresis: {})",
-                info.input_range.0, info.input_range.1, info.input_value, info.hysteresis_info,
+                "     Input  [{} - {}]: {}  (Change threshold: {})",
+                info.input_range.0, info.input_range.1, info.input_value, info.threshold_info,
             )),
         )?;
         line += 1;

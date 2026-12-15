@@ -1,3 +1,4 @@
+use crate::change_threshold;
 use crate::config::Config;
 use crate::range::{OutputType, ReadingType};
 use crate::snap_zones::SnapZone;
@@ -33,7 +34,7 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
     /// Run one reading through the pipeline and return the output if it changed.
     ///
-    /// Returns `Some` on the first call and whenever the output differs from the previous call's, compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while hysteresis, a dead zone or grab mode holds the output; [`output`](Self::output) reads it then.
+    /// Returns `Some` on the first call and whenever the output differs from the previous call's, compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the change threshold, a dead zone or grab mode holds the output; [`output`](Self::output) reads it then.
     ///
     /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. A call whose output is unchanged skips the denormalize, so an `f32` output costs no floating point on it; a changed one denormalizes twice.
     pub fn process(&mut self, input: TIn) -> Option<TOut> {
@@ -41,28 +42,18 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
         let curved = self.config.curve.apply(normalized);
 
-        let hysteresis_applied = self
-            .config
-            .hysteresis
-            .apply(curved, &mut self.state.hysteresis);
+        let held =
+            change_threshold::apply(self.config.change_threshold, curved, &mut self.state.held);
 
-        // Capture physical position BEFORE snap zones and grab mode
-        #[cfg(feature = "grab-mode")]
-        {
-            self.state.physical_position = hysteresis_applied;
-        }
-
-        let zone = self.snap_zone(hysteresis_applied);
-        let snapped = zone.map_or(hysteresis_applied, |zone| {
-            zone.apply(self.state.last_output)
-        });
+        let zone = self.snap_zone(held);
+        let snapped = zone.map_or(held, |zone| zone.apply(self.state.last_output));
 
         // While grab mode waits, a dead zone holds the stored value itself, so grab mode
         // compares the knob's own value there. A snap zone's target counts as reached.
         #[cfg(feature = "grab-mode")]
         let output = {
             let reached = match zone {
-                Some(zone) if zone.is_dead() => hysteresis_applied,
+                Some(zone) if zone.is_dead() => held,
                 _ => snapped,
             };
             self.apply_grab_mode(reached, snapped)
@@ -150,13 +141,13 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     /// Returns the current physical input position, in the same output space as `output()`.
     /// Useful for UI display when grab mode is active.
     ///
-    /// This always reflects where the pot physically is (after normalize→curve→hysteresis),
+    /// This always reflects where the pot physically is (after normalize→curve→change threshold),
     /// but BEFORE virtual modifications like snap zones and grab mode logic.
     ///
     /// Requires the `grab-mode` feature.
     #[cfg(feature = "grab-mode")]
     pub fn physical_position(&self) -> TOut {
-        TOut::denormalize(self.state.physical_position, &self.config.output)
+        TOut::denormalize(self.state.held, &self.config.output)
     }
 
     /// Returns true if grab mode is active but not yet grabbed.

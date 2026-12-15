@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values: it normalizes, shapes, applies hysteresis, snap zones and grab modes, and returns the result. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
+**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values: it normalizes, shapes, applies a change threshold, snap zones and grab modes, and returns the result. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
 
 ## Where Things Are Explained
 
@@ -22,8 +22,8 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 - `no_std` with no heap, no `unsafe` and no dependencies. Feature-gate only grab mode, which grows every pot's state, and give any new dependency its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
 - The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
-- The pipeline order is fixed: normalize → curve → hysteresis → snap zones → grab mode → denormalize. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only those two touch `TIn` and `TOut`, and only denormalize to an `f32` output uses floating point.
-- Configured values inside the pipeline (snap-zone targets and widths, hysteresis thresholds, the grab-mode virtual value) are in that normalized space. Snap zones and hysteresis see the value after the curve.
+- The pipeline order is fixed: normalize → curve → change threshold → snap zones → grab mode → denormalize. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only those two touch `TIn` and `TOut`, and only denormalize to an `f32` output uses floating point.
+- Configured values inside the pipeline (snap-zone targets and widths, the change threshold, the grab-mode virtual value) are in that normalized space. The change threshold and snap zones see the value after the curve.
 - The configuration is built by `const fn`s that convert its `f32` settings to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
 - `process()` allocates nothing, and its cost is bounded by the number of snap zones in the configuration.
 - The crate does not smooth the signal, and `process()` takes no timestamp. A noise filter belongs to the ADC channel, before `process()`.
@@ -32,12 +32,11 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 
 FEATURES.md is the reference. The mistakes most easily made:
 
-- Snap zones and hysteresis thresholds are normalized, not in output units. `SnapZone::new(1.0, 0.02, …)` is the top of the range whatever `output_max` is. Through a logarithmic curve, 0.02 at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.3%.
+- Snap zones and the change threshold are normalized, not in output units. `SnapZone::new(1.0, 0.02, …)` is the top of the range whatever `output_max` is. Through a logarithmic curve, 0.02 at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.3%.
 - A `Config` is built with `Config::new(Input::u16(..), Output::f32(..))` and chained methods, never a struct literal; every stage is off until its method is called. Built outside a `static`, a broken setting panics at run time instead of failing to compile.
 - Settings and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact fraction uses `tests/common`'s `assert_near`.
 - `process()` returns `Some` only when the output changed, so `unwrap()` on it is a bug; `output()` reads the value on any call. A test about a value rather than its reporting uses `tests/common`'s `output_after`.
 - Snap zones are checked in order and the first match wins. Overlaps are allowed unless the config calls `disjoint_snap_zones()`. A `Snap` zone outputs its target; a `Dead` zone holds the last output.
-- `schmitt_trigger` outputs only `rising` or `falling`, turning the pot into a two-level switch. For a continuous value with less jitter, use `change_threshold`.
 - Filter noisy readings before `process()`, with one filter per knob and not one per pot, updated on every reading. Never filter the output.
 - When one physical pot switches between parameters, call `release()` on the outgoing pot; the incoming one needs no call. After a preset load, `set_virtual_value` is enough by itself, because it releases the pot too.
 - `.grab_mode(..)` exists only with the `grab-mode` feature.

@@ -26,7 +26,7 @@ fn repeated_reading_reports_nothing() {
 }
 
 #[test]
-fn hysteresis_hold_reports_nothing() {
+fn change_threshold_hold_reports_nothing() {
     static CONFIG: Config<u16> =
         Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).change_threshold(0.05);
     let mut pot = PotHead::new(&CONFIG);

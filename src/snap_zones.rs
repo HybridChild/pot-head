@@ -1,4 +1,4 @@
-//! Snap and dead zones, applied to the Q15 value after hysteresis.
+//! Snap and dead zones, applied to the Q15 value after the change threshold.
 
 use crate::fixed::{ONE, from_fraction, is_fraction};
 
