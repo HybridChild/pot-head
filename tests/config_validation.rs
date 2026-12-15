@@ -50,30 +50,6 @@ fn reversed_output_range_is_allowed() {
 }
 
 #[test]
-#[should_panic(expected = "EMA alpha must be in (0.0, 1.0]")]
-fn ema_alpha_above_one() {
-    Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).ema(1.5);
-}
-
-#[test]
-#[should_panic(expected = "EMA alpha must be in (0.0, 1.0]")]
-fn ema_alpha_zero() {
-    Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).ema(0.0);
-}
-
-#[test]
-#[should_panic(expected = "EMA alpha must be at least 1/32768")]
-fn ema_alpha_below_fixed_point_step() {
-    Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).ema(1.0e-6);
-}
-
-#[test]
-#[should_panic(expected = "EMA alpha must be in (0.0, 1.0]")]
-fn ema_alpha_nan() {
-    Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).ema(f32::NAN);
-}
-
-#[test]
 #[should_panic]
 fn change_threshold_above_one() {
     Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).change_threshold(1.5);

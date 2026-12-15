@@ -10,14 +10,13 @@ This document holds the reasons that span several declarations. A reason that go
 - [The pipeline](#the-pipeline)
 - [Normalized space](#normalized-space)
 - [Fixed point](#fixed-point)
-- [Time](#time)
 - [Configuration](#configuration)
 - [Grab mode](#grab-mode)
 - [Non-goals](#non-goals)
 
 ## What this is
 
-The application reads its ADC and passes the reading to `process()`, which returns the value the pot should produce when that value changed. The library reads no ADC, no clock and no hardware: a reading goes in as a number and the output comes out as a number, so a host test runs exactly the code the device runs.
+The application reads its ADC and passes the reading to `process()`, which returns the value the pot should produce when that value changed. The library reads no ADC, no clock and no hardware: a reading goes in as a number and the output comes out as a number, so a host test runs exactly the code the device runs. The output depends on the order of the readings and not on their rate, so `process()` takes no timestamp.
 
 A `PotHead` is one pot. It holds a reference to its configuration and its runtime state, and nothing else.
 
@@ -32,21 +31,15 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 Every reading passes through the same stages in the same order:
 
 ```text
-  TIn ──► normalize ──► filter ──► curve ──► hysteresis ──► snap zones ──► grab mode ──► denormalize ──► TOut
-                  └───────────────────── u16, 0 to 0x8000 (0.0 to 1.0) ─────────────────────┘
+  TIn ──► normalize ──► curve ──► hysteresis ──► snap zones ──► grab mode ──► denormalize ──► TOut
+                  └──────────────── u16, 0 to 0x8000 (0.0 to 1.0) ───────────────┘
 ```
 
 A stage that is not configured passes its value through unchanged. The order is fixed, and each position has a reason.
 
 **Normalize first, denormalize last.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. Only these two stages know `TIn` and `TOut`.
 
-**The filter comes before the curve.** ADC noise is roughly a fixed number of counts wherever the knob is, so before the curve it is the same size across the whole travel and one `alpha` or window suits all of it. The logarithmic curve's slope at the top is e³ ≈ 20 times its slope at the bottom, so after the curve the same noise would be twenty times larger at the top, and a filter tuned for one end would be wrong for the other.
-
 **Hysteresis comes after the curve.** Hysteresis decides when the output may move, so its thresholds measure change in the output: a `ChangeThreshold` of 0.01 means the output never moves by less than 1% of its range, at either end of the knob. A Schmitt trigger outputs its thresholds themselves, so they must be values the output takes.
-
-**Hysteresis comes after the filter.** The filter reduces the noise to a small residue and hysteresis holds the output still against what remains.
-
-**Never filter after hysteresis.** The filter would turn each held step back into a ramp, and the output would move on every call again.
 
 **Snap zones come after hysteresis.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so the only stage after it is grab mode, which holds or passes the value but never changes it.
 
@@ -82,17 +75,6 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **The logarithmic curve is a table.** A 129-entry table of the curve, computed by a `const fn` and interpolated linearly, replaces a run-time `expf`. It costs 258 bytes of flash, is within 3/32768 of the exact curve, and needs no math library.
 
-## Time
-
-**Filters count samples, not time.** The EMA's `alpha` weights each call, the moving average's window is a number of calls, and `process()` takes no timestamp.
-
-- A pot is normally read at a fixed rate, from a timer or a fixed-period loop, and at a fixed rate a per-sample filter has a fixed time constant.
-- A time-based EMA needs `alpha = 1 − e^(−Δt/τ)` on every call: an `expf` per call, where a fixed `alpha` is converted to fixed point once, at compile time.
-- A time-based moving-average window would hold a varying number of samples, so its buffer could not be sized in advance.
-- Every call site would need a clock reading, and every test a made-up one.
-
-The application therefore chooses `alpha` or the window for its own sample rate, and calling `process()` at a different rate changes the smoothing time.
-
 ## Configuration
 
 **The configuration is a `&'static Config`.** It sits in flash and any number of pots share it, so a pot holds only the reference and its runtime state.
@@ -101,18 +83,16 @@ The application therefore chooses `alpha` or the window for its own sample rate,
 
 **`process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once it is built it stays valid, and `process()` has no error to return on any sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
 
-**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names nothing a feature gates, and `moving_average` reads the window from the `static`'s type, so a window that disagrees with the filter cannot be written.
+**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names nothing a feature gates.
 
 **A feature that is off costs nothing.** Grab mode's state and the `grab_mode` method exist only with the `grab-mode` feature, so a pot built without it carries none of that state.
 
 ## Grab mode
 
-**A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's stored value and whether the knob has grabbed it, and only the active pot is processed. Switching is `detach()` on one pot and `attach()` on the other, with nothing to look up. Which parameter is active belongs to the application.
-
-**The filter state belongs to the pot too.** An idle pot's filter still holds the knob position from when it was last active, which is why `attach()` reseeds it: otherwise the filter's ramp from the old position to the new one would look like the knob moving, and could grab in `PassThrough` mode.
+**A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's stored value and whether the knob has grabbed it, and only the active pot is processed. Switching is `release()` on the outgoing pot, with nothing to look up. Which parameter is active belongs to the application.
 
 ## Non-goals
 
 - **Reading hardware.** The application reads the ADC and passes the reading in.
-- **Time-based smoothing.** See [Time](#time).
+- **Filtering noise.** Noise belongs to the knob, while a pot belongs to a parameter: a filter inside the pot would give a knob shared by N parameters N filters, all but the active one stale. Normalizing is linear, so a filter works as well on the raw readings, and better at the two ends, where clamping the noise first would pull the average inward. [FEATURES.md](FEATURES.md#noisy-readings) has a recipe.
 - **Parameter management.** Which parameter a knob controls, presets and their storage belong to the application. A pot holds one parameter's grab state.

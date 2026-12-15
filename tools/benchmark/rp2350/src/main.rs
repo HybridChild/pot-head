@@ -68,17 +68,9 @@ fn main() -> ! {
     // Run benchmarks
     run_benchmark(&measurement, "Baseline", || bench_baseline());
 
-    run_benchmark(&measurement, "With EMA", || bench_with_ema());
-
     run_benchmark(&measurement, "With Log Curve", || bench_with_log_curve());
 
     run_benchmark(&measurement, "Full Featured", || bench_full_featured());
-
-    #[cfg(feature = "moving-average")]
-    run_benchmark(&measurement, "MA Window=4", || bench_ma_window_4());
-
-    #[cfg(feature = "moving-average")]
-    run_benchmark(&measurement, "MA Window=16", || bench_ma_window_16());
 
     run_benchmark(&measurement, "u16→u16", || bench_u16_to_u16());
 
@@ -124,22 +116,6 @@ fn bench_baseline() {
 }
 
 #[inline(never)]
-fn bench_with_ema() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&WITH_EMA));
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
-}
-
-#[inline(never)]
 fn bench_with_log_curve() {
     static mut POT: Option<PotHead<u16, f32>> = None;
 
@@ -171,40 +147,6 @@ fn bench_full_featured() {
     }
 }
 
-#[cfg(feature = "moving-average")]
-#[inline(never)]
-fn bench_ma_window_4() {
-    static mut POT: Option<PotHead<u16, f32, 4>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&MA_WINDOW_4));
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
-}
-
-#[cfg(feature = "moving-average")]
-#[inline(never)]
-fn bench_ma_window_16() {
-    static mut POT: Option<PotHead<u16, f32, 16>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&MA_WINDOW_16));
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
-}
-
 #[inline(never)]
 fn bench_u16_to_u16() {
     static mut POT: Option<PotHead<u16, u16>> = None;
@@ -226,7 +168,7 @@ static mut OUTPUT_F32: Option<f32> = None;
 static mut OUTPUT_U16: Option<u16> = None;
 
 /// Cycles through three readings, so every call changes the output and runs the whole of `process()`, the denormalize included.
-/// A held output skips the denormalize, and two alternating readings would average to a constant in a moving average whose window is even.
+/// A held output skips the denormalize.
 #[inline(always)]
 fn next_input() -> u16 {
     static mut STEP: u8 = 0;

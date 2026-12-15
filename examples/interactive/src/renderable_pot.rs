@@ -30,8 +30,8 @@ pub struct RenderInfo {
 /// Trait for pots that can be rendered in the interactive demo.
 /// This abstracts over specific input/output types.
 pub trait RenderablePot {
-    /// Update the pot with a normalized input value (0.0 = min, 1.0 = max)
-    fn process(&mut self, normalized_input: f32);
+    /// Update the pot with an ADC reading
+    fn process(&mut self, reading: u16);
 
     /// Get rendering information for this pot
     fn get_render_info(&self) -> RenderInfo;
@@ -39,6 +39,6 @@ pub trait RenderablePot {
     /// Get the color scheme, accounting for selection state
     fn active_color_scheme(&self, is_selected: bool) -> ColorScheme;
 
-    /// Release grab mode (for mode switching)
-    fn detach(&mut self);
+    /// Release the parameter from the knob (for switching pots)
+    fn release(&mut self);
 }

@@ -14,7 +14,5 @@ exclude = ["examples/", "tools"]
 
 [features]
 default = ["grab-mode"]
-# Enables moving average filter
-moving-average = []
 # Enables grab modes (Pickup/PassThrough) for preset/automation handling
 grab-mode = []

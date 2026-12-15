@@ -7,7 +7,6 @@ use pot_head::*;
 // Static ROM configuration
 // Exercises all major code paths to prevent dead code elimination
 const STAGES: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
-    .ema(0.3)
     .logarithmic()
     .change_threshold(0.01)
     .snap_zones(&[SnapZone::new(0.5, 0.02, SnapZoneType::Snap)]);

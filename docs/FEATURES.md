@@ -12,7 +12,6 @@ A `Config` is built by chaining `const fn`s in a `static`. `Config::new` takes t
 use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
 
 static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(-60.0, 0.0))
-    .ema(0.3)
     .logarithmic()
     .change_threshold(0.005)
     .snap_zones(&[SnapZone::new(1.0, 0.01, SnapZoneType::Snap)]);
@@ -25,8 +24,6 @@ if let Some(level) = pot.process(adc_value) {
 
 | Method | Stage |
 |--------|-------|
-| `ema(alpha)` | Exponential moving average |
-| `moving_average()` | Moving average over `W` samples (`moving-average` feature) |
 | `logarithmic()` | Logarithmic response curve |
 | `change_threshold(threshold)` | Change-threshold hysteresis |
 | `schmitt_trigger(rising, falling)` | Schmitt-trigger hysteresis |
@@ -34,7 +31,7 @@ if let Some(level) = pot.process(adc_value) {
 | `disjoint_snap_zones()` | Rejects overlapping snap zones |
 | `grab_mode(mode)` | Pickup or PassThrough grab mode (`grab-mode` feature) |
 
-A filter method and a hysteresis method each replace the earlier one of their kind, so the last call wins.
+Each hysteresis method replaces the other, so the last call wins.
 
 ## Input and Output Types
 
@@ -98,43 +95,48 @@ Audio taper for perceptually linear volume control:
 
 The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table (258 bytes of flash) built at compile time and interpolated linearly. It is within 3/32768 of the exact curve across the whole range.
 
-## Noise Filtering
+## Noisy Readings
 
-Smooth noisy ADC readings. All filtering happens in normalized space, before the curve.
+**pot-head** does not smooth the signal. Noise comes from the knob and its ADC channel, so it is dealt with there, before `process()`:
 
-### Exponential Moving Average (EMA)
+1. Use the ADC's hardware oversampling where it has it.
+2. Otherwise filter each ADC channel, with one filter per knob and not one per parameter. Update it on every reading, whichever pot is active, so it always holds the knob's current position.
+3. Set `change_threshold` above what noise remains, peak to peak. The logarithmic curve multiplies the noise at the top of the range by 3.2, so there the threshold has to cover 3.2 times the input noise.
+4. Never filter the output: a filter turns each held step back into a ramp.
 
-Weighted average with previous output:
-
-```rust
-.ema(0.3)
-```
-
-- `alpha`: Smoothing factor, above 0.0 and at most 1.0; it must round to at least 1/32768
-- Lower values = more smoothing, less responsive
-- Higher values = less smoothing, more responsive
-- The average converges to a constant input exactly, so a small `alpha` leaves no dead band.
-
-*Always available.*
-
-### Moving Average
-
-Simple average over the last `W` samples, where `W` is the third type parameter of `Config`:
+An exponential moving average needs no floating point:
 
 ```rust
-static FINE: Config<u16, f32, 8> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
-    .moving_average();
+/// Exponential moving average of one ADC channel; each reading weighs 1/8.
+struct Ema {
+    sum: u32,
+}
+
+impl Ema {
+    const SHIFT: u32 = 3;
+
+    fn new(reading: u16) -> Self {
+        Self { sum: (reading as u32) << Self::SHIFT }
+    }
+
+    fn update(&mut self, reading: u16) -> u16 {
+        self.sum = self.sum - (self.sum >> Self::SHIFT) + reading as u32;
+        (self.sum >> Self::SHIFT) as u16
+    }
+}
+
+let mut filter = Ema::new(read_adc());
+
+loop {
+    if let Some(level) = pot.process(filter.update(read_adc())) {
+        set_volume(level);
+    }
+}
 ```
 
-- `W`: Number of samples to average. `moving_average` reads it from the `static`'s type, and a window of 0 does not compile.
-- The first reading, and the reading passed to `attach()`, fills the whole window, so the output never averages a partly filled window.
-- Each call costs the same whatever `W`: the sum is kept exactly and updated by one sample per call.
-
-*RAM cost: 2 bytes per sample, held only by pots that use a moving average. Requires `moving-average` feature.*
-
-### No Filter
-
-Filtering is off unless `ema` or `moving_average` is called.
+- A larger `SHIFT` smooths more and follows the knob more slowly. The filter counts readings, so reading the ADC at a different rate changes the smoothing time.
+- It settles on exactly the reading for every 12-bit value, so a filtered pot still reaches both ends of its range.
+- It returns ADC counts, so it adds no resolution beyond the ADC's own.
 
 ## Hysteresis
 
@@ -279,35 +281,24 @@ if let Some(gain) = pots[active].process(raw_adc) {
 }
 ```
 
-Switching involves two steps — one on the outgoing instance, one on the incoming:
-
-- **`detach()`** — call on the outgoing instance. The pot keeps its output as the parameter's virtual value, so the user must reach it again to re-grab on the next `attach()`: the last value the knob set if it was grabbed, the value it was waiting for if not. Safe to call unconditionally in both cases.
-- **`attach(raw_adc)`** — call on the incoming instance. Seeds the filter with the current physical position so no cold-start ramp occurs, which PassThrough mode would otherwise misread as physical movement and trigger a false grab.
+To switch, call `release()` on the outgoing instance. The pot keeps its output as the parameter's virtual value, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call.
 
 ```rust
-fn select_band(pots: &mut [PotHead<u16, f32>], active: &mut usize, new_band: usize, raw_adc: u16) {
-    pots[*active].detach();
-    pots[new_band].attach(raw_adc);
+fn select_band(pots: &mut [PotHead<u16, f32>], active: &mut usize, new_band: usize) {
+    pots[*active].release();
     *active = new_band;
 }
 ```
 
-If the incoming parameter's value has changed since it was last active (e.g. after a preset load), call `set_virtual_value` before `attach`:
+If the knob's readings are filtered, the one filter belongs to the knob and keeps running across the switch; see [Noisy Readings](#noisy-readings).
 
-```rust
-pots[new_band].set_virtual_value(preset[new_band]);
-pots[new_band].attach(raw_adc);
-```
-
-For preset loads across all bands, `set_virtual_value` each instance — the filter will be reseeded naturally on the next `attach`:
+When a parameter's value changes from elsewhere, such as a preset load or automation, call `set_virtual_value`. It releases the pot too, so it is enough by itself for active and idle pots alike:
 
 ```rust
 for (pot, &value) in pots.iter_mut().zip(preset.iter()) {
     pot.set_virtual_value(value);
 }
 ```
-
-For automation on an already-active pot, use `set_virtual_value` directly — the filter is warm and does not need reseeding.
 
 ### UI Support
 
@@ -334,7 +325,6 @@ if pot.is_waiting_for_grab() {
 
 ```rust
 static CHANNEL: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
-    .ema(0.3)
     .change_threshold(0.01);
 
 let mut pots = [PotHead::new(&CHANNEL); 8];
@@ -360,8 +350,6 @@ error[E0080]: evaluation panicked: input_min must be below input_max
 |------|------------|
 | `min < max` | `Input::*` |
 | `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
-| 0.0 < `alpha` ≤ 1.0, and at least 1/32768 once rounded | `ema` |
-| `W` above 0 | `moving_average` |
 | `threshold` in 0.0–1.0 | `change_threshold` |
 | 0.0 ≤ `falling` < `rising` ≤ 1.0 | `schmitt_trigger` |
 | `target` and `threshold` in 0.0–1.0 | `SnapZone::new` |
@@ -376,7 +364,7 @@ let output = pot.process(raw_adc);
 ```
 
 - Out-of-range inputs: Clamped to the input range
-- ADC glitches: Absorbed by clamping and filtering
+- Glitches inside the input range: Processed like any other reading; see [Noisy Readings](#noisy-readings)
 
 *No panics in release builds — embedded-friendly error handling.*
 
@@ -386,7 +374,7 @@ Enable only the functionality you need:
 
 ```toml
 [dependencies]
-pot-head = { version = "0.3", default-features = false, features = ["moving-average"] }
+pot-head = { version = "0.3", default-features = false, features = ["grab-mode"] }
 ```
 
 ### Available Features
@@ -394,7 +382,6 @@ pot-head = { version = "0.3", default-features = false, features = ["moving-aver
 | Feature | Default | Dependency | Enables |
 |---------|---------|------------|---------|
 | `grab-mode` | ✅ Yes | None | Pickup/PassThrough grab modes |
-| `moving-average` | ❌ No | None | Moving average filter |
 
 The crate has no dependencies.
 
@@ -412,7 +399,7 @@ For maximum ROM/RAM efficiency:
 pot-head = { version = "0.3", default-features = false }
 ```
 
-Provides: linear and logarithmic curves, EMA filter, both hysteresis modes, snap zones.
+Provides: linear and logarithmic curves, both hysteresis modes, snap zones.
 
 ## Performance Characteristics
 

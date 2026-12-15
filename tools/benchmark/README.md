@@ -46,15 +46,12 @@ Generates: `reports/rp2350_benchmarks.md`
 
 ## Benchmark Scenarios
 
-The tool benchmarks 7 key scenarios:
+The tool benchmarks 4 key scenarios:
 
-1. **Baseline** - Linear curve, no filter (minimal processing)
-2. **With EMA** - EMA filter (alpha=0.3)
-3. **With Log Curve** - Logarithmic curve (shows FPU benefit)
-4. **Full Featured** - EMA + log + hysteresis + snap zones + grab mode (worst case)
-5. **MA Window=4** - MovingAverage filter (window=4)
-6. **MA Window=16** - MovingAverage filter (window=16)
-7. **u16→u16** - Integer-only path (u16→u16 vs u16→f32)
+1. **Baseline** - Linear curve, every stage off (minimal processing)
+2. **With Log Curve** - Logarithmic curve
+3. **Full Featured** - Log + hysteresis + snap zones + grab mode (worst case)
+4. **u16→u16** - Integer-only path (u16→u16 vs u16→f32)
 
 ## Measurement Details
 

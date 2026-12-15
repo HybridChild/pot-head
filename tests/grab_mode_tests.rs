@@ -268,8 +268,8 @@ fn test_release_method() {
     pot.process(400);
     assert_near(pot.output(), 0.4);
 
-    // Release - should ungrab and set virtual to current physical position
-    pot.detach();
+    // Release - should ungrab and keep the output as the virtual value
+    pot.release();
     assert!(pot.is_waiting_for_grab()); // Now waiting for grab
     assert_near(pot.output(), 0.4); // Virtual value set to last physical
     assert_near(pot.physical_position(), 0.4);
@@ -301,13 +301,11 @@ fn test_release_for_mode_switching() {
     assert_near(volume_pot.output(), 0.7);
 
     // Switch to backlight mode - release volume
-    volume_pot.detach();
+    volume_pot.release();
     assert!(volume_pot.is_waiting_for_grab());
     assert_near(volume_pot.output(), 0.7); // Virtual stays at last physical
 
-    // Backlight pot starts fresh - for mode switching, you'd typically
-    // want to initialize it to current pot position to avoid jumps
-    // Option 1: Let it grab naturally (might cause jump)
+    // A new backlight pot stores 0%, so the knob is already above it and Pickup grabs at once
     backlight_pot.process(700); // Pot at 70%, backlight grabs
     assert_near(backlight_pot.output(), 0.7);
 
@@ -316,8 +314,8 @@ fn test_release_for_mode_switching() {
 }
 
 #[test]
-fn test_detach_preserves_snapped_virtual_value() {
-    // detach() must keep the snapped output as the virtual value, not the physical position:
+fn test_release_preserves_snapped_virtual_value() {
+    // release() must keep the snapped output as the virtual value, not the physical position:
     // the raw position inside the snap zone would make the held value drift (e.g. 0.48
     // instead of 0.5) when the user returns to this parameter.
     let mut pot = PotHead::new(&CONFIG_PASSTHROUGH_SNAPPED);
@@ -338,8 +336,8 @@ fn test_detach_preserves_snapped_virtual_value() {
     pot.process(530);
     assert_near(pot.output(), 0.5);
 
-    // Detach — pot is grabbed; physical_position is ~0.53, last_output is 0.5.
-    pot.detach();
+    // Release — pot is grabbed; physical_position is ~0.53, last_output is 0.5.
+    pot.release();
     assert!(pot.is_waiting_for_grab());
     // The virtual value must be the snapped output (0.5), not the raw physical position (~0.53).
     assert_near(pot.output(), 0.5);
@@ -454,4 +452,72 @@ fn test_passthrough_grabs_virtual_value_inside_dead_zone() {
     assert_near(output_after(&mut pot, 480), 0.5);
     assert!(!pot.is_waiting_for_grab());
     assert_near(output_after(&mut pot, 300), 0.3);
+}
+
+static CONFIG_PICKUP_THRESHOLD: Config<u16, f32> =
+    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+        .change_threshold(0.05)
+        .grab_mode(GrabMode::Pickup);
+
+static CONFIG_PASSTHROUGH_THRESHOLD: Config<u16, f32> =
+    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+        .change_threshold(0.05)
+        .grab_mode(GrabMode::PassThrough);
+
+/// Leave a pot at `stored` per mille, resume it with the knob at the first of `waiting`, and check that it grabs only at `grabbing`.
+#[track_caller]
+fn assert_resumed_pot_waits(
+    config: &'static Config<u16, f32>,
+    stored: u16,
+    waiting: &[u16],
+    grabbing: u16,
+) {
+    let value = stored as f32 / 1000.0;
+    let mut pot = PotHead::new(config);
+    pot.set_virtual_value(value);
+    pot.process(stored);
+    assert!(!pot.is_waiting_for_grab());
+    pot.release();
+
+    for &reading in waiting {
+        assert_near(output_after(&mut pot, reading), value);
+        assert!(pot.is_waiting_for_grab(), "grabbed at {reading}");
+    }
+    assert_near(output_after(&mut pot, grabbing), grabbing as f32 / 1000.0);
+    assert!(!pot.is_waiting_for_grab());
+}
+
+#[test]
+fn test_resumed_pot_waits_below_its_value() {
+    for config in [
+        &CONFIG_PICKUP,
+        &CONFIG_PICKUP_THRESHOLD,
+        &CONFIG_PASSTHROUGH,
+        &CONFIG_PASSTHROUGH_THRESHOLD,
+    ] {
+        assert_resumed_pot_waits(config, 700, &[200, 200, 400, 640], 760);
+    }
+}
+
+#[test]
+fn test_resumed_pot_waits_above_its_value() {
+    // Pickup is left out: a knob above the stored value grabs it at once by design.
+    for config in [&CONFIG_PASSTHROUGH, &CONFIG_PASSTHROUGH_THRESHOLD] {
+        assert_resumed_pot_waits(config, 300, &[800, 800, 600, 360], 240);
+    }
+}
+
+#[test]
+fn test_set_virtual_value_on_an_idle_pot_is_enough_to_resume_it() {
+    let mut pot = PotHead::new(&CONFIG_PASSTHROUGH_THRESHOLD);
+    pot.process(0);
+    pot.process(300);
+    assert!(!pot.is_waiting_for_grab());
+
+    // A preset load while the knob, now at 80%, controls another parameter
+    pot.set_virtual_value(0.5);
+    assert_near(output_after(&mut pot, 800), 0.5);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 400), 0.4);
+    assert!(!pot.is_waiting_for_grab());
 }

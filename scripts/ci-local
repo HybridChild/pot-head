@@ -42,14 +42,6 @@ cargo fmt --all -- --check
 print_success "Code formatting OK (main library)"
 
 # Check examples formatting
-if [ -d "examples/filtering" ]; then
-    print_step "  Checking filtering example formatting..."
-    (cd examples/filtering && cargo fmt -- --check)
-    print_success "  filtering formatting OK"
-else
-    print_warning "  filtering example not found, skipping"
-fi
-
 if [ -d "examples/interactive" ]; then
     print_step "  Checking interactive example formatting..."
     (cd examples/interactive && cargo fmt -- --check)
@@ -110,11 +102,6 @@ cargo test --no-default-features
 print_success "Tests passed (no features)"
 echo ""
 
-print_step "Running tests (default features)..."
-cargo test
-print_success "Tests passed (default features)"
-echo ""
-
 print_step "Running tests (all features)..."
 cargo test --all-features
 print_success "Tests passed (all features)"
@@ -140,9 +127,6 @@ if rustup target list --installed | grep -q "thumbv6m-none-eabi"; then
     cargo build --target thumbv6m-none-eabi --lib --release --no-default-features
     print_success "  no_std build OK (no features)"
 
-    cargo build --target thumbv6m-none-eabi --lib --release --no-default-features --features "moving-average"
-    print_success "  no_std build OK (moving-average)"
-
     cargo build --target thumbv6m-none-eabi --lib --release --no-default-features --features "grab-mode"
     print_success "  no_std build OK (grab-mode)"
 else
@@ -156,9 +140,6 @@ if rustup target list --installed | grep -q "thumbv7em-none-eabihf"; then
     cargo build --target thumbv7em-none-eabihf --lib --release --no-default-features
     print_success "  no_std build OK (no features)"
 
-    cargo build --target thumbv7em-none-eabihf --lib --release --no-default-features --features "moving-average"
-    print_success "  no_std build OK (moving-average)"
-
     cargo build --target thumbv7em-none-eabihf --lib --release --no-default-features --features "grab-mode"
     print_success "  no_std build OK (grab-mode)"
 else
@@ -168,15 +149,6 @@ fi
 echo ""
 
 # 7. Build examples
-print_step "Building example: filtering..."
-if [ -d "examples/filtering" ]; then
-    (cd examples/filtering && cargo build --release)
-    print_success "filtering example built"
-else
-    print_warning "filtering example not found, skipping"
-fi
-echo ""
-
 print_step "Building example: interactive..."
 if [ -d "examples/interactive" ]; then
     (cd examples/interactive && cargo build --release)
