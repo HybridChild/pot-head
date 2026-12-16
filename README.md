@@ -1,6 +1,6 @@
 # pot-head
 
-A `no_std` Rust library for processing raw potmeter inputs in embedded systems.
+A `no_std` Rust library for processing raw potentiometer inputs in embedded systems.
 
 [![Platform](https://img.shields.io/badge/platform-no_std-blue)](https://github.com/HybridChild/pot-head)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](https://github.com/HybridChild/pot-head)
@@ -27,14 +27,10 @@ A reading goes in as a number and the output comes out as a number, so the same 
 
 ### What This Library Excludes
 
-- ❌ Hardware I/O (ADC reads, GPIO, timers)
-- ❌ HAL integration
-- ❌ Interrupt handling
+- ❌ Hardware I/O - no ADC reads, timers, interrupts or HAL integration
 - ❌ Dynamic memory allocation
 - ❌ Noise filtering - one filter per ADC channel belongs before `process()`; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe
 - ❌ Switching on a threshold - compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how
-
-See `docs/FEATURES.md` for complete feature documentation.
 
 ### Processing Pipeline
 

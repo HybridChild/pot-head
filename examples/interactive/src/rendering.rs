@@ -1,5 +1,6 @@
 use crate::app_state::{AppState, adc_reading};
 use crate::color_scheme::ColorScheme;
+use crate::pot_spec::DEFAULT_COLOR_SCHEME;
 use crate::renderable_pot::SnapZoneRange;
 use crossterm::{
     cursor::MoveTo,
@@ -7,6 +8,7 @@ use crossterm::{
     style::{Color, Print, ResetColor, SetForegroundColor},
     terminal::{Clear, ClearType},
 };
+use pot_head::SnapZoneType;
 use std::io::{Result, Write, stdout};
 
 // Bar properties
@@ -95,10 +97,9 @@ pub fn render_bar(
             bar.push_str(&set_color(colors.bar_color));
         } else if let Some(zone) = in_snap_zone {
             // Color the dash based on snap zone type
-            use crate::renderable_pot::SnapZoneKind;
             let zone_color = match zone.kind {
-                SnapZoneKind::Snap => colors.snap_zone_color,
-                SnapZoneKind::Dead => colors.dead_zone_color,
+                SnapZoneType::Snap => colors.snap_zone_color,
+                SnapZoneType::Dead => colors.dead_zone_color,
             };
             bar.push_str(&set_color(zone_color));
             bar.push('-');
@@ -284,46 +285,26 @@ pub fn render(state: &mut AppState) -> Result<()> {
         stdout,
         MoveTo(0, line),
         Print("║  Legend:  "),
-        SetForegroundColor(Color::Rgb {
-            r: 255,
-            g: 165,
-            b: 0
-        }),
+        SetForegroundColor(DEFAULT_COLOR_SCHEME.physical_indicator_color),
         Print("|"),
         SetForegroundColor(Color::Blue),
         Print(" Physical  "),
-        SetForegroundColor(Color::Rgb {
-            r: 0,
-            g: 200,
-            b: 255
-        }),
+        SetForegroundColor(DEFAULT_COLOR_SCHEME.processed_indicator_color),
         Print("<◯>"),
         SetForegroundColor(Color::Blue),
         Print(" Processed  "),
-        SetForegroundColor(Color::Rgb {
-            r: 150,
-            g: 150,
-            b: 150
-        }),
+        SetForegroundColor(DEFAULT_COLOR_SCHEME.threshold_color),
         Print("┊"),
         SetForegroundColor(Color::Blue),
-        Print(" Hyst  "),
-        SetForegroundColor(Color::Rgb {
-            r: 100,
-            g: 200,
-            b: 255
-        }),
+        Print(" Threshold  "),
+        SetForegroundColor(DEFAULT_COLOR_SCHEME.snap_zone_color),
         Print("-"),
         SetForegroundColor(Color::Blue),
         Print(" Snap  "),
-        SetForegroundColor(Color::Rgb {
-            r: 100,
-            g: 100,
-            b: 100
-        }),
+        SetForegroundColor(DEFAULT_COLOR_SCHEME.dead_zone_color),
         Print("-"),
         SetForegroundColor(Color::Blue),
-        Print(" Dead            ║"),
+        Print(" Dead       ║"),
     )?;
     line += 1;
 

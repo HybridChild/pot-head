@@ -1,33 +1,25 @@
 # sizeof-calculator
 
-Measures RAM usage for different **pot-head** configurations.
+Measures the size of `Config` and `PotHead` on an embedded target, for common type combinations.
+
+## Requirements
+
+The ARM GNU toolchain, for `arm-none-eabi-nm` and `arm-none-eabi-objdump`:
+
+- macOS: `brew install --cask gcc-arm-embedded`
+- Linux: `sudo apt-get install gcc-arm-none-eabi`
 
 ## Usage
 
 ```bash
 cd tools/sizeof-calculator
 
-# Host report to stdout
-cargo run --release
-
-# Embedded report for thumbv7em, written to reports/sizeof_report.md
+# Measure thumbv7em-none-eabihf, or the target given as an argument
 ./generate-report.sh
 ```
 
-## What It Measures
+The report is written to `reports/sizeof_report.md`.
 
-- **Component sizes**: Config and PotHead for common type combinations
-- **Common configurations**: Real-world usage scenarios
+## How It Works
 
-## Output
-
-Generates a markdown report showing:
-- Actual type sizes (not estimates)
-- Comparison across type combinations (u16→f32, u16→u16, etc.)
-- Memory efficiency notes for embedded deployment
-
-## Notes
-
-- `reports/sizeof_report.md` comes from `generate-report.sh`, which measures the embedded target rather than the host
-- PotHead size is constant regardless of TIn/TOut (pot-head normalizes internally)
-- Config struct lives in Flash (ROM), only PotHead consumes RAM at runtime
+`src/main.rs` is built for the target but never run. It stores each `size_of` in a static, and the script reads the statics out of the binary.

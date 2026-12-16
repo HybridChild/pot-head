@@ -1,6 +1,6 @@
 # Features
 
-Complete feature reference for **pot-head**. For a complete, interactive demo application, see the [interactive example](../examples/interactive/README.md).
+How to use each feature of **pot-head**. For an interactive demo application, see the [interactive example](../examples/interactive/README.md).
 
 ---
 
@@ -28,7 +28,42 @@ if let Some(level) = pot.process(adc_value) {
 | `change_threshold(threshold)` | Minimum change that moves the output |
 | `snap_zones(zones)` | Snap and dead zones |
 | `disjoint_snap_zones()` | Rejects overlapping snap zones |
-| `grab_mode(mode)` | Pickup grab mode |
+| `grab_mode(GrabMode::Pickup)` | Grab mode |
+
+### Sharing a Configuration
+
+**pot-head** keeps the configuration in flash and only the runtime state in RAM. Any number of pots can share one configuration:
+
+```rust
+static CHANNEL: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
+    .change_threshold(0.01);
+
+let mut pots = [PotHead::new(&CHANNEL); 8];
+```
+
+`PotHead::new` is a `const fn` and cannot fail, so a pot can live in a `static` too, and `PotHead` is `Copy`.
+
+A configuration built at run time outside a `static` must still be borrowed for `'static`, for example from a cell initialized once at startup. There, a broken rule panics instead of failing to compile.
+
+### Validation
+
+Each constructor and builder method checks its own settings and panics on a broken rule. In a `static` that panic is a compile error, so a pot cannot be given a bad configuration:
+
+```text
+error[E0080]: evaluation panicked: input_min must be below input_max
+   --> src/main.rs:3:44
+    |
+  3 | static BAD: Config<u16, f32> = Config::new(Input::u16(4095, 0), Output::f32(0.0, 1.0));
+    |                                            ^^^^^^^^^^^^^^^^^^^ evaluation of `BAD` failed inside this call
+```
+
+| Rule | Checked by |
+|------|------------|
+| `min < max` | `Input::*` |
+| `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
+| `threshold` in 0.0–1.0 | `change_threshold` |
+| `target` and `threshold` in 0.0–1.0 | `SnapZone::new` |
+| No two zones overlap | `disjoint_snap_zones` (optional) |
 
 ## Input and Output Types
 
@@ -64,7 +99,7 @@ if let Some(level) = pot.process(adc_value) {
 - The first call always returns `Some`, even when the output is the bottom of the range.
 - The change threshold, a dead zone and grab mode waiting for a grab hold the output, and a held output returns `None`.
 - The output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps.
-- A value passed to `set_virtual_value` is the output at once: `output()` returns it, and `process()` does not report it.
+- A value passed to `set_virtual_value` is the output at once: `output()` returns it, and `process()` does not report it, except on the pot's first call.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
 
 ## Fixed-Point Pipeline
@@ -154,11 +189,11 @@ on = if on { pot.output() > 0.4 } else { pot.output() >= 0.6 };
 
 ## Snap Zones
 
-Define regions where input behavior changes.
+A zone covers `target ± threshold` and acts on the value after the curve and the change threshold, so both are fractions of the output range, not of knob travel. A `target` or `threshold` outside 0.0–1.0 does not compile.
 
-### Snap Zones
+### Snapping
 
-Lock output to target value when within threshold:
+Output exactly `target` anywhere in the zone:
 
 ```rust
 .snap_zones(&[
@@ -168,11 +203,9 @@ Lock output to target value when within threshold:
 ])
 ```
 
-When normalized input falls within `target ± threshold`, output snaps to `target`. `SnapZone::new` is a `const fn`, and a `target` or `threshold` outside 0.0–1.0 does not compile.
-
 ### Dead Zones
 
-Ignore input changes within zone:
+Hold the last output anywhere in the zone:
 
 ```rust
 .snap_zones(&[
@@ -180,7 +213,7 @@ Ignore input changes within zone:
 ])
 ```
 
-Output holds previous value when input is within the dead zone range. While grab mode waits, a dead zone holds the stored value, and grab mode compares the knob's own position inside it, so the knob grabs only by reaching the stored value.
+While grab mode waits, a dead zone holds the virtual value, and grab mode compares the knob's own position inside it, so the knob grabs only by reaching the virtual value.
 
 ### Zone Processing
 
@@ -197,13 +230,9 @@ Multiple zones are processed in array order—first match wins. This allows inte
 
 Call `disjoint_snap_zones()` after `snap_zones` to reject overlapping zones at compile time.
 
-## Grab Modes
+## Grab Mode
 
-Prevent parameter jumps when physical pot position doesn't match virtual value (after preset changes or automation).
-
-### Pickup Mode
-
-Virtual value doesn't update until pot crosses it from either direction:
+Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. The pot holds the parameter's *virtual value* until the knob grabs it, by crossing it from either side or resting on it:
 
 ```rust
 .grab_mode(GrabMode::Pickup)
@@ -220,11 +249,9 @@ Scenario C: Virtual = 0%, Physical = 0% (on it)
 Catches on the first reading ✓
 ```
 
-A new pot stores the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_virtual_value` at startup with the parameter's initial value to hold that instead.
+A new pot's virtual value is the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_virtual_value` at startup with the parameter's initial value to hold that instead.
 
-### No Grab Mode
-
-Grab mode is off unless `grab_mode` is called: the physical pot immediately controls output, which may cause jumps.
+Without `grab_mode`, the knob controls the output at once, so the output may jump.
 
 ### Switching Active Parameters
 
@@ -272,7 +299,7 @@ pot.process(raw_adc);
 
 if pot.is_waiting_for_grab() {
     let physical = pot.physical_position();  // Where pot actually is
-    let virtual_val = pot.output();          // Locked virtual value
+    let virtual_val = pot.output();          // Virtual value, held
 
     // Display both values to guide user
     display.show_bar(virtual_val, Color::Yellow);
@@ -280,62 +307,10 @@ if pot.is_waiting_for_grab() {
 }
 ```
 
-## Static ROM Configuration
-
-**pot-head** keeps the configuration in flash and only the runtime state in RAM. Any number of pots can share one configuration:
-
-```rust
-static CHANNEL: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
-    .change_threshold(0.01);
-
-let mut pots = [PotHead::new(&CHANNEL); 8];
-```
-
-`PotHead::new` is a `const fn` and cannot fail, so a pot can live in a `static` too, and `PotHead` is `Copy`.
-
-A configuration built at run time outside a `static` must still be borrowed for `'static`, for example from a cell initialized once at startup. There, a broken rule panics instead of failing to compile.
-
-## Configuration Validation
-
-Each constructor and builder method checks its own settings and panics on a broken rule. In a `static` that panic is a compile error, so a pot cannot be given a bad configuration:
-
-```text
-error[E0080]: evaluation panicked: input_min must be below input_max
-   --> src/main.rs:3:44
-    |
-  3 | static BAD: Config<u16, f32> = Config::new(Input::u16(4095, 0), Output::f32(0.0, 1.0));
-    |                                            ^^^^^^^^^^^^^^^^^^^ evaluation of `BAD` failed inside this call
-```
-
-| Rule | Checked by |
-|------|------------|
-| `min < max` | `Input::*` |
-| `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
-| `threshold` in 0.0–1.0 | `change_threshold` |
-| `target` and `threshold` in 0.0–1.0 | `SnapZone::new` |
-| No two zones overlap | `disjoint_snap_zones` (optional) |
-
 ## Runtime Behavior
 
-Invalid inputs handled gracefully:
+- `process()` never fails and never panics in a release build. A reading outside the input range is clamped to it.
+- A glitch inside the input range is processed like any other reading; see [Noisy Readings](#noisy-readings).
+- `process()` allocates nothing, and its cost is bounded by the number of snap zones in the configuration.
 
-```rust
-let output = pot.process(raw_adc);
-```
-
-- Out-of-range inputs: Clamped to the input range
-- Glitches inside the input range: Processed like any other reading; see [Noisy Readings](#noisy-readings)
-
-*No panics in release builds — embedded-friendly error handling.*
-
-## Performance Characteristics
-
-- **Zero allocations**: All processing uses stack or static storage
-- **Predictable timing**: `process()` is deterministic, suitable for real-time
-- **Minimal branching**: Linear processing pipeline optimizes for CPU cache
-
-**Update cycle performance:**
-- **RP2040 (M0+, no FPU)**: 6.3-7.0µs with an `f32` output, depending on the stages in use, and 1.5µs for a linear pot with an integer output
-- **RP2350 (M33F, with FPU)**: 1.0-1.3µs with an `f32` output, depending on the stages in use, and 0.9µs for a linear pot with an integer output
-
-See [`../reports/rp2040_benchmarks.md`](../reports/rp2040_benchmarks.md) and [`../reports/rp2350_benchmarks.md`](../reports/rp2350_benchmarks.md) for detailed performance data.
+Measured cycles per call are in the [README](../README.md#performance), with the full data in [`reports/`](../reports/).

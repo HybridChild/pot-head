@@ -2,8 +2,6 @@
 //!
 //! A generic `const fn` can store a `TIn` but not compare or convert one, so each range is built by a `const fn` on its concrete type, such as `Input::u16`, which validates it and precomputes what the conversion needs. The conversion itself runs through a sealed trait at run time.
 
-use core::fmt::Debug;
-
 use crate::fixed::ONE;
 
 pub(crate) mod sealed {
@@ -40,9 +38,9 @@ pub trait OutputType: sealed::Scale {}
 pub struct Input<T> {
     min: T,
     max: T,
-    /// The high 16 bits of `round(2^(31 + shift) / span)`, which lies in (2^31, 2^32].
+    /// The multiplier `round(2^(31 + shift) / span)`, which lies in (2^31, 2^32], without its low 16 bits.
     mul_high: u32,
-    /// The low 16 bits of the same multiplier.
+    /// The multiplier's low 16 bits.
     mul_low: u32,
     /// The smallest shift with `span < 2^shift`, so `offset · mul_high` stays below `2^(15 + shift)`, at most 2^31 for a 16-bit span.
     shift: u8,

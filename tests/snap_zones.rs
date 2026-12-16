@@ -4,7 +4,7 @@ use common::{assert_near, output_after};
 use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
 
 #[test]
-fn test_snap_zone_basic() {
+fn snap_zone_basic() {
     static SNAP_ZONES: [SnapZone; 1] = [
         SnapZone::new(0.0, 0.05, SnapZoneType::Snap), // Snap to 0% within ±5%
     ];
@@ -31,7 +31,7 @@ fn test_snap_zone_basic() {
 }
 
 #[test]
-fn test_multiple_snap_zones() {
+fn multiple_snap_zones() {
     static SNAP_ZONES: [SnapZone; 3] = [
         SnapZone::new(0.0, 0.02, SnapZoneType::Snap), // 0% ±2%
         SnapZone::new(0.5, 0.03, SnapZoneType::Snap), // 50% ±3%
@@ -58,7 +58,7 @@ fn test_multiple_snap_zones() {
 }
 
 #[test]
-fn test_dead_zone_basic() {
+fn dead_zone_basic() {
     static SNAP_ZONES: [SnapZone; 1] = [
         SnapZone::new(0.5, 0.05, SnapZoneType::Dead), // Dead zone at 50% ±5%
     ];
@@ -102,7 +102,7 @@ fn test_dead_zone_basic() {
 }
 
 #[test]
-fn test_mixed_snap_and_dead_zones() {
+fn mixed_snap_and_dead_zones() {
     static SNAP_ZONES: [SnapZone; 2] = [
         SnapZone::new(0.0, 0.05, SnapZoneType::Snap), // Snap to 0%
         SnapZone::new(0.5, 0.05, SnapZoneType::Dead), // Dead zone at 50%
@@ -134,7 +134,7 @@ fn test_mixed_snap_and_dead_zones() {
 }
 
 #[test]
-fn test_overlapping_zones_first_match_wins() {
+fn overlapping_zones_first_match_wins() {
     // Intentional overlap: second zone is within first zone's range
     static SNAP_ZONES: [SnapZone; 2] = [
         SnapZone::new(0.0, 0.1, SnapZoneType::Snap), // 0% ±10% (range: -0.1 to 0.1)
@@ -156,7 +156,7 @@ fn test_overlapping_zones_first_match_wins() {
 }
 
 #[test]
-fn test_empty_snap_zones() {
+fn empty_snap_zones() {
     static SNAP_ZONES: [SnapZone; 0] = [];
 
     static CONFIG: Config<u16, f32> =

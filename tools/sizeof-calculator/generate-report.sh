@@ -14,9 +14,9 @@ cd "$SCRIPT_DIR"
 rustup target add "$TARGET" >/dev/null 2>&1 || true
 
 # Build the embedded binary
-cargo build --release --target "$TARGET" --bin sizeof-embedded
+cargo build --release --target "$TARGET"
 
-BINARY="target/${TARGET}/release/sizeof-embedded"
+BINARY="target/${TARGET}/release/sizeof-calculator"
 
 # Print the value of the 32-bit little-endian `usize` static named $1. It is
 # looked up by symbol because the linker does not promise to keep the statics
@@ -93,20 +93,10 @@ cat > "$REPORT_FILE" << EOF
 | PotHead<u16, u16> | $SIZE_POTHEAD_U16_U16 |
 | PotHead<u8, f32> | $SIZE_POTHEAD_U8_F32 |
 
-## Common Configurations
-
-Real-world embedded usage scenarios:
-
-| Use Case | Type Combo | Est. Total RAM |
-|----------|------------|----------------|
-| Simple volume knob | u16→f32 | ~$SIZE_POTHEAD_U16_F32 bytes |
-| Integer scaler | u16→u16 | ~$SIZE_POTHEAD_U16_U16 bytes |
-| Compact config | u8→f32 | ~$SIZE_POTHEAD_U8_F32 bytes |
-
 ## Summary
 
 - **Config storage** (flash): $CONFIG_MIN-$CONFIG_MAX bytes (depends on type parameters)
-- **Runtime state** (RAM): ~$SIZE_POTHEAD_U16_F32 bytes per \`PotHead\`, a reference to its config plus its state
+- **Runtime state** (RAM): $SIZE_POTHEAD_U16_F32 bytes per \`PotHead\`, a reference to its config plus its state
 
 These measurements are for **$TARGET_DESC** and represent actual embedded target sizes.
 

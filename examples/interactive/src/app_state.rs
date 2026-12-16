@@ -3,7 +3,6 @@ use crate::pot_spec::{INPUT, LOG_POT, PICKUP_POT, RAW_POT, REVERSED_POT, SNAP_PO
 use crate::renderable_pot::RenderablePot;
 use crate::rendering::BAR_WIDTH;
 use rand_distr::{Distribution, Normal};
-use std::io::Result;
 
 // Step size matches bar width so each arrow key press moves one position on the bar
 const STEP_SIZE: f32 = 1.0 / BAR_WIDTH as f32;
@@ -20,7 +19,7 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new() -> Result<Self> {
+    pub fn new() -> Self {
         let mut pots: Vec<Box<dyn RenderablePot>> = vec![
             RAW_POT.build(),
             THRESHOLD_POT.build(),
@@ -36,7 +35,7 @@ impl AppState {
             pot.process(adc_reading(initial_input));
         }
 
-        Ok(Self {
+        Self {
             normalized_input: initial_input, // Start centered
             noise_level: 0.05,               // Start with 5% noise
             filter: Ema::new(adc_reading(initial_input)),
@@ -44,7 +43,7 @@ impl AppState {
             pots,
             selected_pot_index: 0,
             running: true,
-        })
+        }
     }
 
     pub fn increase_input(&mut self) {

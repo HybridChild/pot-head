@@ -85,8 +85,8 @@ cat > "$REPORT_FILE" << EOF
 
 ## Flash Footprint Summary
 
-| Target | .text | .rodata | .data | Total Flash |
-|--------|-------|---------|-------|-------------|
+| Target | .text and .rodata | .data | Total Flash |
+|--------|-------------------|-------|-------------|
 EOF
 
 # Targets to test
@@ -135,8 +135,7 @@ for target_spec in "${TARGETS[@]}"; do
     TEXT=$(echo "$SIZE_OUTPUT" | awk '{print $1}')
     DATA=$(echo "$SIZE_OUTPUT" | awk '{print $2}')
 
-    # Calculate total Flash (text + rodata + data)
-    # Note: rodata is included in text section for ARM
+    # Calculate total Flash. The size tool counts .rodata as text
     TOTAL=$((TEXT + DATA))
 
     case "$target_name" in
@@ -145,7 +144,7 @@ for target_spec in "${TARGETS[@]}"; do
     esac
 
     # Append to report
-    echo "| $target_name | $(format_size $TEXT) | - | $(format_size $DATA) | $(format_size $TOTAL) |" >> "$REPORT_FILE"
+    echo "| $target_name | $(format_size $TEXT) | $(format_size $DATA) | $(format_size $TOTAL) |" >> "$REPORT_FILE"
 done
 
 cd "$SCRIPT_DIR"

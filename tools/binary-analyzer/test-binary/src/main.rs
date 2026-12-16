@@ -18,7 +18,7 @@ fn panic(_info: &PanicInfo) -> ! {
 }
 
 // Entry point that actually uses PotHead to measure code size
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
     let mut pot = PotHead::new(&CONFIG);
 

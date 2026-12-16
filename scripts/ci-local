@@ -6,7 +6,6 @@
 set -e
 
 # Color codes
-RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
@@ -25,10 +24,6 @@ print_warning() {
     echo -e "${YELLOW}⚠${NC} $1"
 }
 
-print_error() {
-    echo -e "${RED}✗${NC} $1"
-}
-
 # Main script
 echo ""
 echo "========================================="
@@ -41,47 +36,15 @@ print_step "Checking code formatting..."
 cargo fmt --all -- --check
 print_success "Code formatting OK (main library)"
 
-# Check examples formatting
-if [ -d "examples/interactive" ]; then
-    print_step "  Checking interactive example formatting..."
-    (cd examples/interactive && cargo fmt -- --check)
-    print_success "  interactive formatting OK"
-else
-    print_warning "  interactive example not found, skipping"
-fi
-
-# Check tools formatting
-if [ -d "tools/benchmark/rp2040" ]; then
-    print_step "  Checking benchmark/rp2040 formatting..."
-    (cd tools/benchmark/rp2040 && cargo fmt -- --check)
-    print_success "  benchmark/rp2040 formatting OK"
-else
-    print_warning "  benchmark/rp2040 not found, skipping"
-fi
-
-if [ -d "tools/benchmark/rp2350" ]; then
-    print_step "  Checking benchmark/rp2350 formatting..."
-    (cd tools/benchmark/rp2350 && cargo fmt -- --check)
-    print_success "  benchmark/rp2350 formatting OK"
-else
-    print_warning "  benchmark/rp2350 not found, skipping"
-fi
-
-if [ -d "tools/binary-analyzer/test-binary" ]; then
-    print_step "  Checking binary-analyzer/test-binary formatting..."
-    (cd tools/binary-analyzer/test-binary && cargo fmt -- --check)
-    print_success "  binary-analyzer/test-binary formatting OK"
-else
-    print_warning "  binary-analyzer/test-binary not found, skipping"
-fi
-
-if [ -d "tools/sizeof-calculator" ]; then
-    print_step "  Checking sizeof-calculator formatting..."
-    (cd tools/sizeof-calculator && cargo fmt -- --check)
-    print_success "  sizeof-calculator formatting OK"
-else
-    print_warning "  sizeof-calculator not found, skipping"
-fi
+for crate in \
+    examples/interactive \
+    tools/benchmark/rp2040 \
+    tools/benchmark/rp2350 \
+    tools/binary-analyzer/test-binary \
+    tools/sizeof-calculator; do
+    (cd "$crate" && cargo fmt -- --check)
+    print_success "  $crate formatting OK"
+done
 echo ""
 
 # 2. Clippy
@@ -128,25 +91,11 @@ echo ""
 
 # 6. Build examples
 print_step "Building example: interactive..."
-if [ -d "examples/interactive" ]; then
-    (cd examples/interactive && cargo build --release)
-    print_success "interactive example built"
-else
-    print_warning "interactive example not found, skipping"
-fi
+(cd examples/interactive && cargo build --release)
+print_success "interactive example built"
 echo ""
 
-# 7. Binary analyzer (skipped in local CI - run manually if needed)
-# print_step "Running binary analyzer..."
-# if [ -f "tools/binary-analyzer/generate_report.sh" ]; then
-#     (cd tools/binary-analyzer && ./generate_report.sh)
-#     print_success "Binary analyzer completed"
-# else
-#     print_warning "Binary analyzer script not found, skipping"
-# fi
-# echo ""
-
-# 8. Git status check
+# 7. Git status check
 print_step "Checking git status..."
 if [ -n "$(git status --porcelain)" ]; then
     print_warning "There are uncommitted changes:"

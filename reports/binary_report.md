@@ -4,7 +4,7 @@
 > are deterministic and depend only on the compiler version and optimization settings,
 > not on hardware. Results should be identical across machines with the same toolchain.
 
-**Generated:** 2026-12-16 19:10:19 UTC
+**Generated:** 2026-12-16 19:32:52 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -16,10 +16,10 @@
 
 ## Flash Footprint Summary
 
-| Target | .text | .rodata | .data | Total Flash |
-|--------|-------|---------|-------|-------------|
-| M0+ | 1.9KB | - | 0B | 1.9KB |
-| M4F | 628B | - | 0B | 628B |
+| Target | .text and .rodata | .data | Total Flash |
+|--------|-------------------|-------|-------------|
+| M0+ | 1.9KB | 0B | 1.9KB |
+| M4F | 628B | 0B | 628B |
 
 ## Hardware FPU
 

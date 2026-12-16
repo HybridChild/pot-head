@@ -45,11 +45,11 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **Never apply the change threshold after snap zones.** It would hold the output short of a target closer than the threshold, so a snap to 1.0 could stop at 0.99.
 
-**Grab mode comes last.** Grab mode compares the knob with the parameter's stored value, which is an output value, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the stored value grabs it there.
+**Grab mode comes last.** Grab mode compares the knob with the parameter's virtual value, which is an output value, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the virtual value grabs it there.
 
-**A dead zone never stands in for the knob.** A dead zone outputs the last output, and while grab mode waits that is the stored value, so comparing it would grab a value the knob never reached. Inside a dead zone, grab mode compares the knob's own value instead. A knob that reaches the stored value inside a dead zone still grabs it, and the zone then holds it.
+**A dead zone never stands in for the knob.** A dead zone outputs the last output, and while grab mode waits that is the virtual value, so comparing it would grab a value the knob never reached. Inside a dead zone, grab mode compares the knob's own value instead. A knob that reaches the virtual value inside a dead zone still grabs it, and the zone then holds it.
 
-**Never add a stage after grab mode.** While the pot waits for a grab, its output is the stored parameter value, and a later stage would change a value the knob does not yet control.
+**Never add a stage after grab mode.** While the pot waits for a grab, its output is the virtual value, and a later stage would change a value the knob does not yet control.
 
 ## Normalized space
 
@@ -89,7 +89,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 ## Grab mode
 
-**A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's stored value and whether the knob has grabbed it, and only the active pot is processed. Switching is `release()` on the outgoing pot, with nothing to look up. Which parameter is active belongs to the application.
+**A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's virtual value and whether the knob has grabbed it, and only the active pot is processed. Switching is `release()` on the outgoing pot, with nothing to look up. Which parameter is active belongs to the application.
 
 ## Non-goals
 

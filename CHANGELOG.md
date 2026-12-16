@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Config::disjoint_snap_zones()`, which rejects overlapping snap zones.
 - `PotHead` and `Config` derive `Clone`, `Copy` and `Debug`.
 - `PotHead::output()` returns the pot's current output.
-- `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters. It replaces `attach()` and `detach()`.
+- `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters.
 
 ### Changed
 - `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, compared as `TOut`, and `None` while the output is held. A held call skips the conversion to `TOut`.
@@ -24,14 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SnapZone::new` panics on a target or threshold outside 0.0–1.0. `SnapZone` takes no type parameter, and its fields are private.
 - The modules `curves`, `snap_zones` and `grab_mode` are private. Import their types from the crate root, as in `pot_head::SnapZone`.
 - A value passed to `PotHead::set_virtual_value` is the pot's output at once: `output()` returns it and a dead zone holds it.
-- `GrabMode::Pickup` grabs when the knob crosses the stored value from either side, or rests on it. It used to grab any knob at or above the stored value, so the output jumped when the knob started above it. Code that uses `Pickup` still compiles, but a new pot now holds its output's `min` until the knob reaches it; call `set_virtual_value` at startup with the parameter's initial value.
+- `GrabMode::Pickup` grabs when the knob crosses the virtual value from either side, or rests on it. It used to grab any knob at or above the virtual value, so the output jumped when the knob started above it. Code that uses `Pickup` still compiles, but a new pot now holds its output's `min` until the knob reaches it; call `set_virtual_value` at startup with the parameter's initial value.
 - `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
 
 ### Removed
 - Noise filtering: `NoiseFilter`, `EmaFilter`, `MovingAvgFilter` and the `moving-average` feature. Filter each ADC channel before `process()`, with one filter per knob; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe.
 - The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how.
 - `PotHead::attach()` and `PotHead::detach()`, replaced by `PotHead::release()`. The incoming pot needs no call.
-- `GrabMode::PassThrough`, renamed to `GrabMode::Pickup`.
+- `GrabMode::PassThrough`. `GrabMode::Pickup` now behaves as it did.
 - The `grab-mode` feature. Grab mode is always available; drop `grab-mode` from `features` in your `Cargo.toml`. A pot built without the feature grows by 4 bytes of RAM.
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
 - Readings and outputs of any other primitive number type, such as `f32` readings.
@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains`, `SnapZone::overlaps` and `ResponseCurve::apply`. `PotHead::process` runs them.
 
 ### Fixed
-- A dead zone no longer fakes a grab. While grab mode waited, a knob inside a dead zone grabbed the stored value at once, wherever the knob was, and the output jumped on leaving the zone. Grab mode now compares the knob's own position inside a dead zone.
+- A dead zone no longer fakes a grab. While grab mode waited, a knob inside a dead zone grabbed the virtual value at once, wherever the knob was, and the output jumped on leaving the zone. Grab mode now compares the knob's own position inside a dead zone.
 - `GrabMode::Pickup`, formerly `PassThrough`, grabs a pot that rests on the virtual value or starts from it. A new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
 
 ## [0.2.1] - 2026-03-13
