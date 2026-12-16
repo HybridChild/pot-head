@@ -107,15 +107,15 @@ On ARM Cortex-M4F/M7 (`thumbv7em-none-eabihf`):
 
 | | Size |
 |---|------|
-| `PotHead` in RAM, per pot | 16 bytes, whatever its input and output types |
+| `PotHead` in RAM, per pot | 12 bytes, whatever its input and output types |
 | `Config` in flash, shared by any number of pots | 32-44 bytes, depending on its input and output types |
 
 **Code in flash**, for a pot with an `f32` output and every stage in use:
 
 | Target | Size |
 |--------|------|
-| Cortex-M0+ (no FPU) | 1.9KB |
-| Cortex-M4F (with FPU) | 628B |
+| Cortex-M0+ (no FPU) | 1.8KB |
+| Cortex-M4F (with FPU) | 598B |
 
 The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
 

@@ -10,14 +10,8 @@ pub(crate) struct State {
     /// Whether `process()` has run, so that its first output is always reported.
     pub has_output: bool,
 
-    /// Grab mode: whether the knob controls the parameter.
-    pub grabbed: bool,
-
-    /// Grab mode: the value last compared with the virtual value, to detect a crossing.
-    pub last_physical: u16,
-
-    /// Grab mode: whether `last_physical` holds a reading since the last release.
-    pub has_last_physical: bool,
+    /// Grab mode: whether the knob controls the parameter and, if not, where it was last seen.
+    pub grab: Grab,
 }
 
 impl State {
@@ -27,9 +21,20 @@ impl State {
             held: 0,
             last_output: 0,
             has_output: false,
-            grabbed: false,
-            last_physical: 0,
-            has_last_physical: false,
+            grab: Grab::Released,
         }
     }
+}
+
+/// Whether the knob has grabbed the parameter. While it has not, this records the side of the virtual value the knob is on, which is enough to detect a crossing because the virtual value changes only with a release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Grab {
+    /// No reading since the release, so the knob's side is unknown.
+    Released,
+    /// The last reading was below the virtual value.
+    Below,
+    /// The last reading was above the virtual value.
+    Above,
+    /// The knob controls the parameter.
+    Grabbed,
 }
