@@ -1,46 +1,45 @@
 mod common;
 use common::{assert_near, output_after};
 
-use pot_head::{Config, GrabMode, Input, Output, PotHead, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
 
-static CONFIG_NONE: Config<u16, f32> = Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0));
+static CONFIG_WITHOUT_PICKUP: Config<u16, f32> =
+    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0));
 
 static CONFIG_PICKUP: Config<u16, f32> =
-    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0)).grab_mode(GrabMode::Pickup);
+    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0)).pickup();
 
 static CONFIG_PICKUP_SNAPPED: Config<u16, f32> =
     Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
         .snap_zones(&[SnapZone::new(0.5, 0.05, SnapZoneType::Snap)])
-        .grab_mode(GrabMode::Pickup);
+        .pickup();
 
 static CONFIG_PICKUP_BOTTOM_SNAP: Config<u16, f32> =
     Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
         .snap_zones(&[SnapZone::new(0.0, 0.02, SnapZoneType::Snap)])
-        .grab_mode(GrabMode::Pickup);
+        .pickup();
 
 static CONFIG_PICKUP_DEAD: Config<u16, f32> =
     Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
         .snap_zones(&[SnapZone::new(0.5, 0.05, SnapZoneType::Dead)])
-        .grab_mode(GrabMode::Pickup);
+        .pickup();
 
 static CONFIG_PICKUP_WIDE: Config<u16, f32> =
-    Config::new(Input::u16(0, 1000), Output::f32(0.0, 200.0)).grab_mode(GrabMode::Pickup);
+    Config::new(Input::u16(0, 1000), Output::f32(0.0, 200.0)).pickup();
 
 static CONFIG_PICKUP_THRESHOLD: Config<u16, f32> =
     Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
         .change_threshold(0.05)
-        .grab_mode(GrabMode::Pickup);
+        .pickup();
 
 #[test]
-fn none_follows_the_knob_at_once() {
-    let mut pot = PotHead::new(&CONFIG_NONE);
+fn without_pickup_the_output_follows_the_knob_at_once() {
+    let mut pot = PotHead::new(&CONFIG_WITHOUT_PICKUP);
 
-    // No grab mode - output follows input immediately
     assert_near(output_after(&mut pot, 500), 0.5);
     assert_near(output_after(&mut pot, 200), 0.2);
     assert_near(output_after(&mut pot, 800), 0.8);
 
-    // Always grabbed in None mode
     assert!(!pot.is_waiting_for_grab());
 }
 

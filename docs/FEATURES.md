@@ -28,7 +28,7 @@ if let Some(level) = pot.process(adc_value) {
 | `change_threshold(threshold)` | Minimum change that moves the output |
 | `snap_zones(zones)` | Snap and dead zones |
 | `disjoint_snap_zones()` | Rejects overlapping snap zones |
-| `grab_mode(GrabMode::Pickup)` | Grab mode |
+| `pickup()` | Grab mode |
 
 ### Sharing a Configuration
 
@@ -235,7 +235,7 @@ Call `disjoint_snap_zones()` after `snap_zones` to reject overlapping zones at c
 Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. The pot holds the parameter's *virtual value* until the knob grabs it, by crossing it from either side or resting on it:
 
 ```rust
-.grab_mode(GrabMode::Pickup)
+.pickup()
 ```
 
 ```
@@ -251,7 +251,7 @@ Catches on the first reading ✓
 
 A new pot's virtual value is the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_virtual_value` at startup with the parameter's initial value to hold that instead.
 
-Without `grab_mode`, the knob controls the output at once, so the output may jump.
+Without `pickup()`, the knob controls the output at once, so the output may jump.
 
 ### Switching Active Parameters
 

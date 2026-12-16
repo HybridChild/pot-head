@@ -3,9 +3,7 @@ use crate::pot_adapter::PotAdapter;
 use crate::renderable_pot::RenderablePot;
 use crossterm::style::Color;
 use num_traits::AsPrimitive;
-use pot_head::{
-    Config, GrabMode, Input, Output, OutputType, PotHead, ReadingType, SnapZone, SnapZoneType,
-};
+use pot_head::{Config, Input, Output, OutputType, PotHead, ReadingType, SnapZone, SnapZoneType};
 use std::fmt::Display;
 
 /// The color scheme of every pot and the legend
@@ -106,8 +104,7 @@ static SNAP_POT_CONFIG: Config<u16, f32> =
 
 const MIDI: (i32, i32) = (0, 127);
 static PICKUP_POT_CONFIG: Config<u16, i32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::i32(MIDI.0, MIDI.1))
-        .grab_mode(GrabMode::Pickup);
+    Config::new(Input::u16(INPUT.0, INPUT.1), Output::i32(MIDI.0, MIDI.1)).pickup();
 
 // Pre-defined pot specifications
 pub const RAW_POT: PotSpec<u16, f32> = PotSpec {

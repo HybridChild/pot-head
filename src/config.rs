@@ -1,6 +1,5 @@
 use crate::curves::Curve;
 use crate::fixed::{from_fraction, is_fraction};
-use crate::grab_mode::GrabMode;
 use crate::range::{Input, Output, OutputType, ReadingType};
 use crate::snap_zones::SnapZone;
 
@@ -35,7 +34,8 @@ pub struct Config<TIn, TOut: OutputType = TIn> {
     /// In Q15; 0 when the stage is off.
     pub(crate) change_threshold: u16,
     pub(crate) snap_zones: &'static [SnapZone],
-    pub(crate) grab_mode: GrabMode,
+    /// Whether grab mode is on.
+    pub(crate) pickup: bool,
 }
 
 impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
@@ -47,7 +47,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
             curve: Curve::Linear,
             change_threshold: 0,
             snap_zones: &[],
-            grab_mode: GrabMode::None,
+            pickup: false,
         }
     }
 
@@ -109,9 +109,11 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
         self
     }
 
-    /// Set how the pot takes over a parameter whose virtual value differs from the knob position.
-    pub const fn grab_mode(mut self, mode: GrabMode) -> Self {
-        self.grab_mode = mode;
+    /// Turn on grab mode: the output holds the parameter's virtual value until the knob crosses it, from either side, or rests on it. Without this call the knob controls the output at once, so the output jumps when the two differ, such as after a preset change.
+    ///
+    /// A new pot's virtual value is the `min` its `Output` range was built with; [`PotHead::set_virtual_value`](crate::PotHead::set_virtual_value) sets another.
+    pub const fn pickup(mut self) -> Self {
+        self.pickup = true;
         self
     }
 }

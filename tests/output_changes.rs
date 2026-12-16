@@ -1,4 +1,4 @@
-use pot_head::{Config, GrabMode, Input, Output, PotHead, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
 
 static PLAIN: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(0, 1000));
 
@@ -69,8 +69,7 @@ fn f32_output_reports_each_change() {
 
 #[test]
 fn grab_mode_reports_the_virtual_value_once_and_then_the_knob() {
-    static CONFIG: Config<u16> =
-        Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).grab_mode(GrabMode::Pickup);
+    static CONFIG: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).pickup();
     let mut pot = PotHead::new(&CONFIG);
 
     pot.set_virtual_value(700);

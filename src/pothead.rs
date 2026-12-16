@@ -1,6 +1,5 @@
 use crate::change_threshold;
 use crate::config::Config;
-use crate::grab_mode::GrabMode;
 use crate::range::{OutputType, ReadingType};
 use crate::snap_zones::SnapZone;
 use crate::state::State;
@@ -80,36 +79,33 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
     /// While the knob has yet to grab the parameter, holds the virtual value, which is the last output. Returns `value` from the call in which `reached` grabs it.
     fn apply_grab_mode(&mut self, reached: u16, value: u16) -> u16 {
-        let virtual_value = self.state.last_output;
-        match self.config.grab_mode {
-            GrabMode::None => {
-                self.state.grabbed = true;
-            }
-
-            GrabMode::Pickup => {
-                if !self.state.grabbed {
-                    // The first reading after a release has no previous one, so it stands in
-                    // for both and grabs only a pot resting on the virtual value.
-                    let last = if self.state.has_last_physical {
-                        self.state.last_physical
-                    } else {
-                        reached
-                    };
-                    self.state.has_last_physical = true;
-                    self.state.last_physical = reached;
-
-                    // Grab when the virtual value lies between the last reading and this one,
-                    // ends included: a strict test never grabs a pot that starts on the value.
-                    let crossed = (last <= virtual_value && virtual_value <= reached)
-                        || (reached <= virtual_value && virtual_value <= last);
-                    if !crossed {
-                        return virtual_value;
-                    }
-                    self.state.grabbed = true;
-                }
-                self.state.last_physical = reached;
-            }
+        if !self.config.pickup {
+            self.state.grabbed = true;
+            return value;
         }
+
+        if !self.state.grabbed {
+            let virtual_value = self.state.last_output;
+            // The first reading after a release has no previous one, so it stands in for both
+            // and grabs only a pot resting on the virtual value.
+            let last = if self.state.has_last_physical {
+                self.state.last_physical
+            } else {
+                reached
+            };
+            self.state.has_last_physical = true;
+            self.state.last_physical = reached;
+
+            // Grab when the virtual value lies between the last reading and this one, ends
+            // included: a strict test never grabs a pot that starts on the value.
+            let crossed = (last <= virtual_value && virtual_value <= reached)
+                || (reached <= virtual_value && virtual_value <= last);
+            if !crossed {
+                return virtual_value;
+            }
+            self.state.grabbed = true;
+        }
+        self.state.last_physical = reached;
         value
     }
 
@@ -122,7 +118,7 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
     /// Whether grab mode is holding the parameter's virtual value until the knob reaches it. Always false with grab mode off.
     pub fn is_waiting_for_grab(&self) -> bool {
-        self.config.grab_mode == GrabMode::Pickup && !self.state.grabbed
+        self.config.pickup && !self.state.grabbed
     }
 
     /// Set the parameter's virtual value, such as after a preset load or automation, and release it from the knob.
