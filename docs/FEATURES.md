@@ -388,7 +388,7 @@ Provides: linear and logarithmic curves, change threshold, snap zones.
 - **Feature compilation**: Disabled features don't exist in binary (zero overhead)
 
 **Update cycle performance:**
-- **RP2040 (M0+, no FPU)**: 9-47µs depending on features
-- **RP2350 (M33F, with FPU)**: 0.86-2.28µs depending on features
+- **RP2040 (M0+, no FPU)**: 6.3-7.0µs with an `f32` output, depending on the stages in use, and 1.5µs for a linear pot with an integer output
+- **RP2350 (M33F, with FPU)**: 1.0-1.3µs with an `f32` output, depending on the stages in use, and 0.9µs for a linear pot with an integer output
 
 See [`../reports/rp2040_benchmarks.md`](../reports/rp2040_benchmarks.md) and [`../reports/rp2350_benchmarks.md`](../reports/rp2350_benchmarks.md) for detailed performance data.

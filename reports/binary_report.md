@@ -4,7 +4,7 @@
 > are deterministic and depend only on the compiler version and optimization settings,
 > not on hardware. Results should be identical across machines with the same toolchain.
 
-**Generated:** 2026-12-14 19:56:28 UTC
+**Generated:** 2026-12-16 18:27:59 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -20,10 +20,8 @@
 |--------|----------|-------|---------|-------|-------------|-------|
 | M0+ | minimal | 1.8KB | - | 0B | 1.8KB | No grab-mode |
 | M0+ | default | 1.8KB | - | 0B | 1.8KB | grab-mode |
-| M0+ | full | 1.8KB | - | 0B | 1.8KB | All features enabled |
-| M4F | minimal | 596B | - | 0B | 596B | No grab-mode |
-| M4F | default | 620B | - | 0B | 620B | grab-mode |
-| M4F | full | 636B | - | 0B | 636B | All features enabled |
+| M4F | minimal | 552B | - | 0B | 552B | No grab-mode |
+| M4F | default | 584B | - | 0B | 584B | grab-mode |
 
 ## Feature Cost Breakdown
 
@@ -31,21 +29,14 @@ Analysis of binary size impact per feature:
 
 ### grab-mode feature
 
-- **M0+**: +20B
-- **M4F**: +24B
+- **M0+**: +28B
+- **M4F**: +32B
 
 Pickup and PassThrough logic, which the test binary's configuration uses.
 
-### moving-average feature
-
-- **M0+**: +4B
-- **M4F**: +16B
-
-The test binary's configuration uses the EMA filter, so this is the cost of enabling the feature without using the moving average.
-
 ### Hardware FPU (default features)
 
-- **M4F smaller than M0+ by**: 1260B (1.2KB or 67%)
+- **M4F smaller than M0+ by**: 1256B (1.2KB or 68%)
 
 The pipeline is integer arithmetic. The test binary outputs `f32`, whose final conversion links soft-float routines on M0+.
 
@@ -58,25 +49,25 @@ Shows the largest symbols consuming Flash space (default features).
 
 ```
 File  .text   Size     Crate Name
-0.9%  31.3%   500B       std compiler_builtins::float::add::__addsf3
-0.8%  26.1%   416B       std compiler_builtins::float::mul::__mulsf3
-0.7%  21.8%   348B [Unknown] _start
-0.2%   6.8%   108B       std __clzsi2
-0.1%   4.6%    74B       std __aeabi_lmul
-0.1%   3.0%    48B       std __aeabi_fcmpeq
-0.1%   2.9%    46B       std __aeabi_ui2f
+0.9%  32.1%   500B       std compiler_builtins::float::add::__addsf3
+0.8%  26.7%   416B       std compiler_builtins::float::mul::__mulsf3
+0.6%  19.8%   308B [Unknown] _start
+0.2%   6.9%   108B       std __clzsi2
+0.1%   4.8%    74B       std __aeabi_lmul
+0.1%   3.1%    48B       std __aeabi_fcmpeq
+0.1%   3.0%    46B       std __aeabi_ui2f
 0.1%   1.9%    30B  pot_head <f32 as pot_head::range::sealed::Scale>::denormalize
 0.0%   0.6%    10B       std __aeabi_fmul
 0.0%   0.6%    10B       std __aeabi_fadd
-3.0% 100.0% 1.6KiB           .text section size, the file size is 51.6KiB
+2.9% 100.0% 1.5KiB           .text section size, the file size is 51.5KiB
 ```
 
 ### Cortex-M4F (default features)
 
 ```
  File  .text Size     Crate Name
-16.9% 100.0% 336B [Unknown] _start
-16.9% 100.0% 336B           .text section size, the file size is 1.9KiB
+15.3% 100.0% 300B [Unknown] _start
+15.3% 100.0% 300B           .text section size, the file size is 1.9KiB
 
 Warning: it seems like the `.text` section is nearly empty. Try removing `strip = true` from Cargo.toml
 ```

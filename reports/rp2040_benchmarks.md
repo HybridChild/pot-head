@@ -4,8 +4,8 @@
 > depending on your hardware revision, toolchain version, and environmental factors.
 > Run the benchmark yourself for accurate results on your setup.
 
-**Last Updated:** 2025-12-28 16:59:21  
-**Toolchain:** rustc 1.91.1 (ed61e7d7e 2025-11-07)  
+**Last Updated:** 2026-12-16 19:37:09  
+**Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)  
 **Hardware:** Raspberry Pi Pico (RP2040)  
 **Target:** thumbv6m-none-eabi (Cortex-M0+, no FPU)  
 **Optimization:** --release (LTO enabled)
@@ -13,9 +13,9 @@
 ## Results
 
 ```
-    Finished `release` profile [optimized + debuginfo] target(s) in 0.05s
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.18s
      Running `probe-rs run --chip RP2040 --no-timestamps target/thumbv6m-none-eabi/release/pot-head-bench-rp2040`
-     Finished in 1.79s
+     Finished in 1.43s
 
 pot-head Hardware Benchmark
 ===========================
@@ -29,12 +29,9 @@ PotHead::process() Performance
 
 Scenario              Cycles      µs
 ==================  ========  ======
-Baseline                1123    8.99
-With EMA                1590   12.72
-With Log Curve          4065   32.52
-Full Featured           5877   47.02
-MA Window=4             1923   15.39
-MA Window=16            3342   26.74
-u16→u16                 1796   14.37
+Baseline                 787    6.30
+With Log Curve           808    6.47
+Full Featured            870    6.96
+u16→u16                  182    1.46
 
 ```

@@ -44,7 +44,8 @@ wait $CARGO_PID 2>/dev/null || true
     echo ""
     echo '```'
 
-    grep -v "Received SIGTERM" "$TEMP_FILE" | grep -v "Exited by user request" | grep -v "Benchmark complete"
+    # probe-rs colours its output even when it goes to a file
+    sed $'s/\033\\[[0-9;]*m//g' "$TEMP_FILE" | grep -v "Received SIGTERM" | grep -v "Exited by user request" | grep -v "Benchmark complete"
 
     echo '```'
 } > "$OUTPUT_FILE"
