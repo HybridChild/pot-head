@@ -49,8 +49,28 @@ echo ""
 
 # 2. Clippy
 print_step "Running Clippy..."
-cargo clippy --lib -- -D warnings
-print_success "Clippy passed"
+cargo clippy --all-targets -- -D warnings
+print_success "Clippy passed (main library)"
+
+(cd examples/interactive && cargo clippy --all-targets -- -D warnings)
+print_success "  examples/interactive Clippy passed"
+
+# Without --all-targets, which needs the `test` crate that bare-metal targets lack
+for crate_target in \
+    tools/benchmark/rp2040:thumbv6m-none-eabi \
+    tools/benchmark/rp2350:thumbv8m.main-none-eabihf \
+    tools/binary-analyzer/test-binary:thumbv7em-none-eabihf \
+    tools/sizeof-calculator:thumbv7em-none-eabihf; do
+    crate=${crate_target%%:*}
+    target=${crate_target#*:}
+    if rustup target list --installed | grep -q "$target"; then
+        (cd "$crate" && cargo clippy --target "$target" -- -D warnings)
+        print_success "  $crate Clippy passed"
+    else
+        print_warning "  $target target not installed, skipping $crate"
+        echo "    Install with: rustup target add $target"
+    fi
+done
 echo ""
 
 # 3. Tests
