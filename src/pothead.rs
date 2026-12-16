@@ -1,11 +1,9 @@
 use crate::change_threshold;
 use crate::config::Config;
+use crate::grab_mode::GrabMode;
 use crate::range::{OutputType, ReadingType};
 use crate::snap_zones::SnapZone;
 use crate::state::State;
-
-#[cfg(feature = "grab-mode")]
-use crate::grab_mode::GrabMode;
 
 /// One pot: a reference to its shared `Config` and its runtime state.
 ///
@@ -50,17 +48,11 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
         // While grab mode waits, a dead zone holds the stored value itself, so grab mode
         // compares the knob's own value there. A snap zone's target counts as reached.
-        #[cfg(feature = "grab-mode")]
-        let output = {
-            let reached = match zone {
-                Some(zone) if zone.is_dead() => held,
-                _ => snapped,
-            };
-            self.apply_grab_mode(reached, snapped)
+        let reached = match zone {
+            Some(zone) if zone.is_dead() => held,
+            _ => snapped,
         };
-
-        #[cfg(not(feature = "grab-mode"))]
-        let output = snapped;
+        let output = self.apply_grab_mode(reached, snapped);
 
         let previous = core::mem::replace(&mut self.state.last_output, output);
         let first = !core::mem::replace(&mut self.state.has_output, true);
@@ -92,7 +84,6 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     }
 
     /// Until `reached` grabs the parameter, holds its stored value, which is the last output; from then on returns `value`.
-    #[cfg(feature = "grab-mode")]
     fn apply_grab_mode(&mut self, reached: u16, value: u16) -> u16 {
         let stored = self.state.last_output;
         match self.config.grab_mode {
@@ -143,18 +134,12 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     ///
     /// This always reflects where the pot physically is (after normalize→curve→change threshold),
     /// but BEFORE virtual modifications like snap zones and grab mode logic.
-    ///
-    /// Requires the `grab-mode` feature.
-    #[cfg(feature = "grab-mode")]
     pub fn physical_position(&self) -> TOut {
         TOut::denormalize(self.state.held, &self.config.output)
     }
 
     /// Returns true if grab mode is active but not yet grabbed.
     /// When true, `physical_position() != output()`
-    ///
-    /// Requires the `grab-mode` feature.
-    #[cfg(feature = "grab-mode")]
     pub fn is_waiting_for_grab(&self) -> bool {
         matches!(
             self.config.grab_mode,
@@ -168,9 +153,6 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     /// `value` is in the same output space as `output()`, and becomes the output at once: `output()` returns it, and `process()` reports no change until the knob grabs it and moves.
     ///
     /// This is all a preset load needs, on the active pot and on idle ones. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the stored value.
-    ///
-    /// Requires the `grab-mode` feature.
-    #[cfg(feature = "grab-mode")]
     pub fn set_virtual_value(&mut self, value: TOut) {
         self.state.last_output = value.normalize_output(&self.config.output);
         self.release();
@@ -179,9 +161,6 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     /// Release the parameter from the knob, so the knob must reach its value again to grab it.
     ///
     /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from. The pot's output stays as the parameter's stored value: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
-    ///
-    /// Requires the `grab-mode` feature.
-    #[cfg(feature = "grab-mode")]
     pub fn release(&mut self) {
         self.state.grabbed = false;
         self.state.passthrough_initialized = false;

@@ -62,7 +62,6 @@ impl SnapZone {
     }
 
     /// Whether the zone holds the last output rather than snapping to its target.
-    #[cfg(feature = "grab-mode")]
     #[inline]
     pub(crate) fn is_dead(&self) -> bool {
         matches!(self.zone_type, SnapZoneType::Dead)

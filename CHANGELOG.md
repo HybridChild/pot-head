@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Input` and `Output` ranges, built by a `const fn` named after their type, as in `Input::u16(0, 4095)` and `Output::f32(0.0, 100.0)`. Readings are `u8`, `u16`, `u32`, `i8`, `i16` or `i32`; outputs are the same or `f32`.
 - `Config::disjoint_snap_zones()`, which rejects overlapping snap zones.
 - `PotHead` and `Config` derive `Clone`, `Copy` and `Debug`.
-- `PotHead::output()` returns the pot's current output, with or without the `grab-mode` feature.
+- `PotHead::output()` returns the pot's current output.
 - `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters. It replaces `attach()` and `detach()`.
 
 ### Changed
@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Noise filtering: `NoiseFilter`, `EmaFilter`, `MovingAvgFilter` and the `moving-average` feature. Filter each ADC channel before `process()`, with one filter per knob; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe.
 - The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how.
 - `PotHead::attach()` and `PotHead::detach()`, replaced by `PotHead::release()`. The incoming pot needs no call.
+- The `grab-mode` feature. Grab mode is always available; drop `grab-mode` from `features` in your `Cargo.toml`. A pot built without the feature grows by 4 bytes of RAM.
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
 - Readings and outputs of any other primitive number type, such as `f32` readings.
 - `PotHead::current_output()`. `output()` returns the same value in output units.

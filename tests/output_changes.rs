@@ -67,7 +67,6 @@ fn f32_output_reports_each_change() {
     assert!(pot.process(501).is_some_and(|v| v > 0.5));
 }
 
-#[cfg(feature = "grab-mode")]
 #[test]
 fn grab_mode_reports_the_stored_value_once_and_then_the_knob() {
     use pot_head::GrabMode;

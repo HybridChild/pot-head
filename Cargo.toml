@@ -11,8 +11,3 @@ readme = "README.md"
 keywords = ["embedded", "potmeter", "pot", "potentiometer", "no-std"]
 categories = ["embedded", "no-std"]
 exclude = ["examples/", "tools"]
-
-[features]
-default = ["grab-mode"]
-# Enables grab modes (Pickup/PassThrough) for preset/automation handling
-grab-mode = []

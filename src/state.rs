@@ -11,15 +11,12 @@ pub(crate) struct State {
     pub has_output: bool,
 
     /// Grab mode: whether the knob controls the parameter.
-    #[cfg(feature = "grab-mode")]
     pub grabbed: bool,
 
     /// Grab mode: the value last compared with the stored one, for `PassThrough` crossing detection.
-    #[cfg(feature = "grab-mode")]
     pub last_physical: u16,
 
     /// Grab mode: whether `last_physical` holds a reading since the last reset.
-    #[cfg(feature = "grab-mode")]
     pub passthrough_initialized: bool,
 }
 
@@ -30,11 +27,8 @@ impl State {
             held: 0,
             last_output: 0,
             has_output: false,
-            #[cfg(feature = "grab-mode")]
             grabbed: false,
-            #[cfg(feature = "grab-mode")]
             last_physical: 0,
-            #[cfg(feature = "grab-mode")]
             passthrough_initialized: false,
         }
     }

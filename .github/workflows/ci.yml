@@ -39,11 +39,8 @@ jobs:
           path: target
           key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Run tests (no features)
-        run: cargo test --no-default-features
-
-      - name: Run tests (all features)
-        run: cargo test --all-features
+      - name: Run tests
+        run: cargo test
 
   clippy:
     name: Clippy
@@ -74,11 +71,8 @@ jobs:
           path: target
           key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Run clippy (no features)
-        run: cargo clippy --lib --no-default-features -- -D warnings
-
-      - name: Run clippy (all features)
-        run: cargo clippy --lib --all-features -- -D warnings
+      - name: Run clippy
+        run: cargo clippy --lib -- -D warnings
 
   fmt:
     name: Format
@@ -113,9 +107,6 @@ jobs:
         target:
           - thumbv6m-none-eabi
           - thumbv7em-none-eabihf
-        features:
-          - ""
-          - "grab-mode"
     steps:
       - uses: actions/checkout@v7
 
@@ -143,12 +134,7 @@ jobs:
           key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build for ${{ matrix.target }}
-        run: |
-          if [ -z "${{ matrix.features }}" ]; then
-            cargo build --target ${{ matrix.target }} --lib --release --no-default-features
-          else
-            cargo build --target ${{ matrix.target }} --lib --release --no-default-features --features "${{ matrix.features }}"
-          fi
+        run: cargo build --target ${{ matrix.target }} --lib --release
 
   examples:
     name: Example Projects

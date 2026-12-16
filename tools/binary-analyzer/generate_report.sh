@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # binary-analyzer: Flash footprint analysis for pot-head
-# Measures binary size impact of feature flags across ARM Cortex-M targets
+# Measures binary size across ARM Cortex-M targets
 
 # Color codes for output
 GREEN='\033[0;32m'
@@ -85,16 +85,9 @@ cat > "$REPORT_FILE" << EOF
 
 ## Flash Footprint Summary
 
-| Target | Features | .text | .rodata | .data | Total Flash | Notes |
-|--------|----------|-------|---------|-------|-------------|-------|
+| Target | .text | .rodata | .data | Total Flash |
+|--------|-------|---------|-------|-------------|
 EOF
-
-# Feature configurations
-# Format: "name:cargo_flags:description"
-FEATURES=(
-    "minimal:--no-default-features:No grab-mode"
-    "default::grab-mode"
-)
 
 # Targets to test
 TARGETS=(
@@ -102,143 +95,76 @@ TARGETS=(
     "thumbv7em-none-eabihf:M4F"
 )
 
-# Variables to store sizes (for bash 3 compatibility)
-M0_MINIMAL_TEXT=0
-M0_MINIMAL_DATA=0
-M0_MINIMAL_TOTAL=0
-M0_DEFAULT_TEXT=0
-M0_DEFAULT_DATA=0
-M0_DEFAULT_TOTAL=0
+# Total Flash per target (for bash 3 compatibility)
+M0_TOTAL=0
+M4F_TOTAL=0
 
-M4F_MINIMAL_TEXT=0
-M4F_MINIMAL_DATA=0
-M4F_MINIMAL_TOTAL=0
-M4F_DEFAULT_TEXT=0
-M4F_DEFAULT_DATA=0
-M4F_DEFAULT_TOTAL=0
+# Format sizes for display
+format_size() {
+    local size=$1
+    if [ "$size" -lt 1024 ]; then
+        echo "${size}B"
+    else
+        awk "BEGIN {printf \"%.1fKB\", $size/1024}"
+    fi
+}
 
-# Build and analyze each combination
+# Build and analyze each target
 for target_spec in "${TARGETS[@]}"; do
     IFS=':' read -r target target_name <<< "$target_spec"
 
-    for feature_spec in "${FEATURES[@]}"; do
-        IFS=':' read -r feature_name feature_flags feature_desc <<< "$feature_spec"
+    echo -e "${GREEN}Building: $target_name${NC}"
 
-        echo -e "${GREEN}Building: $target_name / $feature_name${NC}"
+    cd "$TEST_BINARY_DIR"
 
-        cd "$TEST_BINARY_DIR"
+    cargo build --release --target "$target" 2>/dev/null || {
+        echo -e "${YELLOW}Build failed for $target_name${NC}"
+        continue
+    }
 
-        # Build with specified features
-        if [ -z "$feature_flags" ]; then
-            cargo build --release --target "$target" 2>/dev/null || {
-                echo -e "${YELLOW}Build failed for $target_name/$feature_name${NC}"
-                continue
-            }
-        else
-            cargo build --release --target "$target" $feature_flags 2>/dev/null || {
-                echo -e "${YELLOW}Build failed for $target_name/$feature_name${NC}"
-                continue
-            }
-        fi
+    # Get binary path
+    BINARY="target/$target/release/pot-head-binary-test"
 
-        # Get binary path
-        BINARY="target/$target/release/pot-head-binary-test"
+    if [ ! -f "$BINARY" ]; then
+        echo -e "${YELLOW}Binary not found: $BINARY${NC}"
+        continue
+    fi
 
-        if [ ! -f "$BINARY" ]; then
-            echo -e "${YELLOW}Binary not found: $BINARY${NC}"
-            continue
-        fi
+    # Extract section sizes using detected size tool
+    SIZE_OUTPUT=$($SIZE_TOOL "$BINARY" | tail -n 1)
+    TEXT=$(echo "$SIZE_OUTPUT" | awk '{print $1}')
+    DATA=$(echo "$SIZE_OUTPUT" | awk '{print $2}')
 
-        # Extract section sizes using detected size tool
-        SIZE_OUTPUT=$($SIZE_TOOL "$BINARY" | tail -n 1)
-        TEXT=$(echo "$SIZE_OUTPUT" | awk '{print $1}')
-        DATA=$(echo "$SIZE_OUTPUT" | awk '{print $2}')
-        BSS=$(echo "$SIZE_OUTPUT" | awk '{print $3}')
+    # Calculate total Flash (text + rodata + data)
+    # Note: rodata is included in text section for ARM
+    TOTAL=$((TEXT + DATA))
 
-        # Calculate total Flash (text + rodata + data)
-        # Note: rodata is included in text section for ARM
-        TOTAL=$((TEXT + DATA))
+    case "$target_name" in
+        "M0+") M0_TOTAL=$TOTAL ;;
+        "M4F") M4F_TOTAL=$TOTAL ;;
+    esac
 
-        # Store sizes in variables (bash 3 compatible)
-        case "${target_name}_${feature_name}" in
-            "M0+_minimal")
-                M0_MINIMAL_TEXT=$TEXT
-                M0_MINIMAL_DATA=$DATA
-                M0_MINIMAL_TOTAL=$TOTAL
-                ;;
-            "M0+_default")
-                M0_DEFAULT_TEXT=$TEXT
-                M0_DEFAULT_DATA=$DATA
-                M0_DEFAULT_TOTAL=$TOTAL
-                ;;
-            "M4F_minimal")
-                M4F_MINIMAL_TEXT=$TEXT
-                M4F_MINIMAL_DATA=$DATA
-                M4F_MINIMAL_TOTAL=$TOTAL
-                ;;
-            "M4F_default")
-                M4F_DEFAULT_TEXT=$TEXT
-                M4F_DEFAULT_DATA=$DATA
-                M4F_DEFAULT_TOTAL=$TOTAL
-                ;;
-        esac
-
-        # Format sizes for display
-        format_size() {
-            local size=$1
-            if [ "$size" -lt 1024 ]; then
-                echo "${size}B"
-            else
-                awk "BEGIN {printf \"%.1fKB\", $size/1024}"
-            fi
-        }
-
-        TEXT_DISPLAY=$(format_size $TEXT)
-        DATA_DISPLAY=$(format_size $DATA)
-        TOTAL_DISPLAY=$(format_size $TOTAL)
-
-        # Append to report
-        echo "| $target_name | $feature_name | $TEXT_DISPLAY | - | $DATA_DISPLAY | $TOTAL_DISPLAY | $feature_desc |" >> "$REPORT_FILE"
-    done
+    # Append to report
+    echo "| $target_name | $(format_size $TEXT) | - | $(format_size $DATA) | $(format_size $TOTAL) |" >> "$REPORT_FILE"
 done
 
 cd "$SCRIPT_DIR"
 
-# Add feature cost breakdown section
-cat >> "$REPORT_FILE" << 'EOF'
-
-## Feature Cost Breakdown
-
-Analysis of binary size impact per feature:
-
-EOF
-
-# Calculate feature costs (variables already set from build loop)
-# grab-mode cost
-M0_GRAB_COST=$((M0_DEFAULT_TOTAL - M0_MINIMAL_TOTAL))
-M4F_GRAB_COST=$((M4F_DEFAULT_TOTAL - M4F_MINIMAL_TOTAL))
-
 # FPU savings
-if [ $M0_DEFAULT_TOTAL -gt 0 ] && [ $M4F_DEFAULT_TOTAL -gt 0 ]; then
-    FPU_SAVINGS=$((M0_DEFAULT_TOTAL - M4F_DEFAULT_TOTAL))
-    FPU_PERCENT=$((FPU_SAVINGS * 100 / M0_DEFAULT_TOTAL))
+if [ $M0_TOTAL -gt 0 ] && [ $M4F_TOTAL -gt 0 ]; then
+    FPU_SAVINGS=$((M0_TOTAL - M4F_TOTAL))
+    FPU_PERCENT=$((FPU_SAVINGS * 100 / M0_TOTAL))
 else
     FPU_SAVINGS=0
     FPU_PERCENT=0
 fi
 
-# Format costs for display
+# Format savings for display
 FPU_SAVINGS_KB=$(awk "BEGIN {printf \"%.1fKB\", $FPU_SAVINGS/1024}")
 
 cat >> "$REPORT_FILE" << EOF
-### grab-mode feature
 
-- **M0+**: +${M0_GRAB_COST}B
-- **M4F**: +${M4F_GRAB_COST}B
-
-Pickup and PassThrough logic, which the test binary's configuration uses.
-
-### Hardware FPU (default features)
+## Hardware FPU
 
 - **M4F smaller than M0+ by**: ${FPU_SAVINGS}B ($FPU_SAVINGS_KB or ${FPU_PERCENT}%)
 
@@ -254,9 +180,9 @@ if [ -z "${SKIP_BLOAT:-}" ]; then
 
 ## Top Symbols by Size
 
-Shows the largest symbols consuming Flash space (default features).
+Shows the largest symbols consuming Flash space.
 
-### Cortex-M0+ (default features)
+### Cortex-M0+
 
 ```
 EOF
@@ -269,7 +195,7 @@ EOF
     cat >> "$REPORT_FILE" << 'EOF'
 ```
 
-### Cortex-M4F (default features)
+### Cortex-M4F
 
 ```
 EOF

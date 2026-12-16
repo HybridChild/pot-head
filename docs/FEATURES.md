@@ -28,7 +28,7 @@ if let Some(level) = pot.process(adc_value) {
 | `change_threshold(threshold)` | Minimum change that moves the output |
 | `snap_zones(zones)` | Snap and dead zones |
 | `disjoint_snap_zones()` | Rejects overlapping snap zones |
-| `grab_mode(mode)` | Pickup or PassThrough grab mode (`grab-mode` feature) |
+| `grab_mode(mode)` | Pickup or PassThrough grab mode |
 
 ## Input and Output Types
 
@@ -297,8 +297,6 @@ if pot.is_waiting_for_grab() {
 }
 ```
 
-*Requires `grab-mode` feature, which adds the grab state to every pot. See [`../reports/sizeof_report.md`](../reports/sizeof_report.md) for sizes.*
-
 ## Static ROM Configuration
 
 **pot-head** keeps the configuration in flash and only the runtime state in RAM. Any number of pots can share one configuration:
@@ -347,45 +345,11 @@ let output = pot.process(raw_adc);
 
 *No panics in release builds — embedded-friendly error handling.*
 
-## Feature Flags
-
-Enable only the functionality you need:
-
-```toml
-[dependencies]
-pot-head = { version = "0.3", default-features = false, features = ["grab-mode"] }
-```
-
-### Available Features
-
-| Feature | Default | Dependency | Enables |
-|---------|---------|------------|---------|
-| `grab-mode` | ✅ Yes | None | Pickup/PassThrough grab modes |
-
-The crate has no dependencies.
-
-### Default Configuration
-
-```toml
-default = ["grab-mode"]
-```
-
-### Minimal Configuration
-
-For maximum ROM/RAM efficiency:
-
-```toml
-pot-head = { version = "0.3", default-features = false }
-```
-
-Provides: linear and logarithmic curves, change threshold, snap zones.
-
 ## Performance Characteristics
 
 - **Zero allocations**: All processing uses stack or static storage
 - **Predictable timing**: `process()` is deterministic, suitable for real-time
 - **Minimal branching**: Linear processing pipeline optimizes for CPU cache
-- **Feature compilation**: Disabled features don't exist in binary (zero overhead)
 
 **Update cycle performance:**
 - **RP2040 (M0+, no FPU)**: 6.3-7.0µs with an `f32` output, depending on the stages in use, and 1.5µs for a linear pot with an integer output

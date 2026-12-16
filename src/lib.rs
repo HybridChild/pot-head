@@ -16,10 +16,6 @@
 //! ```
 //!
 //! Inside the pipeline the value is a fixed-point fraction, so a pot with an integer output does no floating-point arithmetic at run time. The configuration is built by `const fn`s that convert its settings to fixed point and reject a broken one at compile time.
-//!
-//! | Feature | Default | Enables |
-//! |---------|---------|---------|
-//! | `grab-mode` | yes | `Config::grab_mode`, `GrabMode` and the `PotHead` grab-mode methods |
 
 #![no_std]
 #![warn(missing_docs)]
@@ -28,18 +24,14 @@ mod change_threshold;
 mod config;
 mod curves;
 mod fixed;
+mod grab_mode;
 mod pothead;
 mod range;
 mod snap_zones;
 mod state;
 
-#[cfg(feature = "grab-mode")]
-mod grab_mode;
-
 pub use config::Config;
+pub use grab_mode::GrabMode;
 pub use pothead::PotHead;
 pub use range::{Input, Output, OutputType, ReadingType};
 pub use snap_zones::{SnapZone, SnapZoneType};
-
-#[cfg(feature = "grab-mode")]
-pub use grab_mode::GrabMode;

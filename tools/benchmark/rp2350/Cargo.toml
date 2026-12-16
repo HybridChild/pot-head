@@ -5,16 +5,12 @@ edition = "2024"
 publish = false
 
 [dependencies]
-pot-head = { path = "../../..", default-features = false, features = ["grab-mode"] }
+pot-head = { path = "../../.." }
 cortex-m = "0.7"
 cortex-m-rt = "0.7"
 rp235x-hal = { version = "0.3", features = ["critical-section-impl", "rt", "rom-func-cache"] }
 rtt-target = "0.6.2"
 panic-rtt-target = "0.2"
-
-[features]
-default = ["grab-mode"]
-grab-mode = []
 
 [profile.release]
 opt-level = 3          # Maximum optimization

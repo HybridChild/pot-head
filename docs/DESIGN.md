@@ -83,9 +83,9 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **`process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once it is built it stays valid, and `process()` has no error to return on any sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
 
-**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names nothing a feature gates.
+**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
 
-**A feature that is off costs nothing.** Grab mode's state and the `grab_mode` method exist only with the `grab-mode` feature, so a pot built without it carries none of that state.
+**Every stage is always compiled in.** The configuration alone decides which stages run, so one build of the crate serves every pot, and the API, the tests and the measurements have a single variant. The price is that a pot without grab mode still carries its state, 4 of the pot's 16 bytes.
 
 ## Grab mode
 

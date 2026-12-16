@@ -84,51 +84,32 @@ else
 fi
 echo ""
 
-# 2. Clippy (no features)
-print_step "Running Clippy (no default features)..."
-cargo clippy --lib --no-default-features -- -D warnings
-print_success "Clippy passed (no features)"
+# 2. Clippy
+print_step "Running Clippy..."
+cargo clippy --lib -- -D warnings
+print_success "Clippy passed"
 echo ""
 
-# 3. Clippy (all features)
-print_step "Running Clippy (all features)..."
-cargo clippy --lib --all-features -- -D warnings
-print_success "Clippy passed (all features)"
+# 3. Tests
+print_step "Running tests..."
+cargo test
+print_success "Tests passed"
 echo ""
 
-# 4. Tests
-print_step "Running tests (no default features)..."
-cargo test --no-default-features
-print_success "Tests passed (no features)"
-echo ""
-
-print_step "Running tests (all features)..."
-cargo test --all-features
-print_success "Tests passed (all features)"
-echo ""
-
-# 5. Documentation check
-print_step "Building documentation (all features)..."
-RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
+# 4. Documentation check
+print_step "Building documentation..."
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 print_success "Documentation built successfully"
 echo ""
 
-print_step "Building documentation (no default features)..."
-RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --no-default-features
-print_success "Documentation built successfully"
-echo ""
-
-# 6. no_std compatibility check
+# 5. no_std compatibility check
 print_step "Checking no_std compatibility..."
 
 # Check thumbv6m-none-eabi (Cortex-M0/M0+, no FPU)
 if rustup target list --installed | grep -q "thumbv6m-none-eabi"; then
     print_step "  Building for thumbv6m-none-eabi (no FPU)..."
-    cargo build --target thumbv6m-none-eabi --lib --release --no-default-features
-    print_success "  no_std build OK (no features)"
-
-    cargo build --target thumbv6m-none-eabi --lib --release --no-default-features --features "grab-mode"
-    print_success "  no_std build OK (grab-mode)"
+    cargo build --target thumbv6m-none-eabi --lib --release
+    print_success "  no_std build OK"
 else
     print_warning "  thumbv6m-none-eabi target not installed, skipping"
     echo "    Install with: rustup target add thumbv6m-none-eabi"
@@ -137,18 +118,15 @@ fi
 # Check thumbv7em-none-eabihf (Cortex-M4F/M7, with FPU)
 if rustup target list --installed | grep -q "thumbv7em-none-eabihf"; then
     print_step "  Building for thumbv7em-none-eabihf (with FPU)..."
-    cargo build --target thumbv7em-none-eabihf --lib --release --no-default-features
-    print_success "  no_std build OK (no features)"
-
-    cargo build --target thumbv7em-none-eabihf --lib --release --no-default-features --features "grab-mode"
-    print_success "  no_std build OK (grab-mode)"
+    cargo build --target thumbv7em-none-eabihf --lib --release
+    print_success "  no_std build OK"
 else
     print_warning "  thumbv7em-none-eabihf target not installed, skipping"
     echo "    Install with: rustup target add thumbv7em-none-eabihf"
 fi
 echo ""
 
-# 7. Build examples
+# 6. Build examples
 print_step "Building example: interactive..."
 if [ -d "examples/interactive" ]; then
     (cd examples/interactive && cargo build --release)
@@ -158,7 +136,7 @@ else
 fi
 echo ""
 
-# 8. Binary analyzer (skipped in local CI - run manually if needed)
+# 7. Binary analyzer (skipped in local CI - run manually if needed)
 # print_step "Running binary analyzer..."
 # if [ -f "tools/binary-analyzer/generate_report.sh" ]; then
 #     (cd tools/binary-analyzer && ./generate_report.sh)
@@ -168,7 +146,7 @@ echo ""
 # fi
 # echo ""
 
-# 9. Git status check
+# 8. Git status check
 print_step "Checking git status..."
 if [ -n "$(git status --porcelain)" ]; then
     print_warning "There are uncommitted changes:"

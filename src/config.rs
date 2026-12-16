@@ -1,10 +1,8 @@
 use crate::curves::Curve;
 use crate::fixed::{from_fraction, is_fraction};
+use crate::grab_mode::GrabMode;
 use crate::range::{Input, Output, OutputType, ReadingType};
 use crate::snap_zones::SnapZone;
-
-#[cfg(feature = "grab-mode")]
-use crate::grab_mode::GrabMode;
 
 /// A pot's configuration, built at compile time and shared by every `PotHead` that borrows it.
 ///
@@ -37,7 +35,6 @@ pub struct Config<TIn, TOut: OutputType = TIn> {
     /// In Q15; 0 when the stage is off.
     pub(crate) change_threshold: u16,
     pub(crate) snap_zones: &'static [SnapZone],
-    #[cfg(feature = "grab-mode")]
     pub(crate) grab_mode: GrabMode,
 }
 
@@ -50,7 +47,6 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
             curve: Curve::Linear,
             change_threshold: 0,
             snap_zones: &[],
-            #[cfg(feature = "grab-mode")]
             grab_mode: GrabMode::None,
         }
     }
@@ -114,9 +110,6 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
     }
 
     /// Set how the pot takes over a parameter whose stored value differs from the knob position.
-    ///
-    /// Requires the `grab-mode` feature.
-    #[cfg(feature = "grab-mode")]
     pub const fn grab_mode(mut self, mode: GrabMode) -> Self {
         self.grab_mode = mode;
         self

@@ -5,11 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-pot-head = { path = "../../..", default-features = false }
-
-[features]
-default = ["grab-mode"]
-grab-mode = ["pot-head/grab-mode"]
+pot-head = { path = "../../.." }
 
 [profile.release]
 opt-level = "z"      # Optimize for size

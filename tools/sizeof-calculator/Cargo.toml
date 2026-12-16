@@ -14,11 +14,7 @@ name = "sizeof-embedded"
 path = "src/bin/sizeof-embedded.rs"
 
 [dependencies]
-pot-head = { path = "../..", default-features = false }
-
-[features]
-default = ["grab-mode"]
-grab-mode = ["pot-head/grab-mode"]
+pot-head = { path = "../.." }
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 chrono = "0.4"

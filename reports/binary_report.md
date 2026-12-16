@@ -4,7 +4,7 @@
 > are deterministic and depend only on the compiler version and optimization settings,
 > not on hardware. Results should be identical across machines with the same toolchain.
 
-**Generated:** 2026-12-16 18:27:59 UTC
+**Generated:** 2026-12-16 18:56:47 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -16,25 +16,12 @@
 
 ## Flash Footprint Summary
 
-| Target | Features | .text | .rodata | .data | Total Flash | Notes |
-|--------|----------|-------|---------|-------|-------------|-------|
-| M0+ | minimal | 1.8KB | - | 0B | 1.8KB | No grab-mode |
-| M0+ | default | 1.8KB | - | 0B | 1.8KB | grab-mode |
-| M4F | minimal | 552B | - | 0B | 552B | No grab-mode |
-| M4F | default | 584B | - | 0B | 584B | grab-mode |
+| Target | .text | .rodata | .data | Total Flash |
+|--------|-------|---------|-------|-------------|
+| M0+ | 1.8KB | - | 0B | 1.8KB |
+| M4F | 584B | - | 0B | 584B |
 
-## Feature Cost Breakdown
-
-Analysis of binary size impact per feature:
-
-### grab-mode feature
-
-- **M0+**: +28B
-- **M4F**: +32B
-
-Pickup and PassThrough logic, which the test binary's configuration uses.
-
-### Hardware FPU (default features)
+## Hardware FPU
 
 - **M4F smaller than M0+ by**: 1256B (1.2KB or 68%)
 
@@ -43,9 +30,9 @@ The pipeline is integer arithmetic. The test binary outputs `f32`, whose final c
 
 ## Top Symbols by Size
 
-Shows the largest symbols consuming Flash space (default features).
+Shows the largest symbols consuming Flash space.
 
-### Cortex-M0+ (default features)
+### Cortex-M0+
 
 ```
 File  .text   Size     Crate Name
@@ -62,7 +49,7 @@ File  .text   Size     Crate Name
 2.9% 100.0% 1.5KiB           .text section size, the file size is 51.5KiB
 ```
 
-### Cortex-M4F (default features)
+### Cortex-M4F
 
 ```
  File  .text Size     Crate Name

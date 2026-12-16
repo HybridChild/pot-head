@@ -4,8 +4,6 @@
 //! (e.g., after automation or preset change), grab modes prevent jarring jumps.
 
 /// Grab mode determines how pot position synchronizes with virtual parameter value.
-///
-/// Requires the `grab-mode` feature.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum GrabMode {
     /// Disabled - pot position immediately controls output (may cause jumps).
