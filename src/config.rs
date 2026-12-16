@@ -75,37 +75,9 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
         self
     }
 
-    /// Output a zone's target for a value inside it, after the change threshold. Zones are checked in order and the first one containing the value applies; overlaps are allowed unless `disjoint_snap_zones` follows.
+    /// Output a zone's target for a value inside it, after the change threshold. Zones are checked in order and the first one containing the value applies, so zones may overlap.
     pub const fn snap_zones(mut self, zones: &'static [SnapZone]) -> Self {
         self.snap_zones = zones;
-        self
-    }
-
-    /// Require that no two snap zones share a value.
-    ///
-    /// Panics if two zones overlap.
-    ///
-    /// ```compile_fail,E0080
-    /// use pot_head::{Config, Input, Output, SnapZone};
-    ///
-    /// static BAD: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
-    ///     .snap_zones(&[
-    ///         SnapZone::new(0.5, 0.1),
-    ///         SnapZone::new(0.55, 0.1),
-    ///     ])
-    ///     .disjoint_snap_zones();
-    /// ```
-    pub const fn disjoint_snap_zones(self) -> Self {
-        let zones = self.snap_zones;
-        let mut i = 0;
-        while i < zones.len() {
-            let mut j = i + 1;
-            while j < zones.len() {
-                assert!(!zones[i].overlaps(&zones[j]), "snap zones must not overlap");
-                j += 1;
-            }
-            i += 1;
-        }
         self
     }
 

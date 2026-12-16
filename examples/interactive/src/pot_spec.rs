@@ -90,8 +90,7 @@ static SNAP_POT_ZONES: [SnapZone; 3] = [
 ];
 static SNAP_POT_CONFIG: Config<u16, f32> =
     Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))
-        .snap_zones(&SNAP_POT_ZONES)
-        .disjoint_snap_zones();
+        .snap_zones(&SNAP_POT_ZONES);
 
 const MIDI: (i32, i32) = (0, 127);
 static PICKUP_POT_CONFIG: Config<u16, i32> =

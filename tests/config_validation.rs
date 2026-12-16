@@ -1,7 +1,7 @@
 //! Each rule a configuration must follow panics when broken. In a `static` that panic is a compile error, which the `compile_fail` doctests cover; these tests call the same `const fn`s at run time to check each rule and its message.
 
 mod common;
-use common::{assert_near, output_after};
+use common::output_after;
 
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
@@ -65,30 +65,6 @@ fn snap_zone_target_out_of_range() {
 #[should_panic(expected = "snap zone threshold must be in 0.0..=1.0")]
 fn snap_zone_threshold_negative() {
     SnapZone::new(0.5, -0.1);
-}
-
-#[test]
-#[should_panic(expected = "snap zones must not overlap")]
-fn disjoint_snap_zones_rejects_overlap() {
-    static ZONES: [SnapZone; 2] = [SnapZone::new(0.0, 0.1), SnapZone::new(0.05, 0.1)];
-    Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0))
-        .snap_zones(&ZONES)
-        .disjoint_snap_zones();
-}
-
-#[test]
-fn disjoint_snap_zones_accepts_separate_zones() {
-    static ZONES: [SnapZone; 3] = [
-        SnapZone::new(0.0, 0.02),
-        SnapZone::new(0.5, 0.03),
-        SnapZone::new(1.0, 0.02),
-    ];
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0))
-        .snap_zones(&ZONES)
-        .disjoint_snap_zones();
-
-    let mut pot = PotHead::new(&CONFIG);
-    assert_near(output_after(&mut pot, 50), 0.5);
 }
 
 #[test]

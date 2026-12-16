@@ -9,7 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `Input` and `Output` ranges, built by a `const fn` named after their type, as in `Input::u16(0, 4095)` and `Output::f32(0.0, 100.0)`. Readings are `u8`, `u16`, `u32`, `i8`, `i16` or `i32`; outputs are the same or `f32`.
-- `Config::disjoint_snap_zones()`, which rejects overlapping snap zones.
 - `PotHead` and `Config` derive `Clone`, `Copy` and `Debug`.
 - `PotHead::output()` returns the pot's current output.
 - `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters.
@@ -39,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Readings and outputs of any other primitive number type, such as `f32` readings.
 - `PotHead::current_output()`. `output()` returns the same value in output units.
 - `PotHead::config()`. The fields of `Config` are now private, which leaves nothing to read through it.
-- `ConfigError`, `Config::validate` and `Config::validate_snap_zones`. A broken configuration does not compile.
+- `ConfigError`, `Config::validate` and `Config::validate_snap_zones`. A broken configuration does not compile. Snap zones may overlap, and the first match wins.
 - `ResponseCurve` and `HysteresisMode` from the public API, replaced by the builder methods.
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains`, `SnapZone::overlaps` and `ResponseCurve::apply`. `PotHead::process` runs them.
 
