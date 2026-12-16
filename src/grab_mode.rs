@@ -10,14 +10,9 @@ pub enum GrabMode {
     #[default]
     None,
 
-    /// Pickup mode - catches when pot crosses virtual value from below.
-    /// Industry standard in professional audio equipment.
-    Pickup,
-
-    /// PassThrough mode - catches when pot crosses virtual value from either direction,
+    /// Pickup mode - catches when pot crosses virtual value from either direction,
     /// or at once when it rests on the virtual value.
-    /// More intuitive UX - catches from whichever direction you approach.
-    PassThrough,
+    Pickup,
 }
 
 #[cfg(test)]
@@ -33,7 +28,6 @@ mod tests {
     fn test_grab_mode_equality() {
         assert_eq!(GrabMode::None, GrabMode::None);
         assert_eq!(GrabMode::Pickup, GrabMode::Pickup);
-        assert_eq!(GrabMode::PassThrough, GrabMode::PassThrough);
-        assert_ne!(GrabMode::Pickup, GrabMode::PassThrough);
+        assert_ne!(GrabMode::None, GrabMode::Pickup);
     }
 }

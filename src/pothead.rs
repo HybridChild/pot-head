@@ -93,25 +93,15 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
             }
 
             GrabMode::Pickup => {
-                // Check if pot crosses the stored value from below
-                if !self.state.grabbed {
-                    if reached < stored {
-                        return stored;
-                    }
-                    self.state.grabbed = true;
-                }
-            }
-
-            GrabMode::PassThrough => {
                 if !self.state.grabbed {
                     // The first reading after a reset has no previous one, so it stands in
                     // for both and grabs only a pot resting on the virtual value.
-                    let last = if self.state.passthrough_initialized {
+                    let last = if self.state.has_last_physical {
                         self.state.last_physical
                     } else {
                         reached
                     };
-                    self.state.passthrough_initialized = true;
+                    self.state.has_last_physical = true;
                     self.state.last_physical = reached;
 
                     // Grab when the stored value lies between the last reading and this one,
@@ -141,10 +131,7 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     /// Returns true if grab mode is active but not yet grabbed.
     /// When true, `physical_position() != output()`
     pub fn is_waiting_for_grab(&self) -> bool {
-        matches!(
-            self.config.grab_mode,
-            GrabMode::Pickup | GrabMode::PassThrough
-        ) && !self.state.grabbed
+        self.config.grab_mode == GrabMode::Pickup && !self.state.grabbed
     }
 
     /// Set the virtual parameter value (e.g., after preset change or automation).
@@ -163,6 +150,6 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from. The pot's output stays as the parameter's stored value: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
     pub fn release(&mut self) {
         self.state.grabbed = false;
-        self.state.passthrough_initialized = false;
+        self.state.has_last_physical = false;
     }
 }

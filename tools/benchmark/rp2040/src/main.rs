@@ -129,7 +129,11 @@ fn bench_full_featured() {
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&FULL_FEATURED));
+            let mut pot = PotHead::new(&FULL_FEATURED);
+            // A new pot stores 0.0, which the measured readings never reach: without this one the
+            // pot waits for a grab forever and every call measures a held output.
+            pot.process(0);
+            *pot_ptr = Some(pot);
         }
 
         let input = next_input();
