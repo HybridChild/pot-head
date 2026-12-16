@@ -4,7 +4,7 @@ Terminal-based demonstration of **pot-head** features.
 
 ## Overview
 
-Simulates multiple potentiometers with different configurations, allowing you to explore the library's features interactively. Demonstrates response curves, the change threshold, snap zones, and PassThrough grab mode in real-time, behind one noise filter on the simulated knob.
+Simulates multiple potentiometers with different configurations, allowing you to explore the library's features interactively. Demonstrates response curves, the change threshold, snap zones, and Pickup grab mode in real-time, behind one noise filter on the simulated knob.
 
 ## Running
 
@@ -29,7 +29,7 @@ Each potentiometer showcases different pot-head configurations:
 - **Response curves** - Linear and logarithmic
 - **Change threshold** - Holds the output still until the knob moves it by more than 5%
 - **Snap zones** - Snap-to values and dead zones
-- **Grab mode** - PassThrough
+- **Grab mode** - Pickup
 
 The noise filter is not part of **pot-head**. It is an exponential moving average on the knob's ADC readings (`src/ema.rs`), applied before `process()`. All pots share it, and it sees every reading whichever pot is selected, so it is never behind when you switch pots.
 

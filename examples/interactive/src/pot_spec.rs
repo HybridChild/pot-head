@@ -104,14 +104,10 @@ static SNAP_POT_CONFIG: Config<u16, f32> =
         .snap_zones(&SNAP_POT_ZONES)
         .disjoint_snap_zones();
 
-static _PICKUP_POT_CONFIG: Config<u16, f32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))
-        .grab_mode(GrabMode::Pickup);
-
 const MIDI: (i32, i32) = (0, 127);
-static PASSTHROUGH_POT_CONFIG: Config<u16, i32> =
+static PICKUP_POT_CONFIG: Config<u16, i32> =
     Config::new(Input::u16(INPUT.0, INPUT.1), Output::i32(MIDI.0, MIDI.1))
-        .grab_mode(GrabMode::PassThrough);
+        .grab_mode(GrabMode::Pickup);
 
 // Pre-defined pot specifications
 pub const RAW_POT: PotSpec<u16, f32> = PotSpec {
@@ -169,20 +165,9 @@ pub const SNAP_POT: PotSpec<u16, f32> = PotSpec {
     precision: 3,
 };
 
-pub const _PICKUP_POT: PotSpec<u16, f32> = PotSpec {
+pub const PICKUP_POT: PotSpec<u16, i32> = PotSpec {
     label: "Pickup Mode Pot",
-    config: &_PICKUP_POT_CONFIG,
-    input_range: INPUT,
-    output_range: UNIT,
-    change_threshold: None,
-    zones: &[],
-    color_scheme: DEFAULT_COLOR_SCHEME,
-    precision: 3,
-};
-
-pub const PASSTHROUGH_POT: PotSpec<u16, i32> = PotSpec {
-    label: "PassThrough Mode Pot",
-    config: &PASSTHROUGH_POT_CONFIG,
+    config: &PICKUP_POT_CONFIG,
     input_range: INPUT,
     output_range: MIDI,
     change_threshold: None,

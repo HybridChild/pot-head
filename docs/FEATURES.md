@@ -28,7 +28,7 @@ if let Some(level) = pot.process(adc_value) {
 | `change_threshold(threshold)` | Minimum change that moves the output |
 | `snap_zones(zones)` | Snap and dead zones |
 | `disjoint_snap_zones()` | Rejects overlapping snap zones |
-| `grab_mode(mode)` | Pickup or PassThrough grab mode |
+| `grab_mode(mode)` | Pickup grab mode |
 
 ## Input and Output Types
 
@@ -203,27 +203,10 @@ Prevent parameter jumps when physical pot position doesn't match virtual value (
 
 ### Pickup Mode
 
-Virtual value doesn't update until pot crosses it from below:
-
-```rust
-.grab_mode(GrabMode::Pickup)
-```
-
-```
-Scenario: Virtual = 70%, Physical = 20%
-User moves pot: 20% → 50% → no output change
-Pot crosses 70% → grabbed!
-Further movement controls parameter normally
-```
-
-*Industry standard in professional audio equipment.*
-
-### PassThrough Mode
-
 Virtual value doesn't update until pot crosses it from either direction:
 
 ```rust
-.grab_mode(GrabMode::PassThrough)
+.grab_mode(GrabMode::Pickup)
 ```
 
 ```
@@ -237,7 +220,7 @@ Scenario C: Virtual = 0%, Physical = 0% (on it)
 Catches on the first reading ✓
 ```
 
-*More intuitive UX—faster to grab, better for bidirectional controls.*
+A new pot stores the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_virtual_value` at startup with the parameter's initial value to hold that instead.
 
 ### No Grab Mode
 

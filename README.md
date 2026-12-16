@@ -21,7 +21,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 - ✅ **Response curves** - Linear and logarithmic
 - ✅ **Change threshold** - Hysteresis that holds the output still until the knob moves it by more than a set amount
 - ✅ **Snap zones** - Snap-to values and dead zones for flexible control configuration
-- ✅ **Grab modes** - Pickup and PassThrough for avoiding output jumps
+- ✅ **Grab mode** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump
 - ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
 - ✅ **Fixed-point pipeline** - No floating-point arithmetic at run time for an integer output, and no dependencies
 
@@ -79,7 +79,7 @@ static VOLUME_CONFIG: Config<u16, f32> = Config::new(
     SnapZone::new(0.0, 0.02, SnapZoneType::Snap),  // 0.00-0.02 snaps to -60dB
     SnapZone::new(1.0, 0.02, SnapZoneType::Snap),  // 0.98-1.00 snaps to 0dB
 ])
-.grab_mode(GrabMode::PassThrough);
+.grab_mode(GrabMode::Pickup);
 
 // Create potentiometer instance; `new` is const and cannot fail
 let mut volume_pot = PotHead::new(&VOLUME_CONFIG);
@@ -118,8 +118,8 @@ On ARM Cortex-M4F/M7 (`thumbv7em-none-eabihf`):
 
 | Target | Size |
 |--------|------|
-| Cortex-M0+ (no FPU) | 1.8KB |
-| Cortex-M4F (with FPU) | 584B |
+| Cortex-M0+ (no FPU) | 1.9KB |
+| Cortex-M4F (with FPU) | 628B |
 
 The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
 
@@ -133,13 +133,13 @@ The difference between the targets is the soft-float routines that an `f32` outp
 
 | Platform | Configuration | Time | Cycles |
 |----------|--------------|------|--------|
-| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 6.30µs | 787 |
-| | With logarithmic curve | 6.47µs | 808 |
-| | Full featured | 6.96µs | 870 |
-| | Baseline, integer output | 1.46µs | 182 |
-| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.98µs | 146 |
-| | With logarithmic curve | 1.10µs | 164 |
-| | Full featured | 1.29µs | 193 |
+| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 6.27µs | 783 |
+| | With logarithmic curve | 6.42µs | 802 |
+| | Full featured | 7.00µs | 875 |
+| | Baseline, integer output | 1.48µs | 185 |
+| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.98µs | 147 |
+| | With logarithmic curve | 1.10µs | 165 |
+| | Full featured | 1.33µs | 199 |
 | | Baseline, integer output | 0.91µs | 136 |
 
 The output is `f32` unless the row says otherwise, and it changes on every call. A held output costs less, because it skips the conversion to the output type.

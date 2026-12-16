@@ -53,7 +53,7 @@ fn common_configs() {
     );
 
     println!(
-        "| Synth parameter (w/ pickup) | u16→f32 | ~{} bytes |",
+        "| Synth parameter (w/ grab mode) | u16→f32 | ~{} bytes |",
         base_pothead
     );
 
