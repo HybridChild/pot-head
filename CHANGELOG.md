@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, compared as `TOut`, and `None` while the output is held. A held call skips the conversion to `TOut`.
 - A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)`, `.snap_zones(zones)` and `.pickup()`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
+- A `PotHead` takes 12 bytes of RAM on a 32-bit target, down from 40, or from 24 without the `grab-mode` feature.
 - The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
 - An integer output is rounded to the nearest step instead of truncated.
 - `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
@@ -33,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how.
 - `PotHead::attach()` and `PotHead::detach()`, replaced by `PotHead::release()`. The incoming pot needs no call.
 - `GrabMode` and the `grab_mode` module, replaced by `Config::pickup()`, which behaves as `GrabMode::PassThrough` did. For `GrabMode::None`, leave the call out.
-- The `grab-mode` feature. Grab mode is always available; drop `grab-mode` from `features` in your `Cargo.toml`. A pot built without the feature grows by 4 bytes of RAM.
+- The `grab-mode` feature. Grab mode is always available; drop `grab-mode` from `features` in your `Cargo.toml`.
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
 - Readings and outputs of any other primitive number type, such as `f32` readings.
 - `PotHead::current_output()`. `output()` returns the same value in output units.
