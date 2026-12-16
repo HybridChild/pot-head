@@ -8,8 +8,8 @@ use pot_head::{
 };
 use std::fmt::Display;
 
-// Default color scheme for all pots
-const DEFAULT_COLOR_SCHEME: ColorScheme = ColorScheme {
+/// The color scheme of every pot and the legend
+pub const DEFAULT_COLOR_SCHEME: ColorScheme = ColorScheme {
     bar_color: Color::Rgb { r: 0, g: 255, b: 0 },
     processed_indicator_color: Color::Rgb {
         r: 0,

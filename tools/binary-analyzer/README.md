@@ -9,7 +9,7 @@ Measures the binary size of a pot with every stage in use to answer:
 - **"Should I use an MCU with an FPU?"**
 
 Analyzes:
-- `.text` section size (code in Flash)
+- Size of `.text` and `.rodata` (code and constants in Flash)
 - Total Flash footprint
 - Symbol breakdown (what's using space)
 - Size comparison across targets
@@ -23,10 +23,13 @@ Analyzes:
 
 **Required:**
 - Rust toolchain
-- `cargo-bloat` tool
-- ARM embedded toolchain with `arm-none-eabi-size`
-  - macOS: `brew install --cask gcc-arm-embedded`
-  - Linux: `sudo apt-get install gcc-arm-none-eabi`
+- A size tool, the first found of:
+  - `rust-size`: `cargo install cargo-binutils` and `rustup component add llvm-tools`
+  - `llvm-size`
+  - `arm-none-eabi-size`: `brew install --cask gcc-arm-embedded` on macOS, `sudo apt-get install gcc-arm-none-eabi` on Linux
+
+**Optional:**
+- `cargo-bloat`, for the symbol breakdown. The script installs it if it is missing.
 
 ## Usage
 

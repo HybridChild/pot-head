@@ -1,4 +1,4 @@
-use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
+use pot_head::{Config, GrabMode, Input, Output, PotHead, SnapZone, SnapZoneType};
 
 static PLAIN: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(0, 1000));
 
@@ -68,9 +68,7 @@ fn f32_output_reports_each_change() {
 }
 
 #[test]
-fn grab_mode_reports_the_stored_value_once_and_then_the_knob() {
-    use pot_head::GrabMode;
-
+fn grab_mode_reports_the_virtual_value_once_and_then_the_knob() {
     static CONFIG: Config<u16> =
         Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).grab_mode(GrabMode::Pickup);
     let mut pot = PotHead::new(&CONFIG);
@@ -83,12 +81,12 @@ fn grab_mode_reports_the_stored_value_once_and_then_the_knob() {
         "the knob moves while the value is held"
     );
 
-    // A new stored value is the output at once, so `process()` does not report it again.
+    // A new virtual value is the output at once, so `process()` does not report it again.
     pot.set_virtual_value(800);
     assert_eq!(pot.output(), 800);
     assert_eq!(pot.process(400), None);
 
-    // Grabbing at the stored value leaves the output where it was.
+    // Grabbing at the virtual value leaves the output where it was.
     assert_eq!(pot.process(800), None);
     assert!(!pot.is_waiting_for_grab());
     assert_eq!(pot.process(850), Some(850));

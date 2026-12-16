@@ -42,12 +42,6 @@ impl Timer {
     pub fn micros_to_cycles(micros: u64) -> u64 {
         micros * 150
     }
-
-    /// Get CPU frequency in MHz
-    #[allow(dead_code)]
-    pub const fn cpu_freq_mhz() -> u32 {
-        150
-    }
 }
 
 /// Benchmark measurement helper

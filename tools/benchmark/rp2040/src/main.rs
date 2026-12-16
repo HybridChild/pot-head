@@ -2,6 +2,7 @@
 #![no_main]
 
 mod bench;
+#[path = "../../scenarios.rs"]
 mod scenarios;
 
 use panic_halt as _;
@@ -57,13 +58,13 @@ fn main() -> ! {
     let measurement = Measurement::new();
 
     // Run benchmarks
-    run_benchmark(&measurement, "Baseline", || bench_baseline());
+    run_benchmark(&measurement, "Baseline", bench_baseline);
 
-    run_benchmark(&measurement, "With Log Curve", || bench_with_log_curve());
+    run_benchmark(&measurement, "With Log Curve", bench_with_log_curve);
 
-    run_benchmark(&measurement, "Full Featured", || bench_full_featured());
+    run_benchmark(&measurement, "Full Featured", bench_full_featured);
 
-    run_benchmark(&measurement, "u16→u16", || bench_u16_to_u16());
+    run_benchmark(&measurement, "u16→u16", bench_u16_to_u16);
 
     rprintln!("");
     rprintln!("Benchmark complete.");
@@ -130,8 +131,8 @@ fn bench_full_featured() {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
             let mut pot = PotHead::new(&FULL_FEATURED);
-            // A new pot stores 0.0, which the measured readings never reach: without this one the
-            // pot waits for a grab forever and every call measures a held output.
+            // A new pot's virtual value is 0.0, which the measured readings never reach: without
+            // this one the pot waits for a grab forever and every call measures a held output.
             pot.process(0);
             *pot_ptr = Some(pot);
         }

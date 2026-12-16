@@ -46,7 +46,7 @@ Generates: `reports/rp2350_benchmarks.md`
 
 ## Benchmark Scenarios
 
-The tool benchmarks 4 key scenarios:
+The scenarios, shared by both platforms in `scenarios.rs`:
 
 1. **Baseline** - Linear curve, every stage off (minimal processing)
 2. **With Log Curve** - Logarithmic curve
@@ -60,18 +60,6 @@ The tool benchmarks 4 key scenarios:
 - **Optimization:** `-O3` with LTO enabled
 - **Input:** u16 cycling through 1024, 2048 and 3072, so every call changes the output and runs the whole of `process()`. A call whose output is held skips the denormalize and costs less.
 - **Duration:** 8 seconds per benchmark run
-
-### Markdown Report
-
-Each platform generates a markdown report in `reports/`:
-
-- `reports/rp2040_benchmarks.md`
-- `reports/rp2350_benchmarks.md`
-
-Reports include:
-- Timestamp and toolchain version
-- Target architecture details
-- Complete benchmark results
 
 ## How It Works
 
@@ -107,11 +95,3 @@ FPU Enabled: true
 ```
 
 This confirms hardware floating-point is active.
-
-## Understanding Results
-
-### Cycle Counts
-
-- Lower is better
-- Includes full `process()` pipeline overhead
-- Measured on real hardware, not simulation

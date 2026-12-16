@@ -109,7 +109,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
         self
     }
 
-    /// Set how the pot takes over a parameter whose stored value differs from the knob position.
+    /// Set how the pot takes over a parameter whose virtual value differs from the knob position.
     pub const fn grab_mode(mut self, mode: GrabMode) -> Self {
         self.grab_mode = mode;
         self

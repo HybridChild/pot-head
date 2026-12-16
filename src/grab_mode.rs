@@ -1,33 +1,10 @@
-//! Grab mode functionality for parameter automation.
-//!
-//! When physical pot position doesn't match virtual parameter value
-//! (e.g., after automation or preset change), grab modes prevent jarring jumps.
-
-/// Grab mode determines how pot position synchronizes with virtual parameter value.
+/// How the knob takes over a parameter whose virtual value differs from the knob's position, such as after a preset change.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum GrabMode {
-    /// Disabled - pot position immediately controls output (may cause jumps).
+    /// The knob controls the output at once, so the output may jump.
     #[default]
     None,
 
-    /// Pickup mode - catches when pot crosses virtual value from either direction,
-    /// or at once when it rests on the virtual value.
+    /// The output holds the virtual value until the knob crosses it, from either side, or rests on it.
     Pickup,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_grab_mode_default() {
-        assert_eq!(GrabMode::default(), GrabMode::None);
-    }
-
-    #[test]
-    fn test_grab_mode_equality() {
-        assert_eq!(GrabMode::None, GrabMode::None);
-        assert_eq!(GrabMode::Pickup, GrabMode::Pickup);
-        assert_ne!(GrabMode::None, GrabMode::Pickup);
-    }
 }

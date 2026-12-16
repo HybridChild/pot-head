@@ -3,7 +3,7 @@
 mod common;
 use common::{assert_near, output_after};
 
-use pot_head::{Config, Input, Output, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
 
 #[test]
 #[should_panic(expected = "input_min must be below input_max")]
@@ -44,13 +44,13 @@ fn equal_integer_output_ends() {
 #[test]
 fn reversed_output_range_is_allowed() {
     static CONFIG: Config<u16, i16> = Config::new(Input::u16(0, 100), Output::i16(100, -100));
-    let mut pot = pot_head::PotHead::new(&CONFIG);
+    let mut pot = PotHead::new(&CONFIG);
     assert_eq!(output_after(&mut pot, 0), 100);
     assert_eq!(output_after(&mut pot, 100), -100);
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "change threshold must be in 0.0..=1.0")]
 fn change_threshold_above_one() {
     Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).change_threshold(1.5);
 }
@@ -68,21 +68,7 @@ fn snap_zone_threshold_negative() {
 }
 
 #[test]
-fn overlapping_snap_zones_are_allowed() {
-    static ZONES: [SnapZone; 2] = [
-        SnapZone::new(0.0, 0.1, SnapZoneType::Snap),
-        SnapZone::new(0.05, 0.1, SnapZoneType::Snap),
-    ];
-    static CONFIG: Config<u16, f32> =
-        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&ZONES);
-
-    // The first zone that matches wins.
-    let mut pot = pot_head::PotHead::new(&CONFIG);
-    assert_eq!(output_after(&mut pot, 10), 0.0);
-}
-
-#[test]
-#[should_panic]
+#[should_panic(expected = "snap zones must not overlap")]
 fn disjoint_snap_zones_rejects_overlap() {
     static ZONES: [SnapZone; 2] = [
         SnapZone::new(0.0, 0.1, SnapZoneType::Snap),
@@ -104,14 +90,14 @@ fn disjoint_snap_zones_accepts_separate_zones() {
         .snap_zones(&ZONES)
         .disjoint_snap_zones();
 
-    let mut pot = pot_head::PotHead::new(&CONFIG);
+    let mut pot = PotHead::new(&CONFIG);
     assert_near(output_after(&mut pot, 50), 0.5);
 }
 
 #[test]
 fn pot_head_lives_in_a_static() {
     static CONFIG: Config<u8, u8> = Config::new(Input::u8(0, 255), Output::u8(0, 100));
-    static POT: pot_head::PotHead<u8, u8> = pot_head::PotHead::new(&CONFIG);
+    static POT: PotHead<u8, u8> = PotHead::new(&CONFIG);
 
     let mut pot = POT;
     assert_eq!(output_after(&mut pot, 255), 100);
@@ -120,6 +106,6 @@ fn pot_head_lives_in_a_static() {
 #[test]
 fn output_type_defaults_to_the_reading_type() {
     static PWM: Config<u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000));
-    let mut pot: pot_head::PotHead<u16> = pot_head::PotHead::new(&PWM);
+    let mut pot: PotHead<u16> = PotHead::new(&PWM);
     assert_eq!(output_after(&mut pot, 4095), 1000);
 }

@@ -4,7 +4,7 @@ pub(crate) struct State {
     /// The knob's position after the change threshold, which moves it only when the curve's output differs from it by more than the threshold.
     pub held: u16,
 
-    /// The last output, which a dead zone holds and the next output is compared with. With grab mode it is also the parameter's stored value, held until the knob grabs it.
+    /// The last output, which a dead zone holds and the next output is compared with. With grab mode it is also the parameter's virtual value, held until the knob grabs it.
     pub last_output: u16,
 
     /// Whether `process()` has run, so that its first output is always reported.
@@ -13,10 +13,10 @@ pub(crate) struct State {
     /// Grab mode: whether the knob controls the parameter.
     pub grabbed: bool,
 
-    /// Grab mode: the value last compared with the stored one, for `Pickup` crossing detection.
+    /// Grab mode: the value last compared with the virtual value, to detect a crossing.
     pub last_physical: u16,
 
-    /// Grab mode: whether `last_physical` holds a reading since the last reset.
+    /// Grab mode: whether `last_physical` holds a reading since the last release.
     pub has_last_physical: bool,
 }
 

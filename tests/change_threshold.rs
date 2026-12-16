@@ -4,7 +4,7 @@ use common::output_after;
 use pot_head::{Config, Input, Output, PotHead};
 
 #[test]
-fn test_pothead_without_change_threshold() {
+fn without_change_threshold() {
     static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0));
 
     let mut pot = PotHead::new(&CONFIG);
@@ -29,7 +29,7 @@ fn test_pothead_without_change_threshold() {
 }
 
 #[test]
-fn test_change_threshold_of_zero_reports_every_change() {
+fn change_threshold_of_zero_reports_every_change() {
     static CONFIG: Config<u16> =
         Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).change_threshold(0.0);
 
@@ -41,7 +41,7 @@ fn test_change_threshold_of_zero_reports_every_change() {
 }
 
 #[test]
-fn test_pothead_with_change_threshold() {
+fn with_change_threshold() {
     static CONFIG: Config<u16, f32> =
         Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).change_threshold(0.05);
 
@@ -73,7 +73,7 @@ fn test_pothead_with_change_threshold() {
 }
 
 #[test]
-fn test_change_threshold_with_different_types() {
+fn change_threshold_with_different_types() {
     // Test u8 -> i16
     static CONFIG: Config<u8, i16> =
         Config::new(Input::u8(0, 255), Output::i16(-100, 100)).change_threshold(0.1);

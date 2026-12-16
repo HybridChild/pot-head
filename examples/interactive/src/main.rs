@@ -48,7 +48,7 @@ fn handle_event(state: &mut AppState, event: Event) {
 }
 
 fn main() -> Result<()> {
-    let mut state = AppState::new()?;
+    let mut state = AppState::new();
 
     setup_terminal()?;
 

@@ -37,7 +37,8 @@ The noise filter is not part of **pot-head**. It is an exponential moving averag
 
 - **Green bar** - Output value range
 - **Cyan marker** - Processed output position
-- **Orange marker** - Physical input position (during grab mode)
+- **Orange marker** - Physical input position
+- **Dotted markers** - The change threshold on either side of the knob
 - **Blue zones** - Snap zones
 - **Gray zones** - Dead zones
 - **Value display** - Shows output value with configured precision

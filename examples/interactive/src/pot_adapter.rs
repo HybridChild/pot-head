@@ -1,8 +1,8 @@
 use crate::color_scheme::ColorScheme;
 use crate::pot_spec::{PotSpec, ZoneSpec};
-use crate::renderable_pot::{RenderInfo, RenderablePot, SnapZoneKind, SnapZoneRange};
+use crate::renderable_pot::{RenderInfo, RenderablePot, SnapZoneRange};
 use num_traits::AsPrimitive;
-use pot_head::{OutputType, PotHead, ReadingType, SnapZoneType};
+use pot_head::{OutputType, PotHead, ReadingType};
 use std::fmt::Display;
 
 /// Adapts a PotHead<TIn, TOut> to the RenderablePot trait
@@ -47,11 +47,6 @@ where
             zones: spec.zones,
         }
     }
-
-    /// Get the output range as (min, max) in ascending order
-    fn output_range(&self) -> (TOut, TOut) {
-        (self.output_min, self.output_max)
-    }
 }
 
 impl<TIn, TOut> RenderablePot for PotAdapter<TIn, TOut>
@@ -69,7 +64,7 @@ where
     }
 
     fn get_render_info(&self) -> RenderInfo {
-        let (output_min, output_max) = self.output_range();
+        let (output_min, output_max) = (self.output_min, self.output_max);
 
         let input_min_f = self.input_min.as_();
         let input_max_f = self.input_max.as_();
@@ -124,7 +119,7 @@ where
         let threshold_positions = match self.change_threshold {
             None => vec![],
             Some(threshold) => {
-                // Show the dead zone boundaries around the current input position
+                // Show how far from the knob the held output can be before it moves
                 let lower_threshold = (input_normalized - threshold).max(0.0);
                 let upper_threshold = (input_normalized + threshold).min(1.0);
                 vec![lower_threshold, upper_threshold]
@@ -135,13 +130,9 @@ where
         let snap_zones = self
             .zones
             .iter()
-            .map(|&(target, threshold, zone_type)| {
+            .map(|&(target, threshold, kind)| {
                 let min = (target - threshold).max(0.0);
                 let max = (target + threshold).min(1.0);
-                let kind = match zone_type {
-                    SnapZoneType::Snap => SnapZoneKind::Snap,
-                    SnapZoneType::Dead => SnapZoneKind::Dead,
-                };
                 SnapZoneRange { min, max, kind }
             })
             .collect();
