@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains`, `SnapZone::overlaps` and `ResponseCurve::apply`. `PotHead::process` runs them.
 
 ### Fixed
+- The change threshold lets the output reach both ends of its range. A slow turn used to stop up to a threshold short, such as at 126 of a 0–127 range, unless a snap zone covered the end.
 - `Config::pickup()`, formerly `GrabMode::PassThrough`, grabs a pot that rests on the virtual value or starts from it. A new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
 
 ## [0.2.1] - 2026-03-13
