@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
 - Readings and outputs of any other primitive number type, such as `f32` readings.
 - `PotHead::current_output()`. `output()` returns the same value in output units.
+- `PotHead::config()`. The fields of `Config` are now private, which leaves nothing to read through it.
 - `ConfigError`, `Config::validate` and `Config::validate_snap_zones`. A broken configuration does not compile.
 - `ResponseCurve` and `HysteresisMode` from the public API, replaced by the builder methods.
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains`, `SnapZone::overlaps` and `ResponseCurve::apply`. `PotHead::process` runs them.
