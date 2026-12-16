@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `Input` and `Output` ranges, built by a `const fn` named after their type, as in `Input::u16(0, 4095)` and `Output::f32(0.0, 100.0)`. Readings are `u8`, `u16`, `u32`, `i8`, `i16` or `i32`; outputs are the same or `f32`.
+- `Input` and `Output` ranges, built by a `const fn` named after their type, as in `Input::u16(0, 4095)` and `Output::f32(0.0, 100.0)`. Readings are `u8`, `u16`, `i8` or `i16`; outputs are the same, `u32`, `i32` or `f32`.
 - `PotHead` and `Config` derive `Clone`, `Copy` and `Debug`.
 - `PotHead::output()` returns the pot's current output.
 - `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters.
@@ -35,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GrabMode` and the `grab_mode` module, replaced by `Config::pickup()`, which behaves as `GrabMode::PassThrough` did. For `GrabMode::None`, leave the call out.
 - The `grab-mode` feature. Grab mode is always available; drop `grab-mode` from `features` in your `Cargo.toml`.
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
-- Readings and outputs of any other primitive number type, such as `f32` readings.
+- Readings and outputs of any other primitive number type, such as `f32` or `u32` readings. Cast a `u32` ADC reading with `as u16`.
 - `PotHead::current_output()`. `output()` returns the same value in output units.
 - `PotHead::config()`. The fields of `Config` are now private, which leaves nothing to read through it.
 - `ConfigError`, `Config::validate` and `Config::validate_snap_zones`. A broken configuration does not compile. Snap zones may overlap, and the first match wins.
