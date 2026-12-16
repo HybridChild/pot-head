@@ -4,7 +4,7 @@ pub(crate) struct State {
     /// The knob's position after the change threshold, which moves it only when the curve's output differs from it by more than the threshold.
     pub held: u16,
 
-    /// The last output, which a dead zone holds and the next output is compared with. With grab mode it is also the parameter's virtual value, held until the knob grabs it.
+    /// The last output, which the next output is compared with. With grab mode it is also the parameter's virtual value, held until the knob grabs it.
     pub last_output: u16,
 
     /// Whether `process()` has run, so that its first output is always reported.

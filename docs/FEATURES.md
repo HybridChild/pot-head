@@ -9,12 +9,12 @@ How to use each feature of **pot-head**. For an interactive demo application, se
 A `Config` is built by chaining `const fn`s in a `static`. `Config::new` takes the reading range and the output range and leaves every stage off; each method turns one stage on and checks its own settings.
 
 ```rust
-use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(-60.0, 0.0))
     .logarithmic()
     .change_threshold(0.005)
-    .snap_zones(&[SnapZone::new(1.0, 0.01, SnapZoneType::Snap)]);
+    .snap_zones(&[SnapZone::new(1.0, 0.01)]);
 
 let mut pot = PotHead::new(&VOLUME);
 if let Some(level) = pot.process(adc_value) {
@@ -26,7 +26,7 @@ if let Some(level) = pot.process(adc_value) {
 |--------|-------|
 | `logarithmic()` | Logarithmic response curve |
 | `change_threshold(threshold)` | Minimum change that moves the output |
-| `snap_zones(zones)` | Snap and dead zones |
+| `snap_zones(zones)` | Exact values the output snaps to |
 | `disjoint_snap_zones()` | Rejects overlapping snap zones |
 | `pickup()` | Grab mode |
 
@@ -97,7 +97,7 @@ if let Some(level) = pot.process(adc_value) {
 ```
 
 - The first call always returns `Some`, even when the output is the bottom of the range.
-- The change threshold, a dead zone and grab mode waiting for a grab hold the output, and a held output returns `None`.
+- The change threshold and grab mode waiting for a grab hold the output, and a held output returns `None`.
 - The output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps.
 - A value passed to `set_virtual_value` is the output at once: `output()` returns it, and `process()` does not report it, except on the pot's first call.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
@@ -189,46 +189,17 @@ on = if on { pot.output() > 0.4 } else { pot.output() >= 0.6 };
 
 ## Snap Zones
 
-A zone covers `target ± threshold` and acts on the value after the curve and the change threshold, so both are fractions of the output range, not of knob travel. A `target` or `threshold` outside 0.0–1.0 does not compile.
-
-### Snapping
-
-Output exactly `target` anywhere in the zone:
+A zone covers `target ± threshold` and outputs exactly `target` anywhere inside it. It acts on the value after the curve and the change threshold, so both are fractions of the output range, not of knob travel. A `target` or `threshold` outside 0.0–1.0 does not compile.
 
 ```rust
 .snap_zones(&[
-    SnapZone::new(0.0, 0.05, SnapZoneType::Snap),  // Snap to 0% (±5%)
-    SnapZone::new(0.5, 0.1, SnapZoneType::Snap),   // Snap to 50% (±10%)
-    SnapZone::new(1.0, 0.05, SnapZoneType::Snap),  // Snap to 100% (±5%)
+    SnapZone::new(0.0, 0.05),  // Snap to 0% (±5%)
+    SnapZone::new(0.5, 0.1),   // Snap to 50% (±10%)
+    SnapZone::new(1.0, 0.05),  // Snap to 100% (±5%)
 ])
 ```
 
-### Dead Zones
-
-Hold the last output anywhere in the zone:
-
-```rust
-.snap_zones(&[
-    SnapZone::new(0.5, 0.05, SnapZoneType::Dead),  // Dead zone at 50% (±5%)
-])
-```
-
-While grab mode waits, a dead zone holds the virtual value, and grab mode compares the knob's own position inside it, so the knob grabs only by reaching the virtual value.
-
-### Zone Processing
-
-Multiple zones are processed in array order—first match wins. This allows intentional overlap for layered behavior:
-
-```rust
-.snap_zones(&[
-    SnapZone::new(0.0, 0.05, SnapZoneType::Dead),  // Dead zone ±5%
-    SnapZone::new(0.0, 0.10, SnapZoneType::Snap),  // Snap zone ±10%
-])
-```
-
-*Dead zone checked first, so within ±5% movement is ignored, but 5-10% snaps to 0.*
-
-Call `disjoint_snap_zones()` after `snap_zones` to reject overlapping zones at compile time.
+Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies. Call `disjoint_snap_zones()` after `snap_zones` to reject overlapping zones at compile time.
 
 ## Grab Mode
 

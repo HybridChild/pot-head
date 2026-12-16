@@ -32,4 +32,4 @@ mod state;
 pub use config::Config;
 pub use pothead::PotHead;
 pub use range::{Input, Output, OutputType, ReadingType};
-pub use snap_zones::{SnapZone, SnapZoneType};
+pub use snap_zones::SnapZone;

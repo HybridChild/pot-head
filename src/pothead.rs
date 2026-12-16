@@ -1,7 +1,6 @@
 use crate::change_threshold;
 use crate::config::Config;
 use crate::range::{OutputType, ReadingType};
-use crate::snap_zones::SnapZone;
 use crate::state::State;
 
 /// One pot: a reference to its shared `Config` and its runtime state.
@@ -26,7 +25,7 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
     /// Run one reading through the pipeline and return the output if it changed.
     ///
-    /// Returns `Some` on the first call and whenever the output differs from the previous call's, compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the change threshold, a dead zone or grab mode holds the output; [`output`](Self::output) reads it then.
+    /// Returns `Some` on the first call and whenever the output differs from the previous call's, compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the change threshold or grab mode holds the output; [`output`](Self::output) reads it then.
     ///
     /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. A call whose output is unchanged skips the denormalize, so an `f32` output costs no floating point on it; a changed one denormalizes twice.
     pub fn process(&mut self, input: TIn) -> Option<TOut> {
@@ -37,16 +36,9 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
         let held =
             change_threshold::apply(self.config.change_threshold, curved, &mut self.state.held);
 
-        let zone = self.snap_zone(held);
-        let snapped = zone.map_or(held, |zone| zone.apply(self.state.last_output));
+        let snapped = self.apply_snap_zones(held);
 
-        // While grab mode waits, a dead zone holds the virtual value itself, so grab mode
-        // compares the knob's own value there. A snap zone's target counts as reached.
-        let reached = match zone {
-            Some(zone) if zone.is_dead() => held,
-            _ => snapped,
-        };
-        let output = self.apply_grab_mode(reached, snapped);
+        let output = self.apply_grab_mode(snapped);
 
         let previous = core::mem::replace(&mut self.state.last_output, output);
         let first = !core::mem::replace(&mut self.state.has_output, true);
@@ -69,16 +61,17 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
         TOut::denormalize(self.state.last_output, &self.config.output)
     }
 
-    /// The snap zone `value` falls in. Zones are checked in order and the first match wins.
-    fn snap_zone(&self, value: u16) -> Option<&'static SnapZone> {
+    /// The target of the snap zone `value` falls in, or `value` outside every zone. Zones are checked in order and the first match wins.
+    fn apply_snap_zones(&self, value: u16) -> u16 {
         self.config
             .snap_zones
             .iter()
             .find(|zone| zone.contains(value))
+            .map_or(value, |zone| zone.target)
     }
 
-    /// While the knob has yet to grab the parameter, holds the virtual value, which is the last output. Returns `value` from the call in which `reached` grabs it.
-    fn apply_grab_mode(&mut self, reached: u16, value: u16) -> u16 {
+    /// While the knob has yet to grab the parameter, holds the virtual value, which is the last output. Returns `value` from the call in which it grabs the parameter.
+    fn apply_grab_mode(&mut self, value: u16) -> u16 {
         if !self.config.pickup {
             self.state.grabbed = true;
             return value;
@@ -91,21 +84,21 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
             let last = if self.state.has_last_physical {
                 self.state.last_physical
             } else {
-                reached
+                value
             };
             self.state.has_last_physical = true;
-            self.state.last_physical = reached;
+            self.state.last_physical = value;
 
             // Grab when the virtual value lies between the last reading and this one, ends
             // included: a strict test never grabs a pot that starts on the value.
-            let crossed = (last <= virtual_value && virtual_value <= reached)
-                || (reached <= virtual_value && virtual_value <= last);
+            let crossed = (last <= virtual_value && virtual_value <= value)
+                || (value <= virtual_value && virtual_value <= last);
             if !crossed {
                 return virtual_value;
             }
             self.state.grabbed = true;
         }
-        self.state.last_physical = reached;
+        self.state.last_physical = value;
         value
     }
 

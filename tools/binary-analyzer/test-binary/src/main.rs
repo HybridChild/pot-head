@@ -9,7 +9,7 @@ use pot_head::*;
 static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
     .logarithmic()
     .change_threshold(0.01)
-    .snap_zones(&[SnapZone::new(0.5, 0.02, SnapZoneType::Snap)])
+    .snap_zones(&[SnapZone::new(0.5, 0.02)])
     .pickup();
 
 #[panic_handler]

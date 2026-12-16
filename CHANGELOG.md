@@ -21,13 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
 - An integer output is rounded to the nearest step instead of truncated.
 - `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
-- `SnapZone::new` panics on a target or threshold outside 0.0–1.0. `SnapZone` takes no type parameter, and its fields are private.
-- The modules `curves` and `snap_zones` are private. Import `SnapZone` and `SnapZoneType` from the crate root, as in `pot_head::SnapZone`.
-- A value passed to `PotHead::set_virtual_value` is the pot's output at once: `output()` returns it and a dead zone holds it.
+- `SnapZone::new` panics on a target or threshold outside 0.0–1.0. It takes only those two, as in `SnapZone::new(0.5, 0.05)`. `SnapZone` takes no type parameter, and its fields are private.
+- The modules `curves` and `snap_zones` are private. Import `SnapZone` from the crate root, as in `pot_head::SnapZone`.
+- A value passed to `PotHead::set_virtual_value` is the pot's output at once, which `output()` returns.
 - Pickup, now turned on by `Config::pickup()`, grabs when the knob crosses the virtual value from either side, or rests on it. It used to grab any knob at or above the virtual value, so the output jumped when the knob started above it. A new pot now holds its output's `min` until the knob reaches it; call `set_virtual_value` at startup with the parameter's initial value.
 - `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
 
 ### Removed
+- Dead zones, `SnapZoneType::Dead`, and with them `SnapZoneType`. Every zone snaps to its target; for a center detent, use a snap zone there.
 - Noise filtering: `NoiseFilter`, `EmaFilter`, `MovingAvgFilter` and the `moving-average` feature. Filter each ADC channel before `process()`, with one filter per knob; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe.
 - The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how.
 - `PotHead::attach()` and `PotHead::detach()`, replaced by `PotHead::release()`. The incoming pot needs no call.
@@ -42,7 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains`, `SnapZone::overlaps` and `ResponseCurve::apply`. `PotHead::process` runs them.
 
 ### Fixed
-- A dead zone no longer fakes a grab. While grab mode waited, a knob inside a dead zone grabbed the virtual value at once, wherever the knob was, and the output jumped on leaving the zone. Grab mode now compares the knob's own position inside a dead zone.
 - `Config::pickup()`, formerly `GrabMode::PassThrough`, grabs a pot that rests on the virtual value or starts from it. A new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
 
 ## [0.2.1] - 2026-03-13

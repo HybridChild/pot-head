@@ -8,7 +8,6 @@ use crossterm::{
     style::{Color, Print, ResetColor, SetForegroundColor},
     terminal::{Clear, ClearType},
 };
-use pot_head::SnapZoneType;
 use std::io::{Result, Write, stdout};
 
 // Bar properties
@@ -72,7 +71,7 @@ pub fn render_bar(
         // Check if this position is in a snap zone
         let in_snap_zone = snap_zones
             .iter()
-            .find(|zone| normalized_pos >= zone.min && normalized_pos <= zone.max);
+            .any(|zone| normalized_pos >= zone.min && normalized_pos <= zone.max);
 
         // Physical indicator has priority (drawn on top)
         if is_physical {
@@ -95,13 +94,8 @@ pub fn render_bar(
             bar.push_str(&set_color(colors.threshold_color));
             bar.push('┊');
             bar.push_str(&set_color(colors.bar_color));
-        } else if let Some(zone) = in_snap_zone {
-            // Color the dash based on snap zone type
-            let zone_color = match zone.kind {
-                SnapZoneType::Snap => colors.snap_zone_color,
-                SnapZoneType::Dead => colors.dead_zone_color,
-            };
-            bar.push_str(&set_color(zone_color));
+        } else if in_snap_zone {
+            bar.push_str(&set_color(colors.snap_zone_color));
             bar.push('-');
             bar.push_str(&set_color(colors.bar_color));
         } else {
@@ -300,11 +294,7 @@ pub fn render(state: &mut AppState) -> Result<()> {
         SetForegroundColor(DEFAULT_COLOR_SCHEME.snap_zone_color),
         Print("-"),
         SetForegroundColor(Color::Blue),
-        Print(" Snap  "),
-        SetForegroundColor(DEFAULT_COLOR_SCHEME.dead_zone_color),
-        Print("-"),
-        SetForegroundColor(Color::Blue),
-        Print(" Dead       ║"),
+        Print(" Snap               ║"),
     )?;
     line += 1;
 

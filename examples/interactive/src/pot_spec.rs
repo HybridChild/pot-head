@@ -3,7 +3,7 @@ use crate::pot_adapter::PotAdapter;
 use crate::renderable_pot::RenderablePot;
 use crossterm::style::Color;
 use num_traits::AsPrimitive;
-use pot_head::{Config, Input, Output, OutputType, PotHead, ReadingType, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, OutputType, PotHead, ReadingType, SnapZone};
 use std::fmt::Display;
 
 /// The color scheme of every pot and the legend
@@ -29,15 +29,10 @@ pub const DEFAULT_COLOR_SCHEME: ColorScheme = ColorScheme {
         g: 200,
         b: 255,
     }, // Light blue for snap zones
-    dead_zone_color: Color::Rgb {
-        r: 100,
-        g: 100,
-        b: 100,
-    }, // Gray for dead zones
 };
 
-/// A snap zone as drawn: the same `target`, `threshold` and type passed to `SnapZone::new`.
-pub type ZoneSpec = (f32, f32, SnapZoneType);
+/// A snap zone as drawn: the same `target` and `threshold` passed to `SnapZone::new`.
+pub type ZoneSpec = (f32, f32);
 
 /// Specification for creating a pot with all its display properties. A `Config` keeps its settings private, so each spec repeats the constants its config is built from.
 pub struct PotSpec<TIn: 'static, TOut: 'static + OutputType> {
@@ -86,16 +81,12 @@ static THRESHOLD_POT_CONFIG: Config<u16, f32> =
     Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))
         .change_threshold(THRESHOLD);
 
-// Snap to 0% and 100%, and a dead zone at 50%, each ±10%
-const SNAP_ZONES: [ZoneSpec; 3] = [
-    (0.0, 0.1, SnapZoneType::Snap),
-    (0.5, 0.1, SnapZoneType::Dead),
-    (1.0, 0.1, SnapZoneType::Snap),
-];
+// Snap to 0%, 50% and 100%, each ±10%
+const SNAP_ZONES: [ZoneSpec; 3] = [(0.0, 0.1), (0.5, 0.1), (1.0, 0.1)];
 static SNAP_POT_ZONES: [SnapZone; 3] = [
-    SnapZone::new(SNAP_ZONES[0].0, SNAP_ZONES[0].1, SNAP_ZONES[0].2),
-    SnapZone::new(SNAP_ZONES[1].0, SNAP_ZONES[1].1, SNAP_ZONES[1].2),
-    SnapZone::new(SNAP_ZONES[2].0, SNAP_ZONES[2].1, SNAP_ZONES[2].2),
+    SnapZone::new(SNAP_ZONES[0].0, SNAP_ZONES[0].1),
+    SnapZone::new(SNAP_ZONES[1].0, SNAP_ZONES[1].1),
+    SnapZone::new(SNAP_ZONES[2].0, SNAP_ZONES[2].1),
 ];
 static SNAP_POT_CONFIG: Config<u16, f32> =
     Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))

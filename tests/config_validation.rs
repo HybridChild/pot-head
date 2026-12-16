@@ -3,7 +3,7 @@
 mod common;
 use common::{assert_near, output_after};
 
-use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 #[test]
 #[should_panic(expected = "input_min must be below input_max")]
@@ -58,22 +58,19 @@ fn change_threshold_above_one() {
 #[test]
 #[should_panic(expected = "snap zone target must be in 0.0..=1.0")]
 fn snap_zone_target_out_of_range() {
-    SnapZone::new(1.5, 0.1, SnapZoneType::Snap);
+    SnapZone::new(1.5, 0.1);
 }
 
 #[test]
 #[should_panic(expected = "snap zone threshold must be in 0.0..=1.0")]
 fn snap_zone_threshold_negative() {
-    SnapZone::new(0.5, -0.1, SnapZoneType::Snap);
+    SnapZone::new(0.5, -0.1);
 }
 
 #[test]
 #[should_panic(expected = "snap zones must not overlap")]
 fn disjoint_snap_zones_rejects_overlap() {
-    static ZONES: [SnapZone; 2] = [
-        SnapZone::new(0.0, 0.1, SnapZoneType::Snap),
-        SnapZone::new(0.05, 0.1, SnapZoneType::Snap),
-    ];
+    static ZONES: [SnapZone; 2] = [SnapZone::new(0.0, 0.1), SnapZone::new(0.05, 0.1)];
     Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0))
         .snap_zones(&ZONES)
         .disjoint_snap_zones();
@@ -82,9 +79,9 @@ fn disjoint_snap_zones_rejects_overlap() {
 #[test]
 fn disjoint_snap_zones_accepts_separate_zones() {
     static ZONES: [SnapZone; 3] = [
-        SnapZone::new(0.0, 0.02, SnapZoneType::Snap),
-        SnapZone::new(0.5, 0.03, SnapZoneType::Snap),
-        SnapZone::new(1.0, 0.02, SnapZoneType::Snap),
+        SnapZone::new(0.0, 0.02),
+        SnapZone::new(0.5, 0.03),
+        SnapZone::new(1.0, 0.02),
     ];
     static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0))
         .snap_zones(&ZONES)
