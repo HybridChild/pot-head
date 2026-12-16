@@ -20,7 +20,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 - ✅ **Dual type parameters** - Separate input (ADC) and output types (`PotHead<u16, f32>`)
 - ✅ **Response curves** - Linear and logarithmic
 - ✅ **Change threshold** - Hysteresis that holds the output still until the knob moves it by more than a set amount
-- ✅ **Snap zones** - Snap-to values and dead zones for flexible control configuration
+- ✅ **Snap zones** - Output an exact value, such as 0 dB or the center, anywhere near it
 - ✅ **Grab mode** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump
 - ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
 - ✅ **Fixed-point pipeline** - No floating-point arithmetic at run time for an integer output, and no dependencies
@@ -61,7 +61,7 @@ pot-head = "0.3"
 ### Example - Logarithmic Volume Control
 
 ```rust
-use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 // Define static configuration (stored in flash); a broken setting is a compile error
 static VOLUME_CONFIG: Config<u16, f32> = Config::new(
@@ -72,8 +72,8 @@ static VOLUME_CONFIG: Config<u16, f32> = Config::new(
 .change_threshold(0.01)        // 1% threshold
 // Snap zones act on the normalized 0.0-1.0 curve output, not on the dB value
 .snap_zones(&[
-    SnapZone::new(0.0, 0.02, SnapZoneType::Snap),  // 0.00-0.02 snaps to -60dB
-    SnapZone::new(1.0, 0.02, SnapZoneType::Snap),  // 0.98-1.00 snaps to 0dB
+    SnapZone::new(0.0, 0.02),  // 0.00-0.02 snaps to -60dB
+    SnapZone::new(1.0, 0.02),  // 0.98-1.00 snaps to 0dB
 ])
 .pickup();
 

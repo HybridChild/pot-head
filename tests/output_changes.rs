@@ -1,4 +1,4 @@
-use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 static PLAIN: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(0, 1000));
 
@@ -37,14 +37,14 @@ fn change_threshold_hold_reports_nothing() {
 }
 
 #[test]
-fn dead_zone_hold_reports_nothing() {
+fn snap_zone_reports_its_target_once() {
     static CONFIG: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(0, 1000))
-        .snap_zones(&[SnapZone::new(0.5, 0.1, SnapZoneType::Dead)]);
+        .snap_zones(&[SnapZone::new(0.5, 0.1)]);
     let mut pot = PotHead::new(&CONFIG);
     assert_eq!(pot.process(300), Some(300));
-    assert_eq!(pot.process(500), None);
+    assert_eq!(pot.process(450), Some(500));
     assert_eq!(pot.process(550), None);
-    assert_eq!(pot.output(), 300);
+    assert_eq!(pot.output(), 500);
     assert_eq!(pot.process(700), Some(700));
 }
 

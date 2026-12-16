@@ -130,10 +130,10 @@ where
         let snap_zones = self
             .zones
             .iter()
-            .map(|&(target, threshold, kind)| {
+            .map(|&(target, threshold)| {
                 let min = (target - threshold).max(0.0);
                 let max = (target + threshold).min(1.0);
-                SnapZoneRange { min, max, kind }
+                SnapZoneRange { min, max }
             })
             .collect();
 

@@ -1,11 +1,9 @@
 use crate::color_scheme::ColorScheme;
-use pot_head::SnapZoneType;
 
 /// Snap zone range for rendering (normalized 0.0-1.0)
 pub struct SnapZoneRange {
     pub min: f32,
     pub max: f32,
-    pub kind: SnapZoneType,
 }
 
 /// Information needed to render a pot in the UI

@@ -20,7 +20,7 @@ The application reads its ADC and passes the reading to `process()`, which retur
 
 A `PotHead` is one pot. It holds a reference to its configuration and its runtime state, and nothing else.
 
-**`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and the change threshold, dead zones and grab mode exist to hold the value still. The pot already keeps its last output for dead zones, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
+**`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and the change threshold and grab mode exist to hold the value still. The pot already keeps its last output, which is the virtual value grab mode holds, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
 
 - The comparison is in `TOut`, because neighbouring fixed-point levels can round to the same integer output, and a MIDI pot should not report a change its value does not show.
 - The first call always reports, so the application learns the starting value even when it equals the initial state.
@@ -45,9 +45,9 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **Never apply the change threshold after snap zones.** It would hold the output short of a target closer than the threshold, so a snap to 1.0 could stop at 0.99.
 
-**Grab mode comes last.** Grab mode compares the knob with the parameter's virtual value, which is an output value, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the virtual value grabs it there.
+**Never add a zone that holds the last output.** The output inside it would be whatever the last reading before the zone gave, so it would depend on how fast the knob turns: with such a zone at 50% ±5%, a knob that jumps from 90% to 50% would leave the output at 90%. A snap zone gives a center detent whose output depends only on where the knob is.
 
-**A dead zone never stands in for the knob.** A dead zone outputs the last output, and while grab mode waits that is the virtual value, so comparing it would grab a value the knob never reached. Inside a dead zone, grab mode compares the knob's own value instead. A knob that reaches the virtual value inside a dead zone still grabs it, and the zone then holds it.
+**Grab mode comes last.** Grab mode compares the knob with the parameter's virtual value, which is an output value, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the virtual value grabs it there.
 
 **Never add a stage after grab mode.** While the pot waits for a grab, its output is the virtual value, and a later stage would change a value the knob does not yet control.
 

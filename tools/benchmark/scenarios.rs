@@ -9,9 +9,9 @@ pub static WITH_LOG_CURVE: Config<u16, f32> =
 
 // Scenario 3: Full featured (worst case)
 static FULL_FEATURED_ZONES: [SnapZone; 3] = [
-    SnapZone::new(0.0, 0.02, SnapZoneType::Snap),
-    SnapZone::new(0.5, 0.05, SnapZoneType::Snap),
-    SnapZone::new(1.0, 0.02, SnapZoneType::Snap),
+    SnapZone::new(0.0, 0.02),
+    SnapZone::new(0.5, 0.05),
+    SnapZone::new(1.0, 0.02),
 ];
 
 pub static FULL_FEATURED: Config<u16, f32> =

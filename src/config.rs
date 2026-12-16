@@ -8,12 +8,12 @@ use crate::snap_zones::SnapZone;
 /// `Config::new` takes the reading and output ranges and leaves every stage off; each builder method turns one on. Every method is a `const fn` that panics on a broken rule, so a configuration built in a `static` is checked by the compiler and a `PotHead` cannot be given a bad one. Settings in normalized units are converted to fixed point here, once.
 ///
 /// ```
-/// use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
+/// use pot_head::{Config, Input, Output, PotHead, SnapZone};
 ///
 /// static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(-60.0, 0.0))
 ///     .logarithmic()
 ///     .change_threshold(0.005)
-///     .snap_zones(&[SnapZone::new(1.0, 0.01, SnapZoneType::Snap)]);
+///     .snap_zones(&[SnapZone::new(1.0, 0.01)]);
 ///
 /// let mut pot = PotHead::new(&VOLUME);
 /// assert_eq!(pot.process(4095), Some(0.0));
@@ -75,7 +75,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
         self
     }
 
-    /// Apply snap and dead zones after the change threshold. Zones are checked in order and the first one containing the value applies; overlaps are allowed unless `disjoint_snap_zones` follows.
+    /// Output a zone's target for a value inside it, after the change threshold. Zones are checked in order and the first one containing the value applies; overlaps are allowed unless `disjoint_snap_zones` follows.
     pub const fn snap_zones(mut self, zones: &'static [SnapZone]) -> Self {
         self.snap_zones = zones;
         self
@@ -86,12 +86,12 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
     /// Panics if two zones overlap.
     ///
     /// ```compile_fail,E0080
-    /// use pot_head::{Config, Input, Output, SnapZone, SnapZoneType};
+    /// use pot_head::{Config, Input, Output, SnapZone};
     ///
     /// static BAD: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
     ///     .snap_zones(&[
-    ///         SnapZone::new(0.5, 0.1, SnapZoneType::Snap),
-    ///         SnapZone::new(0.55, 0.1, SnapZoneType::Dead),
+    ///         SnapZone::new(0.5, 0.1),
+    ///         SnapZone::new(0.55, 0.1),
     ///     ])
     ///     .disjoint_snap_zones();
     /// ```

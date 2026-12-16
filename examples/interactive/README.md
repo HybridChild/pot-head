@@ -28,7 +28,7 @@ Each potentiometer showcases different pot-head configurations:
 
 - **Response curves** - Linear and logarithmic
 - **Change threshold** - Holds the output still until the knob moves it by more than 5%
-- **Snap zones** - Snap-to values and dead zones
+- **Snap zones** - Snap to 0%, 50% and 100%
 - **Grab mode** - Pickup
 
 The noise filter is not part of **pot-head**. It is an exponential moving average on the knob's ADC readings (`src/ema.rs`), applied before `process()`. All pots share it, and it sees every reading whichever pot is selected, so it is never behind when you switch pots.
@@ -40,7 +40,6 @@ The noise filter is not part of **pot-head**. It is an exponential moving averag
 - **Orange marker** - Physical input position
 - **Dotted markers** - The change threshold on either side of the knob
 - **Blue zones** - Snap zones
-- **Gray zones** - Dead zones
 - **Value display** - Shows output value with configured precision
 - **Updates** - How many times `process()` reported a changed output. With noise turned up, a pot without a change threshold counts up on every frame and one with it holds still
 
