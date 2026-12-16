@@ -39,11 +39,13 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **Normalize first, denormalize last.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. Only these two stages know `TIn` and `TOut`.
 
-**The change threshold comes after the curve.** It decides when the output may move, so it measures change in the output: a threshold of 0.01 means the output never moves by less than 1% of its range, at either end of the knob.
+**The change threshold comes after the curve.** It decides when the output may move, so it measures change in the output: a threshold of 0.01 means the output never moves by less than 1% of its range, at either end of the knob, except to land on an end.
+
+**The ends of the range always pass the change threshold.** A slow turn moves the output in steps just above the threshold, and the last step rarely lands on the end, so without the exception the output would stop up to a threshold short: a MIDI pot would stick at 126. The exception does not let noise through, because leaving the end still takes a change above the threshold.
 
 **Snap zones come after the change threshold.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so the only stage after it is grab mode, which holds or passes the value but never changes it.
 
-**Never apply the change threshold after snap zones.** It would hold the output short of a target closer than the threshold, so a snap to 1.0 could stop at 0.99.
+**Never apply the change threshold after snap zones.** It would hold the output short of a target closer than the threshold, so a snap to 0.5 could stop at 0.49.
 
 **Never add a zone that holds the last output.** The output inside it would be whatever the last reading before the zone gave, so it would depend on how fast the knob turns: with such a zone at 50% ±5%, a knob that jumps from 90% to 50% would leave the output at 90%. A snap zone gives a center detent whose output depends only on where the knob is.
 

@@ -1,7 +1,7 @@
 /// A pot's runtime state. Every value is in Q15.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct State {
-    /// The knob's position after the change threshold, which moves it only when the curve's output differs from it by more than the threshold.
+    /// The knob's position after the change threshold, which moves it only when the curve's output differs from it by more than the threshold or is an end of the range.
     pub held: u16,
 
     /// The last output, which the next output is compared with. With grab mode it is also the parameter's virtual value, held until the knob grabs it.

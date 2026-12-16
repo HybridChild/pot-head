@@ -180,6 +180,8 @@ Hold the output still until the knob moves it by more than a set amount:
 
 The threshold is a fraction of the output range and applies after the curve: the value moves only when it differs from the held one by more than the threshold. It is off by default, and a threshold of 0.0 passes every change through.
 
+The two ends of the range always pass, so a slow turn reaches the exact `min` and `max` of the `Output` without snap zones there. The reading has to reach the end of the `Input` range, so for a knob that stops short of it, narrow that range or add a snap zone. Leaving an end takes a change above the threshold like any other, so noise at an end is held.
+
 To use a pot as a switch, compare `output()` with two levels, one to turn on and a lower one to turn off, further apart than the noise so that it does not chatter:
 
 ```rust

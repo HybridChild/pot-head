@@ -93,3 +93,44 @@ fn change_threshold_with_different_types() {
     assert_ne!(output, 0);
     assert!((output - 40).abs() < 2); // ~40
 }
+
+#[test]
+fn a_slow_sweep_reaches_both_ends() {
+    static LINEAR: Config<u16, u8> =
+        Config::new(Input::u16(0, 4095), Output::u8(0, 127)).change_threshold(0.01);
+    static LOGARITHMIC: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127))
+        .logarithmic()
+        .change_threshold(0.01);
+
+    for config in [&LINEAR, &LOGARITHMIC] {
+        let mut pot = PotHead::new(config);
+        for reading in 0..=4095 {
+            pot.process(reading);
+        }
+        assert_eq!(pot.output(), 127);
+
+        for reading in (0..=4095).rev() {
+            pot.process(reading);
+        }
+        assert_eq!(pot.output(), 0);
+    }
+}
+
+#[test]
+fn noise_at_an_end_is_held() {
+    static CONFIG: Config<u16> =
+        Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).change_threshold(0.01);
+
+    let mut pot = PotHead::new(&CONFIG);
+    pot.process(995);
+    assert_eq!(pot.process(1000), Some(1000));
+    for reading in [995, 1000, 992, 1000] {
+        assert_eq!(pot.process(reading), None);
+    }
+
+    pot.process(5);
+    assert_eq!(pot.process(0), Some(0));
+    for reading in [5, 0, 8, 0] {
+        assert_eq!(pot.process(reading), None);
+    }
+}

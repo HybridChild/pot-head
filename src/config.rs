@@ -57,7 +57,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
         self
     }
 
-    /// Hold the output until the value differs from it by more than `threshold`, a fraction of the output range. 0.0 passes every change through, as without this call.
+    /// Hold the output until the value differs from it by more than `threshold`, a fraction of the output range, or reaches either end of the range. 0.0 passes every change through, as without this call.
     ///
     /// Panics unless `threshold` is in 0.0..=1.0.
     ///
