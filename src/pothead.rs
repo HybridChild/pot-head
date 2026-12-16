@@ -25,11 +25,6 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
         }
     }
 
-    /// The configuration this pot was created with.
-    pub fn config(&self) -> &Config<TIn, TOut> {
-        self.config
-    }
-
     /// Run one reading through the pipeline and return the output if it changed.
     ///
     /// Returns `Some` on the first call and whenever the output differs from the previous call's, compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the change threshold, a dead zone or grab mode holds the output; [`output`](Self::output) reads it then.
