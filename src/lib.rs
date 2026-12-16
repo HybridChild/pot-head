@@ -24,14 +24,12 @@ mod change_threshold;
 mod config;
 mod curves;
 mod fixed;
-mod grab_mode;
 mod pothead;
 mod range;
 mod snap_zones;
 mod state;
 
 pub use config::Config;
-pub use grab_mode::GrabMode;
 pub use pothead::PotHead;
 pub use range::{Input, Output, OutputType, ReadingType};
 pub use snap_zones::{SnapZone, SnapZoneType};

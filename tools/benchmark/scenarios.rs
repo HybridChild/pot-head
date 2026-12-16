@@ -19,7 +19,7 @@ pub static FULL_FEATURED: Config<u16, f32> =
         .logarithmic()
         .change_threshold(0.01)
         .snap_zones(&FULL_FEATURED_ZONES)
-        .grab_mode(GrabMode::Pickup);
+        .pickup();
 
 // Scenario 4: Type comparison (u16→u16 vs u16→f32)
 pub static U16_TO_U16: Config<u16, u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000));

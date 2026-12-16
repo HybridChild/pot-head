@@ -61,7 +61,7 @@ pot-head = "0.3"
 ### Example - Logarithmic Volume Control
 
 ```rust
-use pot_head::{Config, GrabMode, Input, Output, PotHead, SnapZone, SnapZoneType};
+use pot_head::{Config, Input, Output, PotHead, SnapZone, SnapZoneType};
 
 // Define static configuration (stored in flash); a broken setting is a compile error
 static VOLUME_CONFIG: Config<u16, f32> = Config::new(
@@ -75,7 +75,7 @@ static VOLUME_CONFIG: Config<u16, f32> = Config::new(
     SnapZone::new(0.0, 0.02, SnapZoneType::Snap),  // 0.00-0.02 snaps to -60dB
     SnapZone::new(1.0, 0.02, SnapZoneType::Snap),  // 0.98-1.00 snaps to 0dB
 ])
-.grab_mode(GrabMode::Pickup);
+.pickup();
 
 // Create potentiometer instance; `new` is const and cannot fail
 let mut volume_pot = PotHead::new(&VOLUME_CONFIG);

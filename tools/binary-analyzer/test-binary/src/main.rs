@@ -10,7 +10,7 @@ static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0
     .logarithmic()
     .change_threshold(0.01)
     .snap_zones(&[SnapZone::new(0.5, 0.02, SnapZoneType::Snap)])
-    .grab_mode(GrabMode::Pickup);
+    .pickup();
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {

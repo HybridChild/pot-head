@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values: it normalizes, shapes, applies a change threshold, snap zones and grab modes, and returns the result. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
+**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values: it normalizes, shapes, applies a change threshold, snap zones and grab mode, and returns the result. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
 
 ## Where Things Are Explained
 
