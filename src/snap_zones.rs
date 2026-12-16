@@ -41,11 +41,6 @@ impl SnapZone {
     pub(crate) fn contains(&self, value: u16) -> bool {
         self.low <= value && value <= self.high
     }
-
-    /// Whether the two zones share a value.
-    pub(crate) const fn overlaps(&self, other: &SnapZone) -> bool {
-        self.low <= other.high && other.low <= self.high
-    }
 }
 
 #[cfg(test)]
@@ -72,17 +67,5 @@ mod tests {
         let top = SnapZone::new(1.0, 0.02);
         assert!(top.contains(ONE));
         assert_eq!(top.target, ONE);
-    }
-
-    #[test]
-    fn overlaps() {
-        let a = SnapZone::new(0.0, 0.05);
-        let b = SnapZone::new(0.5, 0.05);
-        let c = SnapZone::new(0.03, 0.03);
-
-        assert!(!a.overlaps(&b));
-        assert!(!b.overlaps(&c));
-        assert!(a.overlaps(&c));
-        assert!(c.overlaps(&a));
     }
 }

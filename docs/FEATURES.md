@@ -27,7 +27,6 @@ if let Some(level) = pot.process(adc_value) {
 | `logarithmic()` | Logarithmic response curve |
 | `change_threshold(threshold)` | Minimum change that moves the output |
 | `snap_zones(zones)` | Exact values the output snaps to |
-| `disjoint_snap_zones()` | Rejects overlapping snap zones |
 | `pickup()` | Grab mode |
 
 ### Sharing a Configuration
@@ -63,7 +62,6 @@ error[E0080]: evaluation panicked: input_min must be below input_max
 | `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
 | `threshold` in 0.0–1.0 | `change_threshold` |
 | `target` and `threshold` in 0.0–1.0 | `SnapZone::new` |
-| No two zones overlap | `disjoint_snap_zones` (optional) |
 
 ## Input and Output Types
 
@@ -201,7 +199,7 @@ A zone covers `target ± threshold` and outputs exactly `target` anywhere inside
 ])
 ```
 
-Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies. Call `disjoint_snap_zones()` after `snap_zones` to reject overlapping zones at compile time.
+Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
 
 ## Grab Mode
 
