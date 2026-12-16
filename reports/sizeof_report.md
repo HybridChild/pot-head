@@ -4,7 +4,7 @@
 > are deterministic and depend only on the target architecture and compiler version,
 > not on hardware. Results should be identical across machines with the same toolchain.
 
-**Generated:** 2026-12-16 18:37:33 UTC
+**Generated:** 2026-12-16 18:56:45 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -20,7 +20,6 @@
 | PotHead<u16, f32> | 16 |
 | PotHead<u16, u16> | 16 |
 | PotHead<u8, f32> | 16 |
-| PotHead<u16, f32> without `grab-mode` | 12 |
 
 ## Common Configurations
 

@@ -1,5 +1,3 @@
-#![cfg(feature = "grab-mode")]
-
 mod common;
 use common::{assert_near, output_after};
 

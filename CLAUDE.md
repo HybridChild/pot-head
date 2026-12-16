@@ -19,7 +19,7 @@ Each fact has one home. Correct it there rather than restating it elsewhere, thi
 
 DESIGN.md gives the reasons behind the pipeline order, the normalized space, fixed point and the shared configuration.
 
-- `no_std` with no heap, no `unsafe` and no dependencies. Feature-gate only grab mode, which grows every pot's state, and give any new dependency its own feature.
+- `no_std` with no heap, no `unsafe` and no dependencies. Every stage is always compiled in, and any new dependency gets its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
 - The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
 - The pipeline order is fixed: normalize → curve → change threshold → snap zones → grab mode → denormalize. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only those two touch `TIn` and `TOut`, and only denormalize to an `f32` output uses floating point.
@@ -39,7 +39,6 @@ FEATURES.md is the reference. The mistakes most easily made:
 - Snap zones are checked in order and the first match wins. Overlaps are allowed unless the config calls `disjoint_snap_zones()`. A `Snap` zone outputs its target; a `Dead` zone holds the last output.
 - Filter noisy readings before `process()`, with one filter per knob and not one per pot, updated on every reading. Never filter the output.
 - When one physical pot switches between parameters, call `release()` on the outgoing pot; the incoming one needs no call. After a preset load, `set_virtual_value` is enough by itself, because it releases the pot too.
-- `.grab_mode(..)` exists only with the `grab-mode` feature.
 
 ## Performance Guidance
 
@@ -51,17 +50,15 @@ Quote numbers from `reports/` rather than estimating, and measure on a non-FPU t
 ## Testing
 
 - Unit tests sit in `#[cfg(test)]` modules beside the code in `src/`. `tests/` exercises the library through its public API, one file per area.
-- Gate a test on the features it needs with `#[cfg(feature = "...")]`, so the suite passes both with `--no-default-features` and with `--all-features`. Run both.
 - New behavior needs tests.
 
 ## Commands
 
-`scripts/ci-local` checks formatting for the library, examples and tools; runs clippy with no and with all features, the tests with no and all features, and the docs; and builds `no_std` for thumbv6m and thumbv7em with each feature, and the examples. It skips the binary analyzer, which CI runs as its own workflow. Run it before committing.
+`scripts/ci-local` checks formatting for the library, examples and tools; runs clippy and the tests, and builds the docs, the library as `no_std` for thumbv6m and thumbv7em, and the examples. It skips the binary analyzer, which CI runs as its own workflow. Run it before committing.
 
 ```bash
-cargo test --all-features
-cargo test --no-default-features
-cargo clippy --lib --all-features -- -D warnings
+cargo test
+cargo clippy --lib -- -D warnings
 cargo fmt
 ```
 

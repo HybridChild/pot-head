@@ -4,26 +4,20 @@ Flash footprint analysis tool for **pot-head** across ARM Cortex-M targets.
 
 ## What It Does
 
-Measures binary size impact of feature flags to answer:
-- **"How much Flash does each feature cost?"**
+Measures the binary size of a pot with every stage in use to answer:
+- **"How much Flash does pot-head cost on my target?"**
 - **"Should I use an MCU with an FPU?"**
-- **"Which features can I afford on my target?"**
 
 Analyzes:
 - `.text` section size (code in Flash)
 - Total Flash footprint
 - Symbol breakdown (what's using space)
-- Feature cost comparison across targets
+- Size comparison across targets
 
 ## Targets Analyzed
 
 - **Cortex-M0+** (`thumbv6m-none-eabi`) - No FPU, soft-float
 - **Cortex-M4F** (`thumbv7em-none-eabihf`) - Hardware FPU, hard-float
-
-## Feature Combinations Tested
-
-1. **minimal** - `--no-default-features`
-2. **default** - `grab-mode`
 
 ## Requirements
 
@@ -46,7 +40,7 @@ cat ../../reports/binary_report.md
 
 The script will:
 1. Install required Rust targets if needed
-2. Build test binary for all target/feature combinations
+2. Build test binary for each target
 3. Extract size information
 4. Analyze top symbols
 5. Generate markdown report
@@ -55,8 +49,8 @@ The script will:
 
 Generates `reports/binary_report.md` with:
 
-- **Flash Footprint Summary** - Size table for all combinations
-- **Feature Cost Breakdown** - Cost per feature, FPU savings
+- **Flash Footprint Summary** - Size table for each target
+- **Hardware FPU** - Flash saved by an FPU
 - **Top Symbols by Size** - What's consuming space
 
 ## Test Binary

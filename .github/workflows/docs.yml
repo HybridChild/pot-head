@@ -39,11 +39,5 @@ jobs:
           path: target
           key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Build docs with all features
-        run: cargo doc --no-deps --all-features
-
-      - name: Build docs with no default features
-        run: cargo doc --no-deps --no-default-features
-
-      - name: Check for broken intra-doc links
-        run: cargo doc --no-deps --all-features
+      - name: Build docs and check for broken intra-doc links
+        run: cargo doc --no-deps

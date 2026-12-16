@@ -5,17 +5,13 @@ edition = "2024"
 publish = false
 
 [dependencies]
-pot-head = { path = "../../..", default-features = false, features = ["grab-mode"] }
+pot-head = { path = "../../.." }
 cortex-m = "0.7"
 cortex-m-rt = "0.7"
 rp-pico = "0.9"
 rp2040-boot2 = "0.3"
 rtt-target = "0.6.2"
 panic-halt = "1.0.0"
-
-[features]
-default = ["grab-mode"]
-grab-mode = []
 
 [profile.release]
 opt-level = 3          # Maximum optimization

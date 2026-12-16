@@ -6,16 +6,11 @@ use pot_head::*;
 
 // Static ROM configuration
 // Exercises all major code paths to prevent dead code elimination
-const STAGES: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
+static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
     .logarithmic()
     .change_threshold(0.01)
-    .snap_zones(&[SnapZone::new(0.5, 0.02, SnapZoneType::Snap)]);
-
-#[cfg(feature = "grab-mode")]
-static CONFIG: Config<u16, f32> = STAGES.grab_mode(GrabMode::Pickup);
-
-#[cfg(not(feature = "grab-mode"))]
-static CONFIG: Config<u16, f32> = STAGES;
+    .snap_zones(&[SnapZone::new(0.5, 0.02, SnapZoneType::Snap)])
+    .grab_mode(GrabMode::Pickup);
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {

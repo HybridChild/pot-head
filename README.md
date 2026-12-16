@@ -60,9 +60,6 @@ Input (TIn)
 ```toml
 [dependencies]
 pot-head = "0.3"
-
-# Without grab mode
-pot-head = { version = "0.3", default-features = false }
 ```
 
 ### Example - Logarithmic Volume Control
@@ -108,29 +105,21 @@ loop {
 
 ---
 
-## Feature Flags
-
-| Feature | Description | Dependencies | Default |
-|---------|-------------|--------------|---------|
-| `grab-mode` | Pickup/PassThrough modes | None | ✅ |
-
----
-
 ## Memory Footprint
 
 On ARM Cortex-M4F/M7 (`thumbv7em-none-eabihf`):
 
 | | Size |
 |---|------|
-| `PotHead` in RAM, per pot | 16 bytes, or 12 without `grab-mode`, whatever its input and output types |
+| `PotHead` in RAM, per pot | 16 bytes, whatever its input and output types |
 | `Config` in flash, shared by any number of pots | 32-44 bytes, depending on its input and output types |
 
 **Code in flash**, for a pot with an `f32` output and every stage in use:
 
-| Target | Without `grab-mode` | Default |
-|--------|---------------------|---------|
-| Cortex-M0+ (no FPU) | 1.8KB | 1.8KB |
-| Cortex-M4F (with FPU) | 552B | 584B |
+| Target | Size |
+|--------|------|
+| Cortex-M0+ (no FPU) | 1.8KB |
+| Cortex-M4F (with FPU) | 584B |
 
 The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
 
