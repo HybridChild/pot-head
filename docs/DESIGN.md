@@ -73,7 +73,9 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **Settings are converted once, when the configuration is built.** The application writes `f32` fractions, and the `const fn`s that build the `static` turn them into fixed point, so `process()` never sees an `f32` setting.
 
-**Readings round to the nearest level.** A knob at 70% of its travel then normalizes to the same level as `set_virtual_value` of 70% of the output, so grab mode sees the two as equal.
+**Readings round to the nearest level.** A knob at 70% of its travel then normalizes to the same level as `set_virtual_value` of 70% of the output, so grab mode sees the two as equal. The reciprocal of the reading range is itself rounded, which can put a reading one level off. On a full-scale range of 8, 10, 12 or 14 bits it never does.
+
+**Readings are at most 16 bits wide.** Normalizing is then one `u32` multiply and a shift. A 32-bit reading would need a second path in 64-bit arithmetic, for precision that the 32769 levels cannot hold.
 
 **The logarithmic curve is a table.** A 129-entry table of the curve, computed by a `const fn` and interpolated linearly, replaces a run-time `expf`. It costs 258 bytes of flash, is within 3/32768 of the exact curve, and needs no math library.
 

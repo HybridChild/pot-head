@@ -4,7 +4,7 @@
 > are deterministic and depend only on the target architecture and compiler version,
 > not on hardware. Results should be identical across machines with the same toolchain.
 
-**Generated:** 2026-12-16 20:27:10 UTC
+**Generated:** 2026-12-16 20:38:48 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -14,16 +14,16 @@
 
 | Type | Size (bytes) |
 |------|--------------|
-| Config<u16, f32> | 44 |
-| Config<u16, u16> | 32 |
-| Config<u8, f32> | 40 |
+| Config<u16, f32> | 36 |
+| Config<u16, u16> | 24 |
+| Config<u8, f32> | 36 |
 | PotHead<u16, f32> | 12 |
 | PotHead<u16, u16> | 12 |
 | PotHead<u8, f32> | 12 |
 
 ## Summary
 
-- **Config storage** (flash): 32-44 bytes (depends on type parameters)
+- **Config storage** (flash): 24-36 bytes (depends on type parameters)
 - **Runtime state** (RAM): 12 bytes per `PotHead`, a reference to its config plus its state
 
 These measurements are for **ARM Cortex-M4F/M7 (with FPU)** and represent actual embedded target sizes.

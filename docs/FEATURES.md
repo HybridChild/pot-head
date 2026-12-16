@@ -77,9 +77,10 @@ static PWM: Config<u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000))
 
 | Side | Types |
 |------|-------|
-| `Input` | `u8`, `u16`, `u32`, `i8`, `i16`, `i32` |
+| `Input` | `u8`, `u16`, `i8`, `i16` |
 | `Output` | `u8`, `u16`, `u32`, `i8`, `i16`, `i32`, `f32` |
 
+- If the HAL returns a `u32` reading, cast it with `as u16`. The cast wraps above 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - `Output::*(min, max)` with `min` above `max` reverses the pot.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
 - An `f32` output costs two conversions, two multiplies and two adds on a call whose output changed, one set for the new output and one for the previous output it is compared with, and none on a call whose output is held.

@@ -25,7 +25,7 @@ pub(crate) mod sealed {
     }
 }
 
-/// A type a pot reads: `u8`, `u16`, `u32`, `i8`, `i16` or `i32`. Sealed.
+/// A type a pot reads: `u8`, `u16`, `i8` or `i16`. Sealed.
 pub trait ReadingType: sealed::Normalize {}
 
 /// A type a pot outputs: `u8`, `u16`, `u32`, `i8`, `i16`, `i32` or `f32`. Sealed.
@@ -38,38 +38,22 @@ pub trait OutputType: sealed::Scale {}
 pub struct Input<T> {
     min: T,
     max: T,
-    /// The multiplier `round(2^(31 + shift) / span)`, which lies in (2^31, 2^32], without its low 16 bits.
-    mul_high: u32,
-    /// The multiplier's low 16 bits.
-    mul_low: u32,
-    /// The smallest shift with `span < 2^shift`, so `offset · mul_high` stays below `2^(15 + shift)`, at most 2^31 for a 16-bit span.
-    shift: u8,
-}
-
-impl<T: Copy> Input<T> {
-    const fn with_span(min: T, max: T, span: u64) -> Self {
-        let mut shift = 0;
-        while (1u64 << shift) <= span {
-            shift += 1;
-        }
-        let mul = ((1u128 << (31 + shift)) + span as u128 / 2) / span as u128;
-        Self {
-            min,
-            max,
-            mul_high: (mul >> 16) as u32,
-            mul_low: (mul & 0xFFFF) as u32,
-            shift,
-        }
-    }
+    /// The multiplier `round(2^31 / span)`.
+    mul: u32,
 }
 
 macro_rules! reading_type {
-    ($t:ident, $wide:ty, $product:ty) => {
+    ($t:ident) => {
         impl Input<$t> {
             #[doc = concat!("A `", stringify!($t), "` reading range. Panics unless `min < max`, which in a `static` is a compile error.")]
             pub const fn $t(min: $t, max: $t) -> Self {
                 assert!(min < max, "input_min must be below input_max");
-                Self::with_span(min, max, (max as i64 - min as i64) as u64)
+                let span = (max as i32 - min as i32) as u32;
+                Self {
+                    min,
+                    max,
+                    mul: ((1 << 31) + span / 2) / span,
+                }
             }
         }
 
@@ -83,12 +67,9 @@ macro_rules! reading_type {
                 } else {
                     self
                 };
-                let offset = (clamped as $wide - input.min as $wide) as $product;
-                // `offset · mul / 2^16` in two products, each within $product, then rounded to nearest at the final shift: the result is the exact `offset · 2^15 / span` to within 2^-16 of a step before rounding, so a reading on a virtual value set by `set_virtual_value` lands on the same step.
-                let scaled = offset * input.mul_high as $product
-                    + ((offset * input.mul_low as $product) >> 16);
-                let half = 1 << (input.shift - 1);
-                (((scaled + half) >> input.shift) as u16).min(ONE)
+                let offset = (clamped as i32 - input.min as i32) as u32;
+                // `mul` is off by at most 1/2, so the product is at most 2^31 + span / 2 and the result is within span / 2^17 of a step of the exact one before rounding. For a 16-bit span that is under half a step, so `max` gives exactly 1.0.
+                ((offset * input.mul + (1 << 15)) >> 16) as u16
             }
         }
 
@@ -96,13 +77,11 @@ macro_rules! reading_type {
     };
 }
 
-// A 16-bit offset times a 16-bit half of the multiplier fits a u32; a 32-bit one needs a u64.
-reading_type!(u8, i32, u32);
-reading_type!(i8, i32, u32);
-reading_type!(u16, i32, u32);
-reading_type!(i16, i32, u32);
-reading_type!(u32, i64, u64);
-reading_type!(i32, i64, u64);
+// A wider reading would overflow the u32 product.
+reading_type!(u8);
+reading_type!(i8);
+reading_type!(u16);
+reading_type!(i16);
 
 /// The output range of a pot, built by the constructor named after its type, such as `Output::f32(0.0, 100.0)`.
 ///
@@ -234,20 +213,26 @@ mod tests {
     }
 
     #[test]
+    fn every_u16_span_maps_its_ends_exactly() {
+        for max in 1..=u16::MAX {
+            let input = Input::u16(0, max);
+            assert_eq!(0u16.normalize(&input), 0);
+            assert_eq!(max.normalize(&input), ONE, "0..={max}");
+        }
+    }
+
+    #[test]
     fn readings_round_to_the_nearest_step() {
         for max in [
             1u16, 2, 3, 255, 1000, 1023, 4095, 4096, 32767, 32768, 65534, 65535,
         ] {
             let input = Input::u16(0, max);
-            assert_eq!(max.normalize(&input), ONE, "0..={max}");
-            let step = (max / 4096).max(1);
-            for x in (0..=max).step_by(step as usize) {
+            // Half a step, plus the error of the rounded multiplier.
+            let bound = 0.5 + max as f64 / (1u32 << 17) as f64;
+            for x in 0..=max {
                 let exact = x as f64 * ONE as f64 / max as f64;
                 let n = x.normalize(&input) as f64;
-                assert!(
-                    (n - exact).abs() <= 0.5 + 1e-4,
-                    "{x} of {max}: {n} vs {exact}"
-                );
+                assert!((n - exact).abs() <= bound, "{x} of {max}: {n} vs {exact}");
             }
         }
         // The reading at 70% lands on the step `set_virtual_value(0.7)` gives.
@@ -256,14 +241,10 @@ mod tests {
     }
 
     #[test]
-    fn wide_and_signed_ranges() {
-        let input = Input::u32(0, u32::MAX);
-        assert_eq!(u32::MAX.normalize(&input), ONE);
-        assert_eq!((u32::MAX / 2 + 1).normalize(&input), ONE / 2);
-
-        let input = Input::i32(i32::MIN, i32::MAX);
-        assert_eq!(i32::MIN.normalize(&input), 0);
-        assert_eq!(i32::MAX.normalize(&input), ONE);
+    fn signed_ranges() {
+        let input = Input::i16(i16::MIN, i16::MAX);
+        assert_eq!(i16::MIN.normalize(&input), 0);
+        assert_eq!(i16::MAX.normalize(&input), ONE);
 
         let input = Input::i16(-100, 100);
         assert_eq!(0i16.normalize(&input), ONE / 2);
