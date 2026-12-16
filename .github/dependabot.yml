@@ -2,7 +2,13 @@ version: 2
 updates:
   # Cargo dependencies
   - package-ecosystem: "cargo"
-    directory: "/"
+    directories:
+      - "/"
+      - "/examples/interactive"
+      - "/tools/benchmark/rp2040"
+      - "/tools/benchmark/rp2350"
+      - "/tools/binary-analyzer/test-binary"
+      - "/tools/sizeof-calculator"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
