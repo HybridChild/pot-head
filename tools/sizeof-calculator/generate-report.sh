@@ -46,6 +46,10 @@ SIZE_POTHEAD_U16_F32=$(read_size SIZE_POTHEAD_U16_F32)
 SIZE_POTHEAD_U16_U16=$(read_size SIZE_POTHEAD_U16_U16)
 SIZE_POTHEAD_U8_F32=$(read_size SIZE_POTHEAD_U8_F32)
 
+# The second build replaces the binary, so it comes after the reads above
+cargo build --release --target "$TARGET" --bin sizeof-embedded --no-default-features
+SIZE_POTHEAD_NO_GRAB=$(read_size SIZE_POTHEAD_U16_F32)
+
 CONFIG_MIN=$(printf '%s\n' "$SIZE_CONFIG_U16_F32" "$SIZE_CONFIG_U16_U16" "$SIZE_CONFIG_U8_F32" | sort -n | head -1)
 CONFIG_MAX=$(printf '%s\n' "$SIZE_CONFIG_U16_F32" "$SIZE_CONFIG_U16_U16" "$SIZE_CONFIG_U8_F32" | sort -n | tail -1)
 
@@ -92,6 +96,7 @@ cat > "$REPORT_FILE" << EOF
 | PotHead<u16, f32> | $SIZE_POTHEAD_U16_F32 |
 | PotHead<u16, u16> | $SIZE_POTHEAD_U16_U16 |
 | PotHead<u8, f32> | $SIZE_POTHEAD_U8_F32 |
+| PotHead<u16, f32> without \`grab-mode\` | $SIZE_POTHEAD_NO_GRAB |
 
 ## Common Configurations
 

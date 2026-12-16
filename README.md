@@ -118,19 +118,23 @@ loop {
 
 ## Memory Footprint
 
-**Static ROM Configuration:**
-- Config stored in flash: 40-44 bytes (depends on type parameters)
-- Runtime state in RAM: 40 bytes per instance with default features
+On ARM Cortex-M4F/M7 (`thumbv7em-none-eabihf`):
 
-**Typical costs:**
-- `PotHead<u16, u16>` and `PotHead<u16, f32>`: 40 bytes RAM (the output type does not change the size)
-- Grab mode state: 16 bytes, included in base cost
+| | Size |
+|---|------|
+| `PotHead` in RAM, per pot | 16 bytes, or 12 without `grab-mode`, whatever its input and output types |
+| `Config` in flash, shared by any number of pots | 32-44 bytes, depending on its input and output types |
 
-**Binary sizes (library logic):**
-- **Cortex-M0+ (no FPU):** 1.7KB (minimal) to 2.9KB (default with std-math)
-- **Cortex-M4F (with FPU):** 198B (minimal) to 624B (full features)
+**Code in flash**, for a pot with an `f32` output and every stage in use:
 
-*Measured on ARM Cortex-M4F/M7 (`thumbv7em-none-eabihf`). See [`reports/sizeof_report.md`](reports/sizeof_report.md) and [`reports/binary_report.md`](reports/binary_report.md) for detailed analysis.*
+| Target | Without `grab-mode` | Default |
+|--------|---------------------|---------|
+| Cortex-M0+ (no FPU) | 1.8KB | 1.8KB |
+| Cortex-M4F (with FPU) | 552B | 584B |
+
+The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
+
+*See [`reports/sizeof_report.md`](reports/sizeof_report.md) and [`reports/binary_report.md`](reports/binary_report.md) for detailed analysis.*
 
 ---
 
@@ -140,12 +144,16 @@ loop {
 
 | Platform | Configuration | Time | Cycles |
 |----------|--------------|------|--------|
-| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 8.99µs | 1,123 |
-| | With logarithmic curve | 32.52µs | 4,065 |
-| | Full featured | 47.02µs | 5,877 |
-| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.86µs | 128 |
-| | With logarithmic curve | 1.76µs | 264 |
-| | Full featured | 2.28µs | 341 |
+| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 6.30µs | 787 |
+| | With logarithmic curve | 6.47µs | 808 |
+| | Full featured | 6.96µs | 870 |
+| | Baseline, integer output | 1.46µs | 182 |
+| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.98µs | 146 |
+| | With logarithmic curve | 1.10µs | 164 |
+| | Full featured | 1.29µs | 193 |
+| | Baseline, integer output | 0.91µs | 136 |
+
+The output is `f32` unless the row says otherwise, and it changes on every call. A held output costs less, because it skips the conversion to the output type.
 
 *See [`reports/rp2040_benchmarks.md`](reports/rp2040_benchmarks.md) and [`reports/rp2350_benchmarks.md`](reports/rp2350_benchmarks.md) for complete benchmark data.*
 
