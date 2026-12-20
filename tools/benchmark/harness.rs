@@ -137,7 +137,7 @@ where
 
 #[inline(never)]
 fn bench_baseline() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
+    static mut POT: Option<PotHead<f32>> = None;
 
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
@@ -153,7 +153,7 @@ fn bench_baseline() {
 
 #[inline(never)]
 fn bench_with_log_curve() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
+    static mut POT: Option<PotHead<f32>> = None;
 
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
@@ -169,7 +169,7 @@ fn bench_with_log_curve() {
 
 #[inline(never)]
 fn bench_full_featured() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
+    static mut POT: Option<PotHead<f32>> = None;
 
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
@@ -189,7 +189,7 @@ fn bench_full_featured() {
 
 #[inline(never)]
 fn bench_u16_to_u16() {
-    static mut POT: Option<PotHead<u16, u16>> = None;
+    static mut POT: Option<PotHead<u16>> = None;
 
     unsafe {
         let pot_ptr = core::ptr::addr_of_mut!(POT);

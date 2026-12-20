@@ -9,8 +9,8 @@ fn snap_zone_basic() {
         SnapZone::new(0.0, 0.05), // Snap to 0% within ±5%
     ];
 
-    static CONFIG: Config<u16, f32> =
-        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
+    static CONFIG: Config<f32> =
+        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -38,8 +38,8 @@ fn multiple_snap_zones() {
         SnapZone::new(1.0, 0.02), // 100% ±2%
     ];
 
-    static CONFIG: Config<u16, f32> =
-        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
+    static CONFIG: Config<f32> =
+        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -65,8 +65,8 @@ fn overlapping_zones_first_match_wins() {
         SnapZone::new(0.05, 0.03), // 5% ±3% (range: 0.02 to 0.08, overlaps!)
     ];
 
-    static CONFIG: Config<u16, f32> =
-        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
+    static CONFIG: Config<f32> =
+        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -83,8 +83,8 @@ fn overlapping_zones_first_match_wins() {
 fn empty_snap_zones() {
     static SNAP_ZONES: [SnapZone; 0] = [];
 
-    static CONFIG: Config<u16, f32> =
-        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
+    static CONFIG: Config<f32> =
+        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
 
     let mut pot = PotHead::new(&CONFIG);
 

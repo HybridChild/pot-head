@@ -31,13 +31,13 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 Every reading passes through the same stages in the same order:
 
 ```text
-  TIn ──► normalize ──► change threshold ──► curve ──► snap zones ──► grabbing ──► denormalize ──► TOut
+  i32 ──► normalize ──► change threshold ──► curve ──► snap zones ──► grabbing ──► denormalize ──► TOut
                   └─────────────────── u16, 0 to 0x8000 (0.0 to 1.0) ──────────────────┘
 ```
 
 A stage that is not configured passes its value through unchanged. The order is fixed, and each position has a reason.
 
-**Normalize first, denormalize last.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. Only these two stages know `TIn` and `TOut`.
+**Normalize first, denormalize last.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. Only normalize knows the units of the reading, and only denormalize and the check for an unchanged output know `TOut`.
 
 **The change threshold comes before the curve.** It holds the output still against the noise in the readings, and that noise is the same size in knob travel wherever the knob is, so one threshold fits the whole range.
 
@@ -61,7 +61,7 @@ Every stage between normalize and denormalize works on a fraction of the range: 
 
 **A setting means the same whatever the ranges.** A snap zone 0.02 wide is 2% of the range for a 12-bit ADC feeding a dB value and for a 10-bit ADC feeding a MIDI value, and changing either range does not retune a zone or a threshold.
 
-**No stage sees `TIn` or `TOut`.** The generic types meet the pipeline only at its two ends, so each stage is written once, for the fixed-point fraction described next. An inverted output range, with `output_min` above `output_max`, reverses the pot without any stage knowing.
+**No stage works in reading or output units.** Those units meet the pipeline only at its two ends, so each stage is written once, for the fixed-point fraction described next. An inverted output range, with `output_min` above `output_max`, reverses the pot without any stage knowing.
 
 The cost is that settings are fractions, not output units, and that through a non-linear curve the two kinds differ: the change threshold is a fraction of knob travel, while a snap zone's target and width are fractions of the output.
 
@@ -77,7 +77,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **Readings round to the nearest level.** A knob at 70% of its travel then normalizes to the same level as `set_output` of 70% of the output, so grabbing sees the two as equal. The reciprocal of the reading range is itself rounded, which can put a reading one level off. On a full-scale range of 8, 10, 12 or 14 bits it never does.
 
-**Readings are at most 16 bits wide.** Normalizing is then one `u32` multiply and a shift. A 32-bit reading would need a second path in 64-bit arithmetic, for precision that the 32769 levels cannot hold.
+**A reading range spans at most 16 bits.** Normalizing is then one `u32` multiply and a shift. A wider span would need 64-bit arithmetic, for precision that the 32769 levels cannot hold.
 
 **The logarithmic curve is a table.** A 129-entry table of the curve, computed by a `const fn` and interpolated linearly, replaces a run-time `expf`. It costs 258 bytes of flash, is within 3/32768 of the exact curve, and needs no math library.
 
@@ -89,7 +89,9 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **`process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once it is built it stays valid, and `process()` has no error to return on any sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
 
-**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
+**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TOut`, so an output range is checked by a constructor named after its concrete type, `Output::f32(0.0, 1.0)`, and `Config::new` only stores the two ranges. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
+
+**The reading type is not part of the configuration.** `Input` holds its range as `i32`, and `process()` takes any type that converts to `i32` without loss, so the output type is the only type parameter. The price is 4 bytes of flash per configuration over a range held as `u16`, and that the compiler does not check that the readings have the type the range was written for.
 
 **Every stage is always compiled in.** The configuration alone decides which stages run, so one build of the crate serves every pot, and the API, the tests and the measurements have a single variant. The price is paid for stages no pot uses. In RAM, a pot without grabbing still carries its state, 1 of the pot's 12 bytes. In flash, a build can link the code of unused stages and the 258-byte curve table: the compiler drops them only where it can work out the configuration of each `process()` call. It often can for a single pot, but not for several pots at `opt-level = "s"` or `"z"`, even when they share one configuration.
 

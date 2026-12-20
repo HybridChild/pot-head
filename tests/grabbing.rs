@@ -3,27 +3,27 @@ use common::{assert_near, output_after};
 
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
-static CONFIG_WITHOUT_GRABBING: Config<u16, f32> =
-    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0));
+static CONFIG_WITHOUT_GRABBING: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0));
 
-static CONFIG_GRABBING: Config<u16, f32> =
-    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0)).grabbing();
+static CONFIG_GRABBING: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0)).grabbing();
 
-static CONFIG_GRABBING_SNAPPED: Config<u16, f32> =
-    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+static CONFIG_GRABBING_SNAPPED: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
         .snap_zones(&[SnapZone::new(0.5, 0.05)])
         .grabbing();
 
-static CONFIG_GRABBING_BOTTOM_SNAP: Config<u16, f32> =
-    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+static CONFIG_GRABBING_BOTTOM_SNAP: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
         .snap_zones(&[SnapZone::new(0.0, 0.02)])
         .grabbing();
 
-static CONFIG_GRABBING_WIDE: Config<u16, f32> =
-    Config::new(Input::u16(0, 1000), Output::f32(0.0, 200.0)).grabbing();
+static CONFIG_GRABBING_WIDE: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 200.0)).grabbing();
 
-static CONFIG_GRABBING_THRESHOLD: Config<u16, f32> =
-    Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+static CONFIG_GRABBING_THRESHOLD: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
         .change_threshold(0.05)
         .grabbing();
 
@@ -273,8 +273,8 @@ fn grabs_pot_resting_at_set_output() {
 
 #[test]
 fn grabs_pot_at_any_reading_that_shows_the_held_output() {
-    static PLAIN: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127));
-    static MIDI: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127)).grabbing();
+    static PLAIN: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127)).grabbing();
 
     for reading in 0..=4095 {
         let shown = output_after(&mut PotHead::new(&PLAIN), reading);
@@ -288,7 +288,7 @@ fn grabs_pot_at_any_reading_that_shows_the_held_output() {
 
 #[test]
 fn waits_one_output_step_away_from_the_held_output() {
-    static MIDI: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127)).grabbing();
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127)).grabbing();
     let mut pot = PotHead::new(&MIDI);
     pot.set_output(64);
 
@@ -303,7 +303,7 @@ fn waits_one_output_step_away_from_the_held_output() {
 
 #[test]
 fn grabs_new_pot_whose_readings_stop_short_of_the_end() {
-    static MIDI: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127)).grabbing();
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127)).grabbing();
     let mut pot = PotHead::new(&MIDI);
 
     // This ADC never reads below 8
@@ -325,7 +325,7 @@ fn grabs_pot_resting_in_snap_zone_at_initial_output() {
 /// Leave a pot at `stored` per mille, resume it with the knob at the first of `waiting`, and check that it grabs only at `grabbing`.
 #[track_caller]
 fn assert_resumed_pot_waits(
-    config: &'static Config<u16, f32>,
+    config: &'static Config<f32>,
     stored: u16,
     waiting: &[u16],
     grabbing: u16,
@@ -397,7 +397,7 @@ fn physical_position_moves_only_past_the_change_threshold() {
 
 #[test]
 fn physical_position_is_after_the_curve() {
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
         .logarithmic()
         .change_threshold(0.05)
         .grabbing();

@@ -17,7 +17,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 
 ### Core Functionality
 
-- ✅ **Dual type parameters** - Separate input (ADC) and output types (`PotHead<u16, f32>`)
+- ✅ **Typed output** - An integer or `f32` output (`PotHead<f32>`) from a reading of any integer type that converts to `i32`
 - ✅ **Response curves** - Linear and logarithmic
 - ✅ **Change threshold** - Hysteresis that holds the output still until the knob moves by more than a set amount
 - ✅ **Snap zones** - Output an exact value, such as 0 dB or the center, anywhere near it
@@ -37,7 +37,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 Input processing follows a fixed order:
 
 ```
-Input (TIn)
+Reading (integer)
   → Normalize to a fixed-point fraction (0.0-1.0)
   → Change Threshold
   → Response Curve
@@ -64,8 +64,8 @@ pot-head = "0.3"
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 // Define static configuration (stored in flash); a broken setting is a compile error
-static VOLUME_CONFIG: Config<u16, f32> = Config::new(
-    Input::u16(0, 4095),       // 12-bit ADC
+static VOLUME_CONFIG: Config<f32> = Config::new(
+    Input::new(0, 4095),       // 12-bit ADC
     Output::f32(-60.0, 0.0),   // -60dB to 0dB (silence to unity gain)
 )
 .logarithmic()
@@ -107,8 +107,8 @@ On a 32-bit target:
 
 | | Size |
 |---|------|
-| `PotHead` in RAM, per pot | 12 bytes, whatever its input and output types |
-| `Config` in flash, shared by any number of pots | Under 40 bytes, depending on its input and output types |
+| `PotHead` in RAM, per pot | 12 bytes, whatever its output type |
+| `Config` in flash, shared by any number of pots | 28 to 40 bytes, depending on its output type |
 
 **Code in flash**, for a pot with an `f32` output and every stage in use:
 

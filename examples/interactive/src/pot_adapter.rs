@@ -2,33 +2,31 @@ use crate::color_scheme::ColorScheme;
 use crate::pot_spec::{PotSpec, ZoneSpec};
 use crate::renderable_pot::{RenderInfo, RenderablePot, SnapZoneRange};
 use num_traits::AsPrimitive;
-use pot_head::{OutputType, PotHead, ReadingType};
+use pot_head::{OutputType, PotHead};
 use std::fmt::Display;
 
-/// Adapts a PotHead<TIn, TOut> to the RenderablePot trait
-pub struct PotAdapter<TIn: 'static, TOut: 'static + OutputType> {
-    pot: PotHead<TIn, TOut>,
+/// Adapts a PotHead<TOut> to the RenderablePot trait
+pub struct PotAdapter<TOut: 'static + OutputType> {
+    pot: PotHead<TOut>,
     label: &'static str,
     color_scheme: ColorScheme,
     precision: usize,
-    last_input: TIn,
+    last_input: u16,
     /// How many `process()` calls reported a changed output.
     updates: u32,
-    input_min: TIn,
-    input_max: TIn,
+    input_min: u16,
+    input_max: u16,
     output_min: TOut,
     output_max: TOut,
     change_threshold: Option<f32>,
     zones: &'static [ZoneSpec],
 }
 
-impl<TIn, TOut> PotAdapter<TIn, TOut>
+impl<TOut> PotAdapter<TOut>
 where
-    TIn: ReadingType + PartialOrd + AsPrimitive<f32>,
     TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display,
-    u16: AsPrimitive<TIn>,
 {
-    pub fn new(pot: PotHead<TIn, TOut>, spec: &PotSpec<TIn, TOut>) -> Self {
+    pub fn new(pot: PotHead<TOut>, spec: &PotSpec<TOut>) -> Self {
         let (input_min, input_max) = spec.input_range;
         let (output_min, output_max) = spec.output_range;
 
@@ -49,16 +47,13 @@ where
     }
 }
 
-impl<TIn, TOut> RenderablePot for PotAdapter<TIn, TOut>
+impl<TOut> RenderablePot for PotAdapter<TOut>
 where
-    TIn: ReadingType + PartialOrd + AsPrimitive<f32>,
     TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display,
-    u16: AsPrimitive<TIn>,
 {
     fn process(&mut self, reading: u16) {
-        let input = reading.as_();
-        self.last_input = input;
-        if self.pot.process(input).is_some() {
+        self.last_input = reading;
+        if self.pot.process(reading).is_some() {
             self.updates += 1;
         }
     }
@@ -66,8 +61,8 @@ where
     fn get_render_info(&self) -> RenderInfo {
         let (output_min, output_max) = (self.output_min, self.output_max);
 
-        let input_min_f = self.input_min.as_();
-        let input_max_f = self.input_max.as_();
+        let input_min_f = f32::from(self.input_min);
+        let input_max_f = f32::from(self.input_max);
         let output_min_f = output_min.as_();
         let output_max_f = output_max.as_();
         let output_f = self.pot.output().as_();
@@ -78,7 +73,7 @@ where
         };
 
         // Use the actual input value that was last provided
-        let input_f = self.last_input.as_();
+        let input_f = f32::from(self.last_input);
 
         // Calculate normalized input position (0.0-1.0)
         let input_normalized = if input_max_f != input_min_f {
@@ -108,13 +103,6 @@ where
             (output_max, output_min)
         };
 
-        // Determine input precision (0 for integers, same as output for floats)
-        let input_precision = if input_min_f.fract() == 0.0 && input_max_f.fract() == 0.0 {
-            0
-        } else {
-            self.precision
-        };
-
         // Calculate threshold positions for visualization
         let threshold_positions = match self.change_threshold {
             None => vec![],
@@ -140,11 +128,8 @@ where
         RenderInfo {
             label: self.label.to_string(),
             threshold_info,
-            input_value: format!("{:.prec$}", input_f, prec = input_precision),
-            input_range: (
-                format!("{:.prec$}", input_min_f, prec = input_precision),
-                format!("{:.prec$}", input_max_f, prec = input_precision),
-            ),
+            input_value: self.last_input.to_string(),
+            input_range: (self.input_min.to_string(), self.input_max.to_string()),
             output_value: format!("{:.prec$}", output_f, prec = self.precision),
             output_range: (
                 format!("{:.prec$}", display_min.as_(), prec = self.precision),

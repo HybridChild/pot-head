@@ -1,6 +1,6 @@
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
-static PLAIN: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(0, 1000));
+static PLAIN: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 1000));
 
 #[test]
 fn first_call_reports_even_the_initial_output() {
@@ -11,7 +11,7 @@ fn first_call_reports_even_the_initial_output() {
 
 #[test]
 fn output_before_the_first_call_is_the_range_min() {
-    static INVERTED: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(1000, 0));
+    static INVERTED: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(1000, 0));
     let pot = PotHead::new(&INVERTED);
     assert_eq!(pot.output(), 1000);
 }
@@ -28,7 +28,7 @@ fn repeated_reading_reports_nothing() {
 #[test]
 fn change_threshold_hold_reports_nothing() {
     static CONFIG: Config<u16> =
-        Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).change_threshold(0.05);
+        Config::new(Input::new(0, 1000), Output::u16(0, 1000)).change_threshold(0.05);
     let mut pot = PotHead::new(&CONFIG);
     assert_eq!(pot.process(500), Some(500));
     assert_eq!(pot.process(520), None);
@@ -38,7 +38,7 @@ fn change_threshold_hold_reports_nothing() {
 
 #[test]
 fn snap_zone_reports_its_target_once() {
-    static CONFIG: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(0, 1000))
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 1000))
         .snap_zones(&[SnapZone::new(0.5, 0.1)]);
     let mut pot = PotHead::new(&CONFIG);
     assert_eq!(pot.process(300), Some(300));
@@ -51,7 +51,7 @@ fn snap_zone_reports_its_target_once() {
 #[test]
 fn coarse_integer_output_reports_only_its_own_steps() {
     // 2048 and 2049 normalize to different levels but round to the same MIDI value.
-    static MIDI: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127));
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
     let mut pot = PotHead::new(&MIDI);
     assert_eq!(pot.process(2048), Some(64));
     assert_eq!(pot.process(2049), None);
@@ -60,7 +60,7 @@ fn coarse_integer_output_reports_only_its_own_steps() {
 
 #[test]
 fn f32_output_reports_each_change() {
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0));
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0));
     let mut pot = PotHead::new(&CONFIG);
     assert!(pot.process(500).is_some());
     assert_eq!(pot.process(500), None);
@@ -69,7 +69,7 @@ fn f32_output_reports_each_change() {
 
 #[test]
 fn grabbing_reports_the_held_output_once_and_then_the_knob() {
-    static CONFIG: Config<u16> = Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).grabbing();
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 1000)).grabbing();
     let mut pot = PotHead::new(&CONFIG);
 
     pot.set_output(700);

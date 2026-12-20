@@ -5,7 +5,7 @@ use pot_head::{Config, Input, Output, PotHead};
 
 #[test]
 fn u16_to_u16_normalization() {
-    static CONFIG: Config<u16, u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 255));
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 255));
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -30,7 +30,7 @@ fn u16_to_u16_normalization() {
 
 #[test]
 fn u16_to_f32_normalization() {
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0));
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0));
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -55,7 +55,7 @@ fn u16_to_f32_normalization() {
 
 #[test]
 fn input_clamping() {
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(100, 200), Output::f32(0.0, 1.0));
+    static CONFIG: Config<f32> = Config::new(Input::new(100, 200), Output::f32(0.0, 1.0));
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -71,7 +71,7 @@ fn input_clamping() {
 
 #[test]
 fn inverted_output_range() {
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 100), Output::f32(1.0, 0.0));
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 100), Output::f32(1.0, 0.0));
 
     let mut pot = PotHead::new(&CONFIG);
 

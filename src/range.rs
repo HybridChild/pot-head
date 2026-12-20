@@ -1,16 +1,11 @@
-//! The reading and output ranges: the only places `TIn` and `TOut` meet the pipeline.
+//! The reading and output ranges: the only places a reading and `TOut` meet the pipeline.
 //!
-//! A generic `const fn` can store a `TIn` but not compare or convert one, so each range is built by a `const fn` on its concrete type, such as `Input::u16`, which validates it and precomputes what the conversion needs. The conversion itself runs through a sealed trait at run time.
+//! Each range is built by a `const fn` that validates it and precomputes what the conversion needs. A generic `const fn` can store a `TOut` but not compare or convert one, so an output range is built by a `const fn` on its concrete type, such as `Output::f32`, and converted through a sealed trait at run time.
 
 use crate::fixed::ONE;
 
 pub(crate) mod sealed {
-    use super::{Input, Output};
-
-    /// Maps a reading into Q15.
-    pub trait Normalize: Copy {
-        fn normalize(self, input: &Input<Self>) -> u16;
-    }
+    use super::Output;
 
     /// Maps Q15 into an output value, and an output value back into Q15.
     pub trait Scale: Copy + Sized {
@@ -29,63 +24,58 @@ pub(crate) mod sealed {
     }
 }
 
-/// A type a pot reads: `u8`, `u16`, `i8` or `i16`. Sealed.
-pub trait ReadingType: sealed::Normalize {}
-
 /// A type a pot outputs: `u8`, `u16`, `u32`, `i8`, `i16`, `i32` or `f32`. Sealed.
 pub trait OutputType: sealed::Scale {}
 
-/// The reading range of a pot, built by the constructor named after its type, such as `Input::u16(0, 4095)`.
+/// The reading range of a pot, such as `Input::new(0, 4095)` for a 12-bit ADC.
 ///
 /// A reading outside the range is clamped to it.
 #[derive(Clone, Copy, Debug)]
-pub struct Input<T> {
-    min: T,
-    max: T,
+pub struct Input {
+    min: i32,
+    max: i32,
     /// The multiplier `round(2^31 / span)`.
     mul: u32,
 }
 
-macro_rules! reading_type {
-    ($t:ident) => {
-        impl Input<$t> {
-            #[doc = concat!("A `", stringify!($t), "` reading range. Panics unless `min < max`, which in a `static` is a compile error.")]
-            pub const fn $t(min: $t, max: $t) -> Self {
-                assert!(min < max, "input_min must be below input_max");
-                let span = (max as i32 - min as i32) as u32;
-                Self {
-                    min,
-                    max,
-                    mul: ((1 << 31) + span / 2) / span,
-                }
-            }
+impl Input {
+    /// A reading range. Panics unless `min < max` and `max - min` is at most 65535, which in a `static` is a compile error.
+    ///
+    /// ```compile_fail,E0080
+    /// use pot_head::{Config, Input, Output};
+    ///
+    /// static BAD: Config<f32> = Config::new(Input::new(0, 65536), Output::f32(0.0, 1.0));
+    /// ```
+    pub const fn new(min: i32, max: i32) -> Self {
+        assert!(min < max, "input_min must be below input_max");
+        let span = max.abs_diff(min);
+        // A wider span would overflow the u32 product in `normalize`.
+        assert!(
+            span <= u16::MAX as u32,
+            "input_max - input_min must fit 16 bits"
+        );
+        Self {
+            min,
+            max,
+            mul: ((1 << 31) + span / 2) / span,
         }
+    }
 
-        impl sealed::Normalize for $t {
-            #[inline]
-            fn normalize(self, input: &Input<Self>) -> u16 {
-                let clamped = if self < input.min {
-                    input.min
-                } else if self > input.max {
-                    input.max
-                } else {
-                    self
-                };
-                let offset = (clamped as i32 - input.min as i32) as u32;
-                // `mul` is off by at most 1/2, so the product is at most 2^31 + span / 2 and the result is within span / 2^17 of a step of the exact one before rounding. For a 16-bit span that is under half a step, so `max` gives exactly 1.0.
-                ((offset * input.mul + (1 << 15)) >> 16) as u16
-            }
-        }
-
-        impl ReadingType for $t {}
-    };
+    /// Maps a reading into Q15.
+    #[inline]
+    pub(crate) fn normalize(&self, reading: i32) -> u16 {
+        let clamped = if reading < self.min {
+            self.min
+        } else if reading > self.max {
+            self.max
+        } else {
+            reading
+        };
+        let offset = (clamped - self.min) as u32;
+        // `mul` is off by at most 1/2, so the product is at most 2^31 + span / 2 and the result is within span / 2^17 of a step of the exact one before rounding. For a 16-bit span that is under half a step, so `max` gives exactly 1.0.
+        ((offset * self.mul + (1 << 15)) >> 16) as u16
+    }
 }
-
-// A wider reading would overflow the u32 product.
-reading_type!(u8);
-reading_type!(i8);
-reading_type!(u16);
-reading_type!(i16);
 
 /// The output range of a pot, built by the constructor named after its type, such as `Output::f32(0.0, 100.0)`.
 ///
@@ -94,7 +84,7 @@ reading_type!(i16);
 /// ```compile_fail,E0080
 /// use pot_head::{Config, Input, Output};
 ///
-/// static BAD: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(7, 7));
+/// static BAD: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(7, 7));
 /// ```
 #[derive(Clone, Copy, Debug)]
 pub struct Output<T: OutputType> {
@@ -109,7 +99,7 @@ impl Output<f32> {
     /// ```compile_fail,E0080
     /// use pot_head::{Config, Input, Output};
     ///
-    /// static BAD: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, f32::INFINITY));
+    /// static BAD: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, f32::INFINITY));
     /// ```
     ///
     /// Converting the result costs one integer-to-float conversion, one multiply and one add, which without an FPU links the soft-float routines for them.
@@ -215,19 +205,19 @@ integer_output_type!(i32, i64);
 
 #[cfg(test)]
 mod tests {
-    use super::sealed::{Normalize, Scale};
+    use super::sealed::Scale;
     use super::*;
 
     #[test]
     fn every_u8_span_maps_its_ends_exactly_and_is_monotonic() {
-        for min in 0..=254u8 {
-            for max in (min + 1)..=255u8 {
-                let input = Input::u8(min, max);
-                assert_eq!(min.normalize(&input), 0);
-                assert_eq!(max.normalize(&input), ONE, "{min}..={max}");
+        for min in 0..=254 {
+            for max in (min + 1)..=255 {
+                let input = Input::new(min, max);
+                assert_eq!(input.normalize(min), 0);
+                assert_eq!(input.normalize(max), ONE, "{min}..={max}");
                 let mut last = 0;
                 for x in min..=max {
-                    let n = x.normalize(&input);
+                    let n = input.normalize(x);
                     assert!(n >= last);
                     last = n;
                 }
@@ -237,47 +227,58 @@ mod tests {
 
     #[test]
     fn every_u16_span_maps_its_ends_exactly() {
-        for max in 1..=u16::MAX {
-            let input = Input::u16(0, max);
-            assert_eq!(0u16.normalize(&input), 0);
-            assert_eq!(max.normalize(&input), ONE, "0..={max}");
+        for max in 1..=65535 {
+            let input = Input::new(0, max);
+            assert_eq!(input.normalize(0), 0);
+            assert_eq!(input.normalize(max), ONE, "0..={max}");
         }
     }
 
     #[test]
     fn readings_round_to_the_nearest_step() {
         for max in [
-            1u16, 2, 3, 255, 1000, 1023, 4095, 4096, 32767, 32768, 65534, 65535,
+            1, 2, 3, 255, 1000, 1023, 4095, 4096, 32767, 32768, 65534, 65535,
         ] {
-            let input = Input::u16(0, max);
+            let input = Input::new(0, max);
             // Half a step, plus the error of the rounded multiplier.
             let bound = 0.5 + max as f64 / (1u32 << 17) as f64;
             for x in 0..=max {
                 let exact = x as f64 * ONE as f64 / max as f64;
-                let n = x.normalize(&input) as f64;
+                let n = input.normalize(x) as f64;
                 assert!((n - exact).abs() <= bound, "{x} of {max}: {n} vs {exact}");
             }
         }
         // The reading at 70% lands on the step `set_output(0.7)` gives.
-        let input = Input::u16(0, 1000);
-        assert_eq!(700u16.normalize(&input), crate::fixed::from_fraction(0.7));
+        let input = Input::new(0, 1000);
+        assert_eq!(input.normalize(700), crate::fixed::from_fraction(0.7));
     }
 
     #[test]
     fn signed_ranges() {
-        let input = Input::i16(i16::MIN, i16::MAX);
-        assert_eq!(i16::MIN.normalize(&input), 0);
-        assert_eq!(i16::MAX.normalize(&input), ONE);
+        let input = Input::new(-32768, 32767);
+        assert_eq!(input.normalize(-32768), 0);
+        assert_eq!(input.normalize(32767), ONE);
 
-        let input = Input::i16(-100, 100);
-        assert_eq!(0i16.normalize(&input), ONE / 2);
+        let input = Input::new(-100, 100);
+        assert_eq!(input.normalize(0), ONE / 2);
+    }
+
+    #[test]
+    fn ranges_at_the_ends_of_i32() {
+        for (min, max) in [(i32::MIN, i32::MIN + 65535), (i32::MAX - 65535, i32::MAX)] {
+            let input = Input::new(min, max);
+            assert_eq!(input.normalize(min), 0);
+            assert_eq!(input.normalize(max), ONE);
+            assert_eq!(input.normalize(i32::MIN), 0);
+            assert_eq!(input.normalize(i32::MAX), ONE);
+        }
     }
 
     #[test]
     fn clamps_readings_outside_the_range() {
-        let input = Input::u16(100, 200);
-        assert_eq!(50u16.normalize(&input), 0);
-        assert_eq!(300u16.normalize(&input), ONE);
+        let input = Input::new(100, 200);
+        assert_eq!(input.normalize(50), 0);
+        assert_eq!(input.normalize(300), ONE);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 use crate::curves::Curve;
 use crate::fixed::{from_fraction, is_fraction};
-use crate::range::{Input, Output, OutputType, ReadingType};
+use crate::range::{Input, Output, OutputType};
 use crate::snap_zones::SnapZone;
 
 /// A pot's configuration, built at compile time and shared by every `PotHead` that borrows it.
@@ -10,7 +10,7 @@ use crate::snap_zones::SnapZone;
 /// ```
 /// use pot_head::{Config, Input, Output, PotHead, SnapZone};
 ///
-/// static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(-60.0, 0.0))
+/// static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 0.0))
 ///     .logarithmic()
 ///     .change_threshold(0.005)
 ///     .snap_zones(&[SnapZone::new(1.0, 0.01)]);
@@ -24,11 +24,11 @@ use crate::snap_zones::SnapZone;
 /// ```compile_fail,E0080
 /// use pot_head::{Config, Input, Output};
 ///
-/// static BAD: Config<u16, f32> = Config::new(Input::u16(4095, 0), Output::f32(0.0, 1.0));
+/// static BAD: Config<f32> = Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0));
 /// ```
 #[derive(Debug, Clone, Copy)]
-pub struct Config<TIn, TOut: OutputType = TIn> {
-    pub(crate) input: Input<TIn>,
+pub struct Config<TOut: OutputType> {
+    pub(crate) input: Input,
     pub(crate) output: Output<TOut>,
     pub(crate) curve: Curve,
     /// In Q15; 0 when the stage is off.
@@ -38,9 +38,9 @@ pub struct Config<TIn, TOut: OutputType = TIn> {
     pub(crate) grabbing: bool,
 }
 
-impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
+impl<TOut: OutputType> Config<TOut> {
     /// A pot mapping `input` to `output` linearly, with every stage off.
-    pub const fn new(input: Input<TIn>, output: Output<TOut>) -> Self {
+    pub const fn new(input: Input, output: Output<TOut>) -> Self {
         Self {
             input,
             output,
@@ -64,7 +64,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
     /// ```compile_fail,E0080
     /// use pot_head::{Config, Input, Output};
     ///
-    /// static BAD: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).change_threshold(1.5);
+    /// static BAD: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0)).change_threshold(1.5);
     /// ```
     pub const fn change_threshold(mut self, threshold: f32) -> Self {
         assert!(
