@@ -50,7 +50,7 @@ A configuration built at run time outside a `static` must still be borrowed for 
 Each constructor and builder method checks its own settings and panics on a broken rule. In a `static` that panic is a compile error, and in a configuration built at run time an ordinary one, so a pot cannot be given a bad configuration:
 
 ```text
-error[E0080]: evaluation panicked: output_min must be below output_max
+error[E0080]: evaluation panicked: min must be below max
    --> src/main.rs:3:60
     |
   3 | static BAD: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(1.0, 0.0));
