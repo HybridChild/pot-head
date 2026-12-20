@@ -1,5 +1,5 @@
+use crate::change_threshold::{from_fraction, is_fraction};
 use crate::curves::{Curve, LOG_TABLE};
-use crate::fixed::{from_fraction, is_fraction};
 use crate::range::{Input, Output, OutputType};
 use crate::snap_zones::SnapZone;
 

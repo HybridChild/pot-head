@@ -6,61 +6,61 @@ use common::output_after;
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 #[test]
-#[should_panic(expected = "input_min must not equal input_max")]
+#[should_panic(expected = "min must not equal max")]
 fn equal_input_ends() {
     Input::new(100, 100);
 }
 
 #[test]
-#[should_panic(expected = "input_max - input_min must fit 16 bits")]
+#[should_panic(expected = "max - min must fit 16 bits")]
 fn input_span_above_16_bits() {
     Input::new(-1, 65535);
 }
 
 #[test]
-#[should_panic(expected = "input_max - input_min must fit 16 bits")]
+#[should_panic(expected = "max - min must fit 16 bits")]
 fn reversed_input_span_above_16_bits() {
     Input::new(65535, -1);
 }
 
 #[test]
-#[should_panic(expected = "input_max - input_min must fit 16 bits")]
+#[should_panic(expected = "max - min must fit 16 bits")]
 fn widest_input_span() {
     Input::new(i32::MIN, i32::MAX);
 }
 
 #[test]
-#[should_panic(expected = "output_min must be below output_max")]
+#[should_panic(expected = "min must be below max")]
 fn equal_f32_output_ends() {
     Output::f32(1.0, 1.0);
 }
 
 #[test]
-#[should_panic(expected = "output_min must be below output_max")]
+#[should_panic(expected = "min must be below max")]
 fn falling_f32_output_range() {
     Output::f32(1.0, 0.0);
 }
 
 #[test]
-#[should_panic(expected = "output_min and output_max must be finite")]
+#[should_panic(expected = "min and max must be finite")]
 fn infinite_output_end() {
     Output::f32(0.0, f32::INFINITY);
 }
 
 #[test]
-#[should_panic(expected = "output_max - output_min must be finite")]
+#[should_panic(expected = "max - min must be finite")]
 fn output_span_overflows() {
     Output::f32(-f32::MAX, f32::MAX);
 }
 
 #[test]
-#[should_panic(expected = "output_min must be below output_max")]
+#[should_panic(expected = "min must be below max")]
 fn equal_integer_output_ends() {
     Output::u8(7, 7);
 }
 
 #[test]
-#[should_panic(expected = "output_min must be below output_max")]
+#[should_panic(expected = "min must be below max")]
 fn falling_integer_output_range() {
     Output::i16(100, -100);
 }

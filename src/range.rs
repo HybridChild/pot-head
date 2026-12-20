@@ -10,7 +10,7 @@ pub(crate) mod sealed {
     /// Maps Q15 into an output value, and compares output values with snap zones.
     pub trait Scale: Copy + PartialOrd {
         /// What the output range precomputes for the conversion.
-        type Factors: Copy + core::fmt::Debug;
+        type Step: Copy + core::fmt::Debug;
         fn denormalize(n: u16, output: &Output<Self>) -> Self;
         /// Whether `self` is in `target ± margin`, for a `margin` of 0 or more.
         fn is_within(self, margin: Self, target: Self) -> bool;
@@ -40,13 +40,10 @@ impl Input {
     /// static BAD: Config<f32> = Config::new(Input::new(0, 65536), Output::f32(0.0, 1.0));
     /// ```
     pub const fn new(min: i32, max: i32) -> Self {
-        assert!(min != max, "input_min must not equal input_max");
+        assert!(min != max, "min must not equal max");
         let span = max.abs_diff(min);
         // A wider span would overflow the u32 product in `normalize`.
-        assert!(
-            span <= u16::MAX as u32,
-            "input_max - input_min must fit 16 bits"
-        );
+        assert!(span <= u16::MAX as u32, "max - min must fit 16 bits");
         Self {
             min,
             max,
@@ -82,7 +79,7 @@ impl Input {
 pub struct Output<T: sealed::Scale> {
     min: T,
     max: T,
-    factors: <T as sealed::Scale>::Factors,
+    step: <T as sealed::Scale>::Step,
 }
 
 impl<T: sealed::Scale> Output<T> {
@@ -123,22 +120,22 @@ impl Output<f32> {
     pub const fn f32(min: f32, max: f32) -> Self {
         assert!(
             min.is_finite() && max.is_finite(),
-            "output_min and output_max must be finite"
+            "min and max must be finite"
         );
-        assert!(min < max, "output_min must be below output_max");
+        assert!(min < max, "min must be below max");
         let span = max - min;
-        assert!(span.is_finite(), "output_max - output_min must be finite");
+        assert!(span.is_finite(), "max - min must be finite");
         Self {
             min,
             max,
-            factors: span / ONE as f32,
+            step: span / ONE as f32,
         }
     }
 }
 
 impl sealed::Scale for f32 {
     /// The span divided by 1.0 in Q15: the size of one level.
-    type Factors = f32;
+    type Step = f32;
 
     #[inline]
     fn denormalize(n: u16, output: &Output<Self>) -> Self {
@@ -146,7 +143,7 @@ impl sealed::Scale for f32 {
         if n == ONE {
             return output.max;
         }
-        n as f32 * output.factors + output.min
+        n as f32 * output.step + output.min
     }
 
     /// Compares bit patterns, which order as the values do when neither is negative or NaN. Without an FPU this saves a soft-float call per zone. The `abs` on `margin` turns -0.0, whose bit pattern is above every positive one, into 0.0.
@@ -163,17 +160,13 @@ macro_rules! integer_output_type {
         impl Output<$t> {
             #[doc = concat!("A `", stringify!($t), "` output range. Panics unless `min < max`.")]
             pub const fn $t(min: $t, max: $t) -> Self {
-                assert!(min < max, "output_min must be below output_max");
-                Self {
-                    min,
-                    max,
-                    factors: (),
-                }
+                assert!(min < max, "min must be below max");
+                Self { min, max, step: () }
             }
         }
 
         impl sealed::Scale for $t {
-            type Factors = ();
+            type Step = ();
 
             #[inline]
             fn denormalize(n: u16, output: &Output<Self>) -> Self {
@@ -249,7 +242,10 @@ mod tests {
         }
         // The reading at 70% lands on the level nearest 0.7.
         let input = Input::new(0, 1000);
-        assert_eq!(input.normalize(700), crate::fixed::from_fraction(0.7));
+        assert_eq!(
+            input.normalize(700),
+            crate::change_threshold::from_fraction(0.7)
+        );
     }
 
     #[test]
