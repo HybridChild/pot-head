@@ -4,7 +4,7 @@
 > are deterministic and depend only on the compiler version and optimization settings,
 > not on hardware. Results should be identical across machines with the same toolchain.
 
-**Generated:** 2026-12-20 09:30:47 UTC
+**Generated:** 2026-12-20 15:28:32 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -18,12 +18,12 @@
 
 | Target | .text and .rodata | .data | Total Flash |
 |--------|-------------------|-------|-------------|
-| M0+ | 1.7KB | 0B | 1.7KB |
-| M4F | 554B | 0B | 554B |
+| M0+ | 2.1KB | 0B | 2.1KB |
+| M4F | 706B | 0B | 706B |
 
 ## Hardware FPU
 
-- **M4F smaller than M0+ by**: 1158B (1.1KB or 67%)
+- **M4F smaller than M0+ by**: 1494B (1.5KB or 67%)
 
 The pipeline is integer arithmetic. The test binary outputs `f32`, whose final conversion links soft-float routines on M0+.
 
@@ -36,25 +36,26 @@ Shows the largest symbols consuming Flash space.
 
 ```
 File  .text   Size     Crate Name
-1.0%  35.0%   500B       std compiler_builtins::float::add::__addsf3
-0.8%  29.1%   416B       std compiler_builtins::float::mul::__mulsf3
-0.5%  18.5%   264B [Unknown] _start
-0.2%   7.6%   108B       std __clzsi2
-0.1%   5.2%    74B       std __aeabi_lmul
-0.1%   3.2%    46B       std __aeabi_ui2f
-0.0%   0.7%    10B       std __aeabi_fmul
-0.0%   0.7%    10B       std __aeabi_fadd
-2.8% 100.0% 1.4KiB           .text section size, the file size is 49.6KiB
-
-Warning: it seems like the `.text` section is nearly empty. Try removing `strip = true` from Cargo.toml
+0.8%  26.2%   500B       std compiler_builtins::float::add::__addsf3
+0.7%  22.4%   428B [Unknown] _start
+0.7%  21.8%   416B       std compiler_builtins::float::mul::__mulsf3
+0.2%   5.7%   108B       std __clzsi2
+0.1%   4.2%    80B       std __aeabi_fcmple
+0.1%   3.9%    74B       std __aeabi_lmul
+0.1%   3.1%    60B       std __aeabi_fcmpgt
+0.1%   3.1%    60B       std __aeabi_fcmplt
+0.1%   2.5%    48B       std __aeabi_fcmpeq
+0.1%   2.4%    46B       std __aeabi_fcmpun
+0.1%   4.3%    82B           And 4 smaller methods. Use -n N to show more.
+3.2% 100.0% 1.9KiB           .text section size, the file size is 59.2KiB
 ```
 
 ### Cortex-M4F
 
 ```
  File  .text Size     Crate Name
-14.1% 100.0% 272B [Unknown] _start
-14.1% 100.0% 272B           .text section size, the file size is 1.9KiB
+19.4% 100.0% 416B [Unknown] _start
+19.4% 100.0% 416B           .text section size, the file size is 2.1KiB
 
 Warning: it seems like the `.text` section is nearly empty. Try removing `strip = true` from Cargo.toml
 ```
