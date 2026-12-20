@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PartialEq` on `SnapZone`.
 
 ### Fixed
+- A knob that crosses the value between one reading and the next grabs the parameter also when `set_output()` was called between them. `set_virtual_value()` forgot which side of the value the knob was on, so with automation that called it before every reading, the knob could pass the value without grabbing it. This makes `release()` mandatory on the outgoing pot when a knob switches between parameters, also when `set_output()` is called on that pot later.
 - A pot's first reading passes the change threshold. A knob that started within the threshold of the bottom of its range used to be taken to be at the bottom.
 - The change threshold lets the output reach both ends of its range. A slow turn used to stop up to a threshold short, such as at 126 of a 0–127 range, unless a snap zone covered the end.
 - A knob that rests on the held output or starts from it grabs the parameter. With `GrabMode::PassThrough`, a new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.

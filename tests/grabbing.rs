@@ -1,7 +1,8 @@
 mod common;
 use common::{assert_near, output_after};
 
-use pot_head::{Config, Input, Output, PotHead, SnapZone};
+use core::fmt::Debug;
+use pot_head::{Config, Input, Output, OutputType, PotHead, SnapZone};
 
 static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0));
 
@@ -358,13 +359,109 @@ fn release_lets_a_knob_that_has_not_moved_grab() {
 
 #[test]
 fn set_output_grabs_on_the_first_crossing_after_a_held_reading() {
-    // The reading after `set_output` is the one before it, and still tells which side the knob is on
+    // A knob that has not moved since `set_output` stays on the side it was on
     let mut pot = PotHead::new(&CONFIG);
     pot.process(200);
     pot.set_output(0.5);
     assert_eq!(pot.process(200), None);
     assert!(pot.is_waiting_for_grab());
     assert_near(output_after(&mut pot, 800), 0.8);
+    assert!(!pot.is_waiting_for_grab());
+}
+
+#[test]
+fn set_output_on_a_grabbed_pot_grabs_on_the_next_reading_that_crosses() {
+    for (knob, value, crossing) in [(500, 0.8, 900), (500, 0.2, 100)] {
+        let mut pot = PotHead::new(&CONFIG);
+        pot.process(knob);
+        assert!(!pot.is_waiting_for_grab());
+
+        pot.set_output(value);
+        assert!(pot.is_waiting_for_grab());
+        assert_near(output_after(&mut pot, crossing), crossing as f32 / 1000.0);
+        assert!(!pot.is_waiting_for_grab());
+    }
+}
+
+#[test]
+fn set_output_where_the_knob_rests_lets_it_grab_without_moving() {
+    // 0.7 lies between two levels, so the knob never gives it exactly
+    let mut pot = PotHead::new(&CONFIG);
+    pot.process(700);
+    assert_ne!(pot.output(), 0.7);
+
+    pot.set_output(0.7);
+    assert!(pot.is_waiting_for_grab());
+    pot.process(700);
+    assert!(!pot.is_waiting_for_grab());
+}
+
+/// Call `set_output(value)` before every reading, as automation does, and check that the pot grabs only at the last one.
+#[track_caller]
+fn assert_grabs_at_the_last<TOut: OutputType + PartialEq + Debug>(
+    config: &'static Config<TOut>,
+    steps: &[(TOut, u16)],
+) {
+    let (&(value, crossing), waiting) = steps.split_last().unwrap();
+    let mut pot = PotHead::new(config);
+    for &(value, reading) in waiting {
+        pot.set_output(value);
+        assert_eq!(pot.process(reading), None, "at {reading}");
+        assert!(pot.is_waiting_for_grab(), "grabbed at {reading}");
+    }
+    pot.set_output(value);
+    assert!(pot.process(crossing).is_some(), "not grabbed at {crossing}");
+    assert!(!pot.is_waiting_for_grab());
+    assert_eq!(pot.output(), pot.physical_position());
+}
+
+#[test]
+fn grabs_on_a_crossing_when_set_output_comes_before_every_reading() {
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
+
+    let up = [100, 230, 360, 490, 620].map(|reading| (0.5, reading));
+    let down = [900, 770, 640, 510, 380].map(|reading| (0.5, reading));
+    for config in [&CONFIG, &CONFIG_THRESHOLD] {
+        assert_grabs_at_the_last(config, &up);
+        assert_grabs_at_the_last(config, &down);
+    }
+
+    // Readings 2048 to 2079 show 64, and these steps pass over them
+    assert_grabs_at_the_last(&MIDI, &[1940, 1990, 2040, 2090].map(|r| (64, r)));
+    assert_grabs_at_the_last(&MIDI, &[2190, 2140, 2090, 2040].map(|r| (64, r)));
+}
+
+#[test]
+fn grabs_on_a_crossing_when_the_value_moves_between_readings() {
+    // Towards each other
+    assert_grabs_at_the_last(
+        &CONFIG,
+        &[(0.8, 200), (0.75, 300), (0.7, 400), (0.65, 500), (0.6, 650)],
+    );
+    // The knob catches up with a value that moves away
+    assert_grabs_at_the_last(
+        &CONFIG,
+        &[(0.3, 100), (0.35, 200), (0.4, 300), (0.45, 420), (0.5, 560)],
+    );
+}
+
+#[test]
+fn a_value_that_passes_the_knob_is_not_a_crossing() {
+    // The value passes the knob between the first two steps, which leaves the knob below it
+    assert_grabs_at_the_last(&CONFIG, &[(0.4, 500), (0.6, 500), (0.6, 550), (0.6, 650)]);
+    assert_grabs_at_the_last(&CONFIG, &[(0.6, 500), (0.4, 500), (0.4, 450), (0.4, 350)]);
+}
+
+#[test]
+fn set_output_takes_the_side_of_the_snapped_output() {
+    let mut pot = PotHead::new(&CONFIG_SNAPPED);
+    // The knob is below 0.49, and the 0.5 it snaps to is above
+    pot.process(480);
+    pot.set_output(0.49);
+
+    assert_eq!(pot.process(470), None);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 400), 0.4);
     assert!(!pot.is_waiting_for_grab());
 }
 
@@ -410,6 +507,7 @@ fn set_output_on_an_idle_pot_is_enough_to_resume_it() {
     let mut pot = PotHead::new(&CONFIG_THRESHOLD);
     pot.process(300);
     assert!(!pot.is_waiting_for_grab());
+    pot.release();
 
     // A preset load while the knob, now at 80%, controls another parameter
     pot.set_output(0.5);

@@ -86,7 +86,7 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - `Output::*(min, max)` with `min` above `max` reverses the pot.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs floating point only on a call in which the knob moved past the change threshold, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output.
+- An `f32` output costs floating point only on a call in which the knob moved past the change threshold, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output. `set_output` costs about the same on a pot that has processed a reading since its last release.
 
 ## Reading the Output
 
@@ -283,7 +283,7 @@ if let Some(gain) = pots[active].process(raw_adc) {
 
 The startup call matters for the idle instances: without it a parameter jumps to the knob the first time its pot becomes active. Leave out the active instance if its parameter should start at the knob's position.
 
-To switch, call `release()` on the outgoing instance. The pot holds its output, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call.
+To switch, always call `release()` on the outgoing instance. The pot holds its output, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call. Without `release()`, the outgoing pot goes by where the knob was when it was switched away from, and its parameter can jump to the knob when the pot becomes active again.
 
 ```rust
 fn select_band(pots: &mut [PotHead<f32>], active: &mut usize, new_band: usize) {
@@ -294,13 +294,15 @@ fn select_band(pots: &mut [PotHead<f32>], active: &mut usize, new_band: usize) {
 
 If the knob's readings are filtered, the one filter belongs to the knob and keeps running across the switch; see [Noisy Readings](#noisy-readings).
 
-When a parameter's value changes from elsewhere, such as a preset load or automation, call `set_output`. It releases the pot too, so it is enough by itself for active and idle pots alike:
+When a parameter's value changes from elsewhere, such as a preset load or automation, call `set_output`. The pot then waits for the knob to grab the new value, so no other call is needed, on the active pot or on an idle one that was released when the knob was switched away from it:
 
 ```rust
 for (pot, &value) in pots.iter_mut().zip(preset.iter()) {
     pot.set_output(value);
 }
 ```
+
+`set_output` keeps track of which side of the value the knob is on, so automation can call it before every `process()`, and the knob still grabs the parameter when it crosses the value. Stop the automation when `is_waiting_for_grab()` returns `false` after a `process()`, because the next `set_output` takes the parameter from the knob again. `process()` returning `Some` is not enough to go by: a knob that grabs the parameter by resting on its value does not change the output.
 
 ### UI Support
 

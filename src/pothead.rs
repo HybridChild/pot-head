@@ -45,17 +45,11 @@ impl<TOut: OutputType> PotHead<TOut> {
         {
             self.state.position = normalized;
         } else if self.state.grab != Grab::Released {
-            // The same position gives the same output, unless a release since the last call lets the knob grab where it rests.
+            // The same position gives the same output, unless a call since the last reading lets the knob grab where it rests.
             return None;
         }
 
-        let curved = self.config.curve.apply(self.state.position);
-
-        let value = TOut::denormalize(curved, &self.config.output);
-
-        let snapped = self.apply_snap_zones(value);
-
-        let output = self.apply_grabbing(snapped);
+        let output = self.apply_grabbing(self.snapped_position());
 
         let previous = core::mem::replace(&mut self.state.output, output);
         (new || output != previous).then_some(output)
@@ -66,6 +60,11 @@ impl<TOut: OutputType> PotHead<TOut> {
     /// While the pot waits for a grab this is the held output. Before the first `process()` it is the `min` the `Output` range was built with.
     pub fn output(&self) -> TOut {
         self.state.output
+    }
+
+    /// What the knob's position gives after the curve, denormalize and snap zones: the pot's output if the knob has grabbed the parameter.
+    fn snapped_position(&self) -> TOut {
+        self.apply_snap_zones(self.physical_position())
     }
 
     /// The target of the snap zone `value` falls in, or `value` outside every zone. Zones are checked in order and the first match wins.
@@ -124,21 +123,35 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// `value` is clamped to the `Output` range, and `output()` returns it exactly. NaN sets the `min` the range was built with.
     ///
-    /// The pot holds `value` until the knob grabs it, by crossing it from either side or resting on it.
+    /// The pot holds `value` until the knob grabs it, by crossing it from either side or resting on it. The last reading tells which side of `value` the knob is on, so the next one can already cross it, also when automation calls this before every `process()`.
     ///
-    /// This is all a preset load needs, on the active pot and on idle ones. Where one knob controls several parameters, call it on each idle pot at startup too, with the parameter's initial value. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
+    /// This is all a preset load needs, on the active pot and on idle ones. An idle pot's last reading is out of date, so it must have been [released](Self::release) when the knob was switched away from it: otherwise its parameter can jump to the knob. Where one knob controls several parameters, call this on each idle pot at startup too, with the parameter's initial value. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
+    ///
+    /// On a pot that has processed a reading since its last release, this runs the curve, the conversion to `TOut` and the snap zones once, with the floating-point work of an `f32` output.
     pub fn set_output(&mut self, value: TOut) {
-        self.state.output = value.clamp_to_range(&self.config.output);
-        self.state.grab = if self.state.has_reading() {
-            Grab::Released
-        } else {
-            Grab::Preset
+        let value = value.clamp_to_range(&self.config.output);
+        self.state.output = value;
+        self.state.grab = match self.state.grab {
+            Grab::New | Grab::Preset => Grab::Preset,
+            Grab::Released => Grab::Released,
+            Grab::Below | Grab::Above | Grab::Grabbed => {
+                let knob = self.snapped_position();
+                if knob.rests_on(value, &self.config.output) {
+                    Grab::Released
+                } else if knob < value {
+                    Grab::Below
+                } else {
+                    Grab::Above
+                }
+            }
         };
     }
 
     /// Release the parameter from the knob, so the knob must reach its value again to grab it.
     ///
-    /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from, or by `set_output` at startup. The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
+    /// Always call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from, or by `set_output` at startup. The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
+    ///
+    /// It also makes the pot forget where the knob is relative to that value, because the knob moves on while it controls another parameter. The pot's next reading tells it again.
     ///
     /// A new pot, with neither a reading nor a `set_output` value, has no value to hold, so this does nothing.
     pub fn release(&mut self) {
@@ -177,14 +190,14 @@ impl<TOut: OutputType> State<TOut> {
     }
 }
 
-/// Whether the knob has grabbed the parameter. While it has not, this records the side of the held output the knob is on, which is enough to detect a crossing because the held output changes only with a release.
+/// Whether the knob has grabbed the parameter. While it has not, this records the side of the held output the knob is on, which is enough to detect a crossing because only `set_output` changes the held output, and it records the side anew.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Grab {
     /// No reading and no `set_output` yet, so there is no value to hold: the first reading grabs.
     New,
     /// An output from `set_output` but no reading yet, so the knob's position is unknown as well as its side.
     Preset,
-    /// No reading since the release, so the knob's side is unknown.
+    /// The knob's side is unknown, because there is no reading since the release, or it has none, because `set_output` was given the value the knob rests on. The next reading can grab without moving.
     Released,
     /// The last reading gave a value below the held output.
     Below,
