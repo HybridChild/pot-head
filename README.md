@@ -103,12 +103,12 @@ loop {
 
 ## Memory Footprint
 
-On ARM Cortex-M4F/M7 (`thumbv7em-none-eabihf`):
+On a 32-bit target:
 
 | | Size |
 |---|------|
 | `PotHead` in RAM, per pot | 12 bytes, whatever its input and output types |
-| `Config` in flash, shared by any number of pots | 24-36 bytes, depending on its input and output types |
+| `Config` in flash, shared by any number of pots | Under 40 bytes, depending on its input and output types |
 
 **Code in flash**, for a pot with an `f32` output and every stage in use:
 
@@ -119,7 +119,7 @@ On ARM Cortex-M4F/M7 (`thumbv7em-none-eabihf`):
 
 The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
 
-*See [`reports/sizeof_report.md`](reports/sizeof_report.md) and [`reports/binary_report.md`](reports/binary_report.md) for detailed analysis.*
+*See [`reports/binary_report.md`](reports/binary_report.md) for detailed analysis of the flash size.*
 
 ---
 

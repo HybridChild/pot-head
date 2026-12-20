@@ -40,8 +40,7 @@ for crate in \
     examples/interactive \
     tools/benchmark/rp2040 \
     tools/benchmark/rp2350 \
-    tools/binary-analyzer/test-binary \
-    tools/sizeof-calculator; do
+    tools/binary-analyzer/test-binary; do
     (cd "$crate" && cargo fmt -- --check)
     print_success "  $crate formatting OK"
 done
@@ -59,8 +58,7 @@ print_success "  examples/interactive Clippy passed"
 for crate_target in \
     tools/benchmark/rp2040:thumbv6m-none-eabi \
     tools/benchmark/rp2350:thumbv8m.main-none-eabihf \
-    tools/binary-analyzer/test-binary:thumbv7em-none-eabihf \
-    tools/sizeof-calculator:thumbv7em-none-eabihf; do
+    tools/binary-analyzer/test-binary:thumbv7em-none-eabihf; do
     crate=${crate_target%%:*}
     target=${crate_target#*:}
     if rustup target list --installed | grep -q "$target"; then
