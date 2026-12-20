@@ -25,12 +25,14 @@
 mod config;
 mod curves;
 mod fixed;
+mod input;
+mod output;
 mod pothead;
-mod range;
 mod slack;
 mod snap_zones;
 
 pub use config::Config;
+pub use input::Input;
+pub use output::{Output, OutputType};
 pub use pothead::PotHead;
-pub use range::{Input, Output, OutputType};
 pub use snap_zones::SnapZone;

@@ -1,6 +1,5 @@
 use crate::config::Config;
-use crate::range::OutputType;
-use crate::slack;
+use crate::output::OutputType;
 
 /// One pot: a reference to its shared `Config` and its runtime state.
 ///
@@ -13,7 +12,7 @@ use crate::slack;
 pub struct PotHead<TOut: OutputType> {
     config: &'static Config<TOut>,
 
-    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it, and so does the first one after a release if [`slack::follow`] would move it. Every other reading moves it as `slack::follow` does.
+    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it, and so does the first one after a release if [`Input::follow`](crate::input::Input::follow) would move it. Every other reading moves it as `Input::follow` does.
     position: u16,
 
     /// The last output, which the next output is compared with. While the pot waits for a grab it is also the held output.
@@ -31,7 +30,7 @@ impl<TOut: OutputType> PotHead<TOut> {
         Self {
             config,
             position: 0,
-            output: config.output.min(),
+            output: config.output.min,
             grab: Grab::New,
         }
     }
@@ -42,12 +41,13 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// `reading` is in the units of the `Input` range, in any type that converts to `i32` without loss, such as `u16`. A reading outside the range is clamped. Never fails, allocates nothing, and costs one check per snap zone, plus the [floating-point work of an `f32` output](https://github.com/HybridChild/pot-head/blob/main/docs/FEATURES.md#input-and-output-types).
     pub fn process(&mut self, reading: impl Into<i32>) -> Option<TOut> {
-        let normalized = self.config.input.normalize(reading.into());
+        let input = &self.config.input;
+        let normalized = input.normalize(reading.into());
 
         let new = self.grab == Grab::New;
         if self.grab.has_reading() {
             let released = self.grab == Grab::Released;
-            let followed = slack::follow(self.config.input.half_slack, normalized, self.position);
+            let followed = input.follow(normalized, self.position);
             if followed != self.position {
                 // The knob has been elsewhere since the release, and trailing it could record the wrong side of the held output.
                 self.position = if released { normalized } else { followed };
@@ -86,27 +86,14 @@ impl<TOut: OutputType> PotHead<TOut> {
 
     /// What the knob's position gives after the curve, denormalize and snap zones: the pot's output if the knob has grabbed the parameter.
     fn snapped_position(&self) -> TOut {
-        self.apply_snap_zones(self.physical_position())
-    }
-
-    /// The target of the snap zone `value` falls in, or `value` outside every zone. Zones are checked in order and the first match wins.
-    fn apply_snap_zones(&self, value: TOut) -> TOut {
-        self.config
-            .output
-            .snap_zones
-            .iter()
-            .find(|zone| zone.contains(value))
-            .map_or(value, |zone| zone.target)
+        self.config.output.snap(self.physical_position())
     }
 
     /// Where the knob is, in the same output space as [`output`](Self::output): the value after the slack and the curve, before snap zones and grabbing.
     ///
     /// For a display that shows the knob beside the held output while the pot waits for a grab.
     pub fn physical_position(&self) -> TOut {
-        TOut::denormalize(
-            self.config.output.curve.apply(self.position),
-            &self.config.output,
-        )
+        self.config.output.physical(self.position)
     }
 
     /// Whether the pot is holding its output until the knob reaches it: true from a [`release`](Self::release) or [`set_output`](Self::set_output) until the knob grabs the parameter, and false on a new pot.
