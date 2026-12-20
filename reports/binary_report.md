@@ -1,65 +1,48 @@
 # pot-head Binary Analysis Report
 
-> **Note:** These are reference results from a specific toolchain version. Binary sizes
-> are deterministic and depend only on the compiler version and optimization settings,
-> not on hardware. Results should be identical across machines with the same toolchain.
+A pot with an `f32` output and every stage in use, built with `opt-level = "z"` and LTO. The sizes depend only on the toolchain, not on hardware.
 
-**Generated:** 2026-12-20 15:28:32 UTC
+**Generated:** 2026-12-20 15:33:01 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
-**Targets:**
-- Cortex-M0+ (`thumbv6m-none-eabi`) - No FPU, soft-float
-- Cortex-M4F (`thumbv7em-none-eabihf`) - Hardware FPU, hard-float
+## Flash Footprint
 
-**Optimization:** `opt-level = "z"` (size), LTO enabled
+| Target | Flash |
+|--------|-------|
+| Cortex-M0+ (`thumbv6m-none-eabi`), no FPU | 2200 B |
+| Cortex-M4F (`thumbv7em-none-eabihf`), with FPU | 706 B |
 
-## Flash Footprint Summary
+The M4F binary is 1494 B smaller, because an `f32` output links soft-float routines on the M0+.
 
-| Target | .text and .rodata | .data | Total Flash |
-|--------|-------------------|-------|-------------|
-| M0+ | 2.1KB | 0B | 2.1KB |
-| M4F | 706B | 0B | 706B |
+## Largest Symbols
 
-## Hardware FPU
-
-- **M4F smaller than M0+ by**: 1494B (1.5KB or 67%)
-
-The pipeline is integer arithmetic. The test binary outputs `f32`, whose final conversion links soft-float routines on M0+.
-
-
-## Top Symbols by Size
-
-Shows the largest symbols consuming Flash space.
+Sizes in bytes.
 
 ### Cortex-M0+
 
 ```
-File  .text   Size     Crate Name
-0.8%  26.2%   500B       std compiler_builtins::float::add::__addsf3
-0.7%  22.4%   428B [Unknown] _start
-0.7%  21.8%   416B       std compiler_builtins::float::mul::__mulsf3
-0.2%   5.7%   108B       std __clzsi2
-0.1%   4.2%    80B       std __aeabi_fcmple
-0.1%   3.9%    74B       std __aeabi_lmul
-0.1%   3.1%    60B       std __aeabi_fcmpgt
-0.1%   3.1%    60B       std __aeabi_fcmplt
-0.1%   2.5%    48B       std __aeabi_fcmpeq
-0.1%   2.4%    46B       std __aeabi_fcmpun
-0.1%   4.3%    82B           And 4 smaller methods. Use -n N to show more.
-3.2% 100.0% 1.9KiB           .text section size, the file size is 59.2KiB
+  500  compiler_builtins::float::add::__addsf3
+  428  _start
+  416  compiler_builtins::float::mul::__mulsf3
+  258  pot_head::curves::LOG_TABLE
+  108  __clzsi2
+   80  __aeabi_fcmple
+   74  __aeabi_lmul
+   60  __aeabi_fcmplt
+   60  __aeabi_fcmpgt
+   48  __aeabi_fcmpeq
 ```
 
 ### Cortex-M4F
 
 ```
- File  .text Size     Crate Name
-19.4% 100.0% 416B [Unknown] _start
-19.4% 100.0% 416B           .text section size, the file size is 2.1KiB
-
-Warning: it seems like the `.text` section is nearly empty. Try removing `strip = true` from Cargo.toml
+  416  _start
+  258  pot_head::curves::LOG_TABLE
+    8  pot_head_binary_test::OUTPUT
+    4  pot_head_binary_test::PRESET
+    2  pot_head_binary_test::INPUT
 ```
-
 
 ---
 
