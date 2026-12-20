@@ -11,7 +11,7 @@ pub static WITH_LOG_CURVE: Config<f32> =
 static FULL_FEATURED_ZONES: [SnapZone; 3] = [
     SnapZone::new(0.0, 0.02),
     SnapZone::new(0.5, 0.05),
-    SnapZone::new(1.0, 0.02),
+    SnapZone::new(1.0, 0.04),
 ];
 
 pub static FULL_FEATURED: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))

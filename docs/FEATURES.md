@@ -14,7 +14,7 @@ use pot_head::{Config, Input, Output, PotHead, SnapZone};
 static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
     .logarithmic()
     .change_threshold(0.005)
-    .snap_zones(&[SnapZone::new(1.0, 0.01)]);
+    .snap_zones(&[SnapZone::new(1.0, 0.02)]);
 
 let mut pot = PotHead::new(&VOLUME);
 if let Some(level) = pot.process(adc_value) {
@@ -207,6 +207,19 @@ A zone covers `target ± threshold` and outputs exactly `target` anywhere inside
 ```
 
 Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
+
+### Zone Width and the Change Threshold
+
+With a change threshold, make each zone wide enough that a knob resting on the target always snaps. The threshold can hold the output from a position up to one threshold away from the knob, and if that position is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
+
+| Curve | Zone `threshold`, at least |
+|-------|----------------------------|
+| Linear | 1 × the change threshold |
+| Logarithmic | 3.2 × the change threshold |
+
+- A change threshold of 0.01 therefore takes zones of at least 0.01 on a linear pot and 0.032 on a logarithmic one.
+- The logarithmic factor is the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 1.8 at 0.5 and 0.5 at 0.1.
+- A zone at 0.0 or 1.0 can be narrower if the readings reach that end of the `Input` range, because the ends always pass the change threshold. For a knob that stops short of the end, add the shortfall to the change threshold before multiplying: one that stops 0.005 short with a change threshold of 0.01 needs 0.015 on a linear pot and 0.048 on a logarithmic one.
 
 ## Grabbing
 

@@ -80,6 +80,28 @@ fn overlapping_zones_first_match_wins() {
 }
 
 #[test]
+fn a_zone_as_wide_as_the_change_threshold_is_never_missed() {
+    static LINEAR: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
+        .change_threshold(0.02)
+        .snap_zones(&[SnapZone::new(0.5, 0.02)]);
+    // The curve is up to 3.2 times as steep as a linear pot.
+    static LOGARITHMIC: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
+        .logarithmic()
+        .change_threshold(0.02)
+        .snap_zones(&[SnapZone::new(0.9, 0.064)]);
+
+    // The reading at which the curve gives the target: 0.9 is at 96.67% of travel.
+    for (config, resting, target) in [(&LINEAR, 2048, 0.5), (&LOGARITHMIC, 3959, 0.9)] {
+        // Starting everywhere covers every position the threshold can hold while the knob rests.
+        for start in 0..=4095 {
+            let mut pot = PotHead::new(config);
+            pot.process(start);
+            assert_near(output_after(&mut pot, resting), target);
+        }
+    }
+}
+
+#[test]
 fn empty_snap_zones() {
     static SNAP_ZONES: [SnapZone; 0] = [];
 
