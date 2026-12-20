@@ -14,6 +14,8 @@ pub struct SnapZone {
 impl SnapZone {
     /// A zone covering `target ± threshold`, clipped to 0.0..=1.0.
     ///
+    /// With a [`Config::change_threshold`](crate::Config::change_threshold), a zone at least that wide, or 3.2 times that wide with the logarithmic curve, always snaps a knob resting on `target`. A narrower one can be missed.
+    ///
     /// Panics unless `target` and `threshold` are in 0.0..=1.0, which in a `static` is a compile error.
     ///
     /// ```compile_fail,E0080
