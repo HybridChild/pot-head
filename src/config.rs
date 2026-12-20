@@ -10,13 +10,13 @@ use crate::snap_zones::SnapZone;
 /// ```
 /// use pot_head::{Config, Input, Output, PotHead, SnapZone};
 ///
-/// static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 0.0))
+/// static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
 ///     .logarithmic()
 ///     .change_threshold(0.005)
 ///     .snap_zones(&[SnapZone::new(1.0, 0.01)]);
 ///
 /// let mut pot = PotHead::new(&VOLUME);
-/// assert_eq!(pot.process(4095), Some(0.0));
+/// assert_eq!(pot.process(4095), Some(1.0));
 /// ```
 ///
 /// A broken rule does not compile:

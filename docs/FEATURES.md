@@ -11,7 +11,7 @@ A `Config` is built by chaining `const fn`s in a `static`. `Config::new` takes t
 ```rust
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
-static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 0.0))
+static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
     .logarithmic()
     .change_threshold(0.005)
     .snap_zones(&[SnapZone::new(1.0, 0.01)]);
@@ -120,11 +120,15 @@ Transform normalized input through different response characteristics.
 
 ### Logarithmic
 
-Audio taper for perceptually linear volume control:
+Audio taper, for an output that is a linear quantity but is perceived logarithmically, such as a gain from 0.0 to 1.0:
 
 ```rust
 .logarithmic()
 ```
+
+Half travel gives a gain of 0.18, which is −15 dB.
+
+Never apply it to a range in dB. Decibels are already logarithmic, so the curve would apply twice: on a −60 to 0 dB range, half travel would give −49 dB. Use the linear curve there, as in `Output::f32(-60.0, 0.0)` without `logarithmic()`.
 
 The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table (258 bytes of flash) built at compile time and interpolated linearly. It is within 3/32768 of the exact curve across the whole range.
 
