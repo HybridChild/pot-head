@@ -272,6 +272,10 @@ The knob is on the held output when both give the same output. With an integer o
 
 Noise can grab a parameter when the knob rests just short of an end. A reading at an end always moves the pot there, whatever the slack, so one noisy reading can carry the knob across a held output close to that end, and the output jumps to the end. In knob travel the jump is at most the distance the noise bridged plus half the slack. Only less noise prevents it, not a wider slack; see [Noisy Readings](#noisy-readings).
 
+### Releasing Right After a Turn
+
+Noise can grab a pot that is released right after a turn. The output then trails the knob by half the slack, and noise can still nudge it a little further in the direction of the turn, as it can on a pot that was not released. On a released pot that nudge moves the knob off the held output, which grabs it. With a slack of 0.1 on `Input::new(0, 1000)` and `Output::f32(0.0, 1.0)`, a turn up to 500 leaves the output at 0.45, and after `release()` the readings 500 and 540 grab it at 0.49 without the knob moving. The jump is at most half the slack, in the direction of the last turn. Once noise has nudged the output as far as it reaches, the slack holds it, and a pot released after that waits for the knob.
+
 ### Switching Active Parameters
 
 The intended pattern for *one physical pot controlling N parameters* is one `PotHead` instance per parameter. Only the currently active instance receives `process()` calls.
