@@ -213,11 +213,11 @@ fn release_holds_the_snapped_output() {
     assert_near(pot.output(), 0.5);
 
     // Physical pot drifts slightly inside the snap zone (530 → snapped to 0.5).
-    // physical_position ≈ 0.53, but last_output == 0.5.
+    // physical_position ≈ 0.53, but the output is 0.5.
     pot.process(530);
     assert_near(pot.output(), 0.5);
 
-    // Release — pot is grabbed; physical_position is ~0.53, last_output is 0.5.
+    // Release — pot is grabbed; physical_position is ~0.53, the output is 0.5.
     pot.release();
     assert!(pot.is_waiting_for_grab());
     // The held output must be the snapped one (0.5), not the raw physical position (~0.53).

@@ -2,11 +2,11 @@
 
 use crate::fixed::ONE;
 
-/// Whether `input` moves the knob's position away from `held`: the two differ by more than `threshold`, or they differ at all and `input` is an end of the range. A threshold of 0 passes every change through.
+/// Whether `input` moves the knob from `position`, where it last moved the output: the two differ by more than `threshold`, or they differ at all and `input` is an end of the range. A threshold of 0 passes every change through.
 ///
 /// Without the exception for the ends, a slow sweep would stop short of them by up to `threshold`. Noise at an end is still held, since leaving it takes a change above `threshold`.
-pub(crate) fn moves(threshold: u16, input: u16, held: u16) -> bool {
-    input != held && (input.abs_diff(held) > threshold || input == 0 || input == ONE)
+pub(crate) fn moves(threshold: u16, input: u16, position: u16) -> bool {
+    input != position && (input.abs_diff(position) > threshold || input == 0 || input == ONE)
 }
 
 #[cfg(test)]

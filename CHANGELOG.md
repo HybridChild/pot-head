@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ConfigError`, `Config::validate` and `Config::validate_snap_zones`. A broken configuration does not compile. Snap zones may overlap, and the first match wins.
 - `ResponseCurve` and `HysteresisMode` from the public API, replaced by the builder methods.
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains`, `SnapZone::overlaps` and `ResponseCurve::apply`. `PotHead::process` runs them.
+- `PartialEq` on `SnapZone`.
 
 ### Fixed
 - A pot's first reading passes the change threshold. A knob that started within the threshold of the bottom of its range used to be taken to be at the bottom.
