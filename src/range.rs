@@ -302,6 +302,9 @@ mod tests {
         assert_eq!(f32::denormalize(0, &output), -60.0);
         assert_eq!(f32::denormalize(ONE, &output), 0.0);
         assert_eq!(f32::denormalize(ONE / 2, &output), -30.0);
+
+        let reversed = Output::f32(1.0, 0.0);
+        assert_eq!(f32::denormalize(ONE / 4, &reversed), 0.75);
     }
 
     #[test]

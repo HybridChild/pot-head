@@ -1,5 +1,5 @@
 mod common;
-use common::{assert_near, output_after};
+use common::output_after;
 
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
@@ -59,60 +59,6 @@ fn an_integer_zone_covers_the_values_within_its_margin() {
 }
 
 #[test]
-fn snap_zone_basic() {
-    static SNAP_ZONES: [SnapZone<f32>; 1] = [
-        SnapZone::new(0.0, 0.05), // Snap to 0% within ±5%
-    ];
-
-    static CONFIG: Config<f32> =
-        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
-
-    let mut pot = PotHead::new(&CONFIG);
-
-    // Within snap zone - should snap to 0.0
-    let result = output_after(&mut pot, 2); // 2% of range
-    assert_eq!(result, 0.0, "Should snap to 0.0");
-
-    let result = output_after(&mut pot, 5); // 5% of range
-    assert_eq!(result, 0.0, "Should snap to 0.0 at boundary");
-
-    // Outside snap zone - should pass through
-    let result = output_after(&mut pot, 10); // 10% of range
-    assert!(
-        (result - 0.1).abs() < 0.01,
-        "Should be ~0.1, got {}",
-        result
-    );
-}
-
-#[test]
-fn multiple_snap_zones() {
-    static SNAP_ZONES: [SnapZone<f32>; 3] = [
-        SnapZone::new(0.0, 0.02), // 0% ±2%
-        SnapZone::new(0.5, 0.03), // 50% ±3%
-        SnapZone::new(1.0, 0.02), // 100% ±2%
-    ];
-
-    static CONFIG: Config<f32> =
-        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
-
-    let mut pot = PotHead::new(&CONFIG);
-
-    // Test each snap zone
-    assert_eq!(output_after(&mut pot, 1), 0.0); // Snap to 0%
-    assert_eq!(output_after(&mut pot, 50), 0.5); // Snap to 50%
-    assert_eq!(output_after(&mut pot, 99), 1.0); // Snap to 100%
-
-    // Test between zones - no snapping
-    let result = output_after(&mut pot, 25);
-    assert!(
-        (result - 0.25).abs() < 0.01,
-        "Should be ~0.25, got {}",
-        result
-    );
-}
-
-#[test]
 fn overlapping_zones_first_match_wins() {
     // Intentional overlap: second zone is within first zone's range
     static SNAP_ZONES: [SnapZone<f32>; 2] = [
@@ -155,19 +101,4 @@ fn a_zone_wider_than_the_change_threshold_is_never_missed() {
             assert_eq!(output_after(&mut pot, resting), target);
         }
     }
-}
-
-#[test]
-fn empty_snap_zones() {
-    static SNAP_ZONES: [SnapZone<f32>; 0] = [];
-
-    static CONFIG: Config<f32> =
-        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
-
-    let mut pot = PotHead::new(&CONFIG);
-
-    // Should pass through unchanged
-    assert_eq!(output_after(&mut pot, 0), 0.0);
-    assert_near(output_after(&mut pot, 50), 0.5);
-    assert_eq!(output_after(&mut pot, 100), 1.0);
 }
