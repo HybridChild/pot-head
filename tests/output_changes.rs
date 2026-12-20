@@ -90,3 +90,65 @@ fn grabbing_reports_the_held_output_once_and_then_the_knob() {
     assert!(!pot.is_waiting_for_grab());
     assert_eq!(pot.process(850), Some(850));
 }
+
+#[test]
+fn set_output_clamps_to_the_range() {
+    static RISING: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(100, 900));
+    let mut pot = PotHead::new(&RISING);
+    pot.set_output(50);
+    assert_eq!(pot.output(), 100);
+    pot.set_output(1000);
+    assert_eq!(pot.output(), 900);
+
+    static REVERSED: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(1.0, -1.0));
+    let mut pot = PotHead::new(&REVERSED);
+    pot.set_output(2.0);
+    assert_eq!(pot.output(), 1.0);
+    pot.set_output(-2.0);
+    assert_eq!(pot.output(), -1.0);
+    pot.set_output(f32::NAN);
+    assert_eq!(pot.output(), 1.0);
+}
+
+#[test]
+fn set_output_is_exact_on_an_integer_range_up_to_32768_wide() {
+    static WIDEST: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 32768));
+    static ODD: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 32767));
+    static REVERSED: Config<i16> = Config::new(Input::new(0, 1000), Output::i16(10000, -10000));
+
+    for (config, max) in [(&WIDEST, 32768), (&ODD, 32767)] {
+        let mut pot = PotHead::new(config);
+        for value in 0..=max {
+            pot.set_output(value);
+            assert_eq!(pot.output(), value, "0..={max}");
+        }
+    }
+    let mut pot = PotHead::new(&REVERSED);
+    for value in -10000..=10000 {
+        pot.set_output(value);
+        assert_eq!(pot.output(), value);
+    }
+}
+
+#[test]
+fn set_output_rounds_on_a_full_u16_range() {
+    static FULL: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, u16::MAX));
+    let mut pot = PotHead::new(&FULL);
+    let mut rounded = 0;
+    for value in 0..=u16::MAX {
+        pot.set_output(value);
+        assert!(pot.output().abs_diff(value) <= 1, "{value}");
+        rounded += u32::from(pot.output() != value);
+    }
+    // 32769 levels cover 65536 values.
+    assert_eq!(rounded, 65536 - 32769);
+}
+
+#[test]
+fn set_output_rounds_an_f32_to_the_nearest_level() {
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0));
+    let mut pot = PotHead::new(&CONFIG);
+    pot.set_output(0.7);
+    assert_ne!(pot.output(), 0.7);
+    assert!((pot.output() - 0.7).abs() <= 1.0 / 65536.0);
+}

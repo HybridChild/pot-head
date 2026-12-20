@@ -100,7 +100,7 @@ if let Some(level) = pot.process(adc_value) {
 - The first call always returns `Some`, even when the output is the bottom of the range.
 - The change threshold and a pot waiting for a grab hold the output, and a held output returns `None`.
 - An integer output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps. An `f32` output is compared in steps of 1/32768 of its range, so a range that is narrow but far from zero, such as 1000.0 to 1001.0, can report the same `f32` twice.
-- A value passed to `set_output` is the output at once: `output()` returns it, and `process()` does not report it, except on the pot's first call.
+- A value passed to `set_output` is the output at once: `output()` returns it, clamped to the `Output` range and [rounded to a pipeline level](#fixed-point-pipeline), and `process()` does not report it, except on the pot's first call.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
 
 ## Fixed-Point Pipeline
@@ -108,6 +108,7 @@ if let Some(level) = pot.process(adc_value) {
 Between normalize and denormalize the value is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels. Settings are given as `f32` fractions and converted to that form when the `static` is built, so `0.7` means the nearest of those levels.
 
 - Readings round to the nearest level, so a 12-bit ADC keeps every step and a 16-bit ADC loses its lowest bit.
+- A value passed to `set_output` rounds to the nearest level too. An integer range spanning at most 32768 gives every value back exactly. A wider one does not: on a full `u16` range, about half the values come back from `output()` off by one. Where the exact value matters, such as in a saved preset, keep the application's own copy.
 - A test comparing an `f32` output with an exact value should allow 1/32768 of the output range.
 
 ## Response Curves
