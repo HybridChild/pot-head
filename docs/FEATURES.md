@@ -188,7 +188,7 @@ Input::new(0, 4095).slack(0.1)
 The slack is how far the knob can turn back before the output follows, as a fraction of the `Input` range, like the play between two gears. While the knob turns one way, the output follows half the slack behind it. It is off by default, and a slack of 0.0 passes every change through.
 
 - The slack does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 values of a MIDI pot.
-- A resting knob holds the output still if the slack is at least as wide as the noise, peak to peak. Just after a turn, noise can still nudge the output a little further in the direction of the turn.
+- A resting knob holds the output still if the slack is at least as wide as the noise, peak to peak. Just after a turn, noise can still nudge the output further in the direction of the turn, by up to the width of the noise.
 - A turning `f32` pot reports on nearly every reading: about 4,050 times on a slow sweep of a 12-bit range with a slack of 0.02. An application that sends a message per report should limit how often it sends, or use an integer output as coarse as the message.
 - The slack applies before the curve, so through the logarithmic one the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.17% of the output range at the bottom and 2.6% at the top.
 
@@ -272,9 +272,14 @@ The knob is on the held output when both give the same output. With an integer o
 
 Noise can grab a parameter when the knob rests just short of an end. A reading at an end always moves the pot there, whatever the slack, so one noisy reading can carry the knob across a held output close to that end, and the output jumps to the end. In knob travel the jump is at most the distance the noise bridged plus half the slack. Only less noise prevents it, not a wider slack; see [Noisy Readings](#noisy-readings).
 
-### Releasing Right After a Turn
+### Noise Before the Position Settles
 
-Noise can grab a pot that is released right after a turn. The output then trails the knob by half the slack, and noise can still nudge it a little further in the direction of the turn, as it can on a pot that was not released. On a released pot that nudge moves the knob off the held output, which grabs it. With a slack of 0.1 on `Input::new(0, 1000)` and `Output::f32(0.0, 1.0)`, a turn up to 500 leaves the output at 0.45, and after `release()` the readings 500 and 540 grab it at 0.49 without the knob moving. The jump is at most half the slack, in the direction of the last turn. Once noise has nudged the output as far as it reaches, the slack holds it, and a pot released after that waits for the knob.
+A slack at least as wide as the noise holds a resting knob, but only once the readings have pushed the physical position to where none of them moves it any more. Until then noise can move it, and a move that reaches the held output, crosses it or leaves it grabs it. That happens in two cases:
+
+- **Right after a turn**, the physical position trails the knob by half the slack, and noise can nudge it further in the direction of the turn, as it nudges the output of a pot that is not waiting. A `release()` or `set_output` at that moment can be grabbed by noise. With a slack of 0.1 on `Input::new(0, 1000)` and `Output::f32(0.0, 1.0)`, a turn up to 500 leaves the output at 0.45, and after `release()` the readings 500 and 540 grab it at 0.49 without the knob moving. The jump is in the direction of the turn and at most as wide as the noise, so up to the whole slack.
+- **After a reading the pot takes as it is**, the first one after `set_output` on a new pot or after a `release()` with the knob moved, as [Slack](#slack) describes. That reading can lie at the edge of the noise, and the next one can move the physical position towards the middle by the width of the noise less half the slack. With the same configuration, `set_output(0.49)` on a new pot and a resting knob that reads 450 and 550 in turn, the second reading grabs at 0.50. The jump is at most half the slack, and a slack at least twice as wide as the noise prevents it.
+
+Once noise has moved the physical position as far as it reaches, the slack holds it, and a pot released or set after that waits for the knob.
 
 ### Switching Active Parameters
 
