@@ -135,6 +135,10 @@ impl sealed::Scale for f32 {
 
     #[inline]
     fn denormalize(n: u16, output: &Output<Self>) -> Self {
+        // `min + (max - min)` can round to either side of `max`.
+        if n == ONE {
+            return output.max;
+        }
         n as f32 * output.factors.0 + output.min
     }
 
@@ -286,6 +290,17 @@ mod tests {
         assert_eq!((-90.0f32).normalize_output(&output), 0);
         assert_eq!(10.0f32.normalize_output(&output), ONE);
         assert_eq!(f32::NAN.normalize_output(&output), 0);
+    }
+
+    #[test]
+    fn f32_output_reaches_both_ends_exactly() {
+        // Rising and falling ranges where `min + (max - min)` rounds to just short of `max` and to just past it.
+        for (min, max) in [(-10.0, -3.8), (-10.0, -3.7), (10.0, 3.8), (10.0, 3.7)] {
+            let output = Output::f32(min, max);
+            assert_ne!(min + (max - min), max, "{min}..={max}");
+            assert_eq!(f32::denormalize(0, &output), min, "{min}..={max}");
+            assert_eq!(f32::denormalize(ONE, &output), max, "{min}..={max}");
+        }
     }
 
     #[test]
