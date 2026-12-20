@@ -109,7 +109,11 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 ## Non-goals
 
-**A stage belongs in pot-head only if it cannot move outside `process()` without losing something.** Outside means before the normalize or after the denormalize, and [the pipeline](#the-pipeline) gives each stage's reason to sit between the two. The change threshold comes closest to failing the rule, since an application could easily write one. Before the pot it would measure the same knob travel, but it would not know the ends of the `Input` range, so unless the application repeated that range and the exception for its ends, the output would stop up to a threshold short of them. After the pot it would measure change in the output, curve included, and hold the output short of a snap target. So it stays inside.
+**A stage belongs in pot-head only if it cannot move outside `process()` without losing something.** Outside means on the reading before the call or on the output after it, and [the pipeline](#the-pipeline) gives each stage's reason for its position.
+
+Grabbing comes closest to failing the rule. It is the last stage and works in output units, so an application could run it on the pot's output. What it would lose is the single report of a change: the pot would report every move of a knob that has not grabbed the parameter, and the application would have to keep the parameter's value and compare again to learn whether that changed. Inside, `process()` reports one combined change, that of the parameter itself. So it stays inside.
+
+The change threshold comes next, since an application could easily write one. Before the pot it would measure the same knob travel, but it would not know the ends of the `Input` range, so unless the application repeated that range and the exception for its ends, the output would stop up to a threshold short of them. After the pot it would measure change in the output, curve included, and hold the output short of a snap target. So it stays inside.
 
 What the rule leaves out belongs to the application:
 
