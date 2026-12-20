@@ -89,7 +89,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
 
-**Every stage is always compiled in.** The configuration alone decides which stages run, so one build of the crate serves every pot, and the API, the tests and the measurements have a single variant. The price is that a pot without grabbing still carries its state, 1 of the pot's 12 bytes.
+**Every stage is always compiled in.** The configuration alone decides which stages run, so one build of the crate serves every pot, and the API, the tests and the measurements have a single variant. The price is paid for stages no pot uses. In RAM, a pot without grabbing still carries its state, 1 of the pot's 12 bytes. In flash, a build can link the code of unused stages and the 258-byte curve table: the compiler drops them only where it can work out the configuration of each `process()` call. It often can for a single pot, but not for several pots at `opt-level = "s"` or `"z"`, even when they share one configuration.
 
 ## Grabbing
 
