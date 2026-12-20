@@ -24,7 +24,7 @@ pub(crate) mod sealed {
 /// static BAD: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
 ///     .snap_zones(&[SnapZone::new(7.0, 1.0)]);
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub struct SnapZone<TOut> {
     /// The output for a value inside the zone.
     pub(crate) target: TOut,

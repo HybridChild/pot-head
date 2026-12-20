@@ -37,15 +37,19 @@ impl<TOut: OutputType> PotHead<TOut> {
         let new = self.state.grab == Grab::New;
         // Before the first reading there is no position for the change threshold to measure from.
         if !self.state.has_reading()
-            || change_threshold::moves(self.config.change_threshold, normalized, self.state.held)
+            || change_threshold::moves(
+                self.config.change_threshold,
+                normalized,
+                self.state.position,
+            )
         {
-            self.state.held = normalized;
+            self.state.position = normalized;
         } else if self.state.grab != Grab::Released {
             // The same position gives the same output, unless a release since the last call lets the knob grab where it rests.
             return None;
         }
 
-        let curved = self.config.curve.apply(self.state.held);
+        let curved = self.config.curve.apply(self.state.position);
 
         let value = TOut::denormalize(curved, &self.config.output);
 
@@ -53,7 +57,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 
         let output = self.apply_grabbing(snapped);
 
-        let previous = core::mem::replace(&mut self.state.last_output, output);
+        let previous = core::mem::replace(&mut self.state.output, output);
         (new || output != previous).then_some(output)
     }
 
@@ -61,7 +65,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// While the pot waits for a grab this is the held output. Before the first `process()` it is the `min` the `Output` range was built with.
     pub fn output(&self) -> TOut {
-        self.state.last_output
+        self.state.output
     }
 
     /// The target of the snap zone `value` falls in, or `value` outside every zone. Zones are checked in order and the first match wins.
@@ -80,7 +84,7 @@ impl<TOut: OutputType> PotHead<TOut> {
             return value;
         }
 
-        let held_output = self.state.last_output;
+        let held_output = self.state.output;
         // Resting on the value grabs too: a pot that starts on it may never cross it.
         let resting = value.rests_on(held_output, &self.config.output);
         let below = value < held_output;
@@ -104,7 +108,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     /// For a display that shows the knob beside the held output while the pot waits for a grab.
     pub fn physical_position(&self) -> TOut {
         TOut::denormalize(
-            self.config.curve.apply(self.state.held),
+            self.config.curve.apply(self.state.position),
             &self.config.output,
         )
     }
@@ -124,7 +128,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// This is all a preset load needs, on the active pot and on idle ones. Where one knob controls several parameters, call it on each idle pot at startup too, with the parameter's initial value: a new pot follows the knob, so its parameter would jump there when the pot becomes active. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
     pub fn set_output(&mut self, value: TOut) {
-        self.state.last_output = value.clamp_to_range(&self.config.output);
+        self.state.output = value.clamp_to_range(&self.config.output);
         self.state.grab = if self.state.has_reading() {
             Grab::Released
         } else {
@@ -148,10 +152,10 @@ impl<TOut: OutputType> PotHead<TOut> {
 #[derive(Debug, Clone)]
 struct State<TOut> {
     /// The knob's position in Q15, after the change threshold and before the curve. The pot's first reading sets it. After that it moves only when the normalized reading differs from it by more than the threshold or is an end of the range.
-    held: u16,
+    position: u16,
 
     /// The last output, which the next output is compared with. While the pot waits for a grab it is also the held output.
-    last_output: TOut,
+    output: TOut,
 
     /// Grabbing: whether the knob controls the parameter and, if not, where it was last seen.
     grab: Grab,
@@ -161,13 +165,13 @@ impl<TOut: OutputType> State<TOut> {
     /// The state of a pot that has processed nothing, whose output is `initial_output`.
     const fn new(initial_output: TOut) -> Self {
         Self {
-            held: 0,
-            last_output: initial_output,
+            position: 0,
+            output: initial_output,
             grab: Grab::New,
         }
     }
 
-    /// Whether the pot has processed a reading, so that `held` is where the knob is.
+    /// Whether the pot has processed a reading, so that `position` is where the knob is.
     fn has_reading(&self) -> bool {
         !matches!(self.grab, Grab::New | Grab::Preset)
     }

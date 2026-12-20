@@ -3,7 +3,7 @@
 use crate::fixed::ONE;
 
 /// The configured response curve.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub(crate) enum Curve {
     /// Output equals input.
     Linear,
