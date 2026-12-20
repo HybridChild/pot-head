@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `PotHead` and `Config` take only the output type, as in `PotHead<f32>` instead of `PotHead<u16, f32>`. `PotHead::process()` takes a reading of any type that converts to `i32` without loss: `u8`, `u16`, `i8`, `i16` or `i32`.
-- `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, and `None` while the output is held. A held call skips the conversion to `TOut`.
+- `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, and `None` while the output is held. A call in which the change threshold holds the output does no floating-point arithmetic.
 - A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)` and `.snap_zones(zones)`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
 - A `PotHead` takes 12 bytes of RAM on a 32-bit target, down from 40, or from 24 without the `grab-mode` feature.
@@ -25,8 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SnapZone::new` panics on a target or threshold outside 0.0–1.0. It takes only those two, as in `SnapZone::new(0.5, 0.05)`. `SnapZone` takes no type parameter, and its fields are private.
 - The change threshold applies before the response curve instead of after it, so it is a fraction of knob travel rather than of the output range. With a logarithmic curve, set it to the noise that remains in the readings, the same as for a linear pot. Linear pots behave as before.
 - The modules `curves` and `snap_zones` are private. Import `SnapZone` from the crate root, as in `pot_head::SnapZone`.
-- `PotHead::set_virtual_value()` is now `PotHead::set_output()`. The value is the pot's output at once, which `output()` returns, clamped to the range and rounded to 1/32768 of it.
-- Grab mode is now called grabbing and needs no setting: after `release()` or `set_output()`, a pot holds its output until the knob grabs the parameter. The knob grabs the parameter when it crosses the held output from either side, or rests on it, which with an integer output means any reading that gives the same output value. It used to grab any knob at or above that value, so the output jumped when the knob started above it. A new pot follows the knob until one of those calls, so where one knob controls several parameters, call `set_output` at startup on each idle pot with its parameter's initial value.
+- `PotHead::set_virtual_value()` is now `PotHead::set_output()`. The value is the pot's output at once, which `output()` returns exactly, clamped to the range.
+- Grab mode is now called grabbing and needs no setting: after `release()` or `set_output()`, a pot holds its output until the knob grabs the parameter. The knob grabs the parameter when it crosses the held output from either side, or rests on it, which with an integer output means any reading that gives the same output value, and with an `f32` output one within 1/65536 of the range. It used to grab any knob at or above that value, so the output jumped when the knob started above it. A new pot follows the knob until one of those calls, so where one knob controls several parameters, call `set_output` at startup on each idle pot with its parameter's initial value.
 - `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_output`, instead of a normalized `f32`.
 
 ### Removed

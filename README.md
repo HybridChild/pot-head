@@ -96,7 +96,7 @@ On a 32-bit target:
 | | Size |
 |---|------|
 | `PotHead` in RAM, per pot | 12 bytes, whatever its output type |
-| `Config` in flash, shared by any number of pots | 28 to 40 bytes, depending on its output type |
+| `Config` in flash, shared by any number of pots | 28 to 36 bytes, depending on its output type |
 
 **Code in flash**, for a pot with an `f32` output and every stage in use:
 
@@ -126,7 +126,7 @@ The difference between the targets is the soft-float routines that an `f32` outp
 | | Full featured | 1.33µs | 199 |
 | | Baseline, integer output | 0.91µs | 136 |
 
-The output is `f32` unless the row says otherwise, and it changes on every call. A held output costs less, because it skips the conversion to the output type.
+The output is `f32` unless the row says otherwise, and it changes on every call. A call in which the change threshold holds the output costs less, because it stops before the curve.
 
 *See [`reports/rp2040_benchmarks.md`](reports/rp2040_benchmarks.md) and [`reports/rp2350_benchmarks.md`](reports/rp2350_benchmarks.md) for complete benchmark data.*
 

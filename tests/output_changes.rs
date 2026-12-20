@@ -111,44 +111,64 @@ fn set_output_clamps_to_the_range() {
 }
 
 #[test]
-fn set_output_is_exact_on_an_integer_range_up_to_32768_wide() {
-    static WIDEST: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 32768));
-    static ODD: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 32767));
+fn set_output_is_exact_on_every_integer_range() {
+    static FULL: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, u16::MAX));
     static REVERSED: Config<i16> = Config::new(Input::new(0, 1000), Output::i16(10000, -10000));
+    static WIDE: Config<i32> = Config::new(Input::new(0, 1000), Output::i32(i32::MIN, i32::MAX));
 
-    for (config, max) in [(&WIDEST, 32768), (&ODD, 32767)] {
-        let mut pot = PotHead::new(config);
-        for value in 0..=max {
-            pot.set_output(value);
-            assert_eq!(pot.output(), value, "0..={max}");
-        }
+    let mut pot = PotHead::new(&FULL);
+    for value in 0..=u16::MAX {
+        pot.set_output(value);
+        assert_eq!(pot.output(), value);
     }
     let mut pot = PotHead::new(&REVERSED);
     for value in -10000..=10000 {
         pot.set_output(value);
         assert_eq!(pot.output(), value);
     }
-}
-
-#[test]
-fn set_output_rounds_on_a_full_u16_range() {
-    static FULL: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, u16::MAX));
-    let mut pot = PotHead::new(&FULL);
-    let mut rounded = 0;
-    for value in 0..=u16::MAX {
+    let mut pot = PotHead::new(&WIDE);
+    for value in [i32::MIN, i32::MIN + 1, -1, 0, 1, 123_456_789, i32::MAX] {
         pot.set_output(value);
-        assert!(pot.output().abs_diff(value) <= 1, "{value}");
-        rounded += u32::from(pot.output() != value);
+        assert_eq!(pot.output(), value);
     }
-    // 32769 levels cover 65536 values.
-    assert_eq!(rounded, 65536 - 32769);
 }
 
 #[test]
-fn set_output_rounds_an_f32_to_the_nearest_level() {
+fn set_output_is_exact_for_an_f32() {
     static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0));
     let mut pot = PotHead::new(&CONFIG);
     pot.set_output(0.7);
-    assert_ne!(pot.output(), 0.7);
-    assert!((pot.output() - 0.7).abs() <= 1.0 / 65536.0);
+    assert_eq!(pot.output(), 0.7);
+
+    // Held exactly while the knob moves elsewhere
+    assert_eq!(pot.process(200), Some(0.7));
+    assert_eq!(pot.process(300), None);
+    assert_eq!(pot.output(), 0.7);
+}
+
+#[test]
+fn f32_output_never_reports_the_same_value_twice() {
+    // Neighbouring levels are closer than neighbouring `f32`s here
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 32768), Output::f32(1000.0, 1001.0));
+    let mut pot = PotHead::new(&CONFIG);
+    let mut last = None;
+    let mut reports = 0;
+    for reading in 0..=32768 {
+        if let Some(value) = pot.process(reading) {
+            assert_ne!(Some(value), last, "at {reading}");
+            last = Some(value);
+            reports += 1;
+        }
+    }
+    // An `f32` near 1000 steps by 1/16384
+    assert_eq!(reports, 16385);
+}
+
+#[test]
+fn first_call_reports_a_knob_that_has_not_moved() {
+    static CONFIG: Config<u16> =
+        Config::new(Input::new(0, 1000), Output::u16(0, 1000)).change_threshold(0.05);
+    let mut pot = PotHead::new(&CONFIG);
+    assert_eq!(pot.process(20), Some(0), "held by the change threshold");
+    assert_eq!(pot.process(20), None);
 }

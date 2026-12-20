@@ -86,7 +86,7 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - `Output::*(min, max)` with `min` above `max` reverses the pot.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs one conversion, one multiply and one add on a call whose output changed, and none on a call whose output is held.
+- An `f32` output costs one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, and no floating point on a call in which it did not. While the pot waits for a grab, such a move also costs the comparisons with the held output.
 
 ## Reading the Output
 
@@ -100,8 +100,8 @@ if let Some(level) = pot.process(adc_value) {
 
 - The first call always returns `Some`, even when the output is the bottom of the range.
 - The change threshold and a pot waiting for a grab hold the output, and a held output returns `None`.
-- An integer output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps. An `f32` output is compared in steps of 1/32768 of its range, so a range that is narrow but far from zero, such as 1000.0 to 1001.0, can report the same `f32` twice.
-- A value passed to `set_output` is the output at once: `output()` returns it, clamped to the `Output` range and [rounded to a pipeline level](#fixed-point-pipeline), and `process()` does not report it, except on the pot's first call.
+- Outputs are compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps.
+- A value passed to `set_output` is the output at once: `output()` returns it, clamped to the `Output` range, and `process()` does not report it, except on the pot's first call.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
 
 ## Fixed-Point Pipeline
@@ -109,7 +109,7 @@ if let Some(level) = pot.process(adc_value) {
 Between normalize and denormalize the value is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels. Settings are given as `f32` fractions and converted to that form when the `static` is built, so `0.7` means the nearest of those levels.
 
 - Readings round to the nearest level, so a 12-bit ADC keeps every step and a 16-bit ADC loses its lowest bit.
-- A value passed to `set_output` rounds to the nearest level too. An integer range spanning at most 32768 gives every value back exactly. A wider one does not: on a full `u16` range, about half the values come back from `output()` off by one. Where the exact value matters, such as in a saved preset, keep the application's own copy.
+- A value passed to `set_output` does not pass through the pipeline, so `output()` returns it exactly.
 - A test comparing an `f32` output with an exact value should allow 1/32768 of the output range.
 
 ## Response Curves
@@ -244,7 +244,7 @@ Grabs on the first reading ✓
 
 A new pot follows the knob from its first reading, until `release()` or `set_output()` is called. To start from a stored value instead, call `set_output` with it before the first `process()`.
 
-The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to match to 1/32768 of the range, so a knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab a value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
+The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to be within half a level, 1/65536 of the range, so `process()` can report a change that small when the knob grabs the parameter. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
 
 ### Switching Active Parameters
 
