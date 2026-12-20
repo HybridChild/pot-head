@@ -30,7 +30,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// Returns `Some` whenever the output changed, and for a new pot's first reading whatever its output. Outputs are compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the change threshold or grabbing holds the output; [`output`](Self::output) reads it then.
     ///
-    /// `reading` is in the units of the `Input` range, in any type that converts to `i32` without loss, such as `u16`. A reading outside the range is clamped. Never fails, allocates nothing, and costs one check per snap zone. An `f32` output costs one conversion to `f32` and a comparison on a call in which the knob moved past the change threshold, on the pot's first one and on the first one after a release, and no floating point on any other.
+    /// `reading` is in the units of the `Input` range, in any type that converts to `i32` without loss, such as `u16`. A reading outside the range is clamped. Never fails, allocates nothing, and costs one check per snap zone. An `f32` output costs floating point only on a call in which the knob moved past the change threshold, on the pot's first one and on the first one after a release: one conversion to `f32`, a subtraction per snap zone checked, and a comparison with the last output.
     pub fn process(&mut self, reading: impl Into<i32>) -> Option<TOut> {
         let normalized = self.config.input.normalize(reading.into());
 
@@ -47,11 +47,11 @@ impl<TOut: OutputType> PotHead<TOut> {
 
         let curved = self.config.curve.apply(self.state.held);
 
-        let snapped = self.apply_snap_zones(curved);
+        let value = TOut::denormalize(curved, &self.config.output);
 
-        let value = TOut::denormalize(snapped, &self.config.output);
+        let snapped = self.apply_snap_zones(value);
 
-        let output = self.apply_grabbing(value);
+        let output = self.apply_grabbing(snapped);
 
         let previous = core::mem::replace(&mut self.state.last_output, output);
         (new || output != previous).then_some(output)
@@ -65,7 +65,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     }
 
     /// The target of the snap zone `value` falls in, or `value` outside every zone. Zones are checked in order and the first match wins.
-    fn apply_snap_zones(&self, value: u16) -> u16 {
+    fn apply_snap_zones(&self, value: TOut) -> TOut {
         self.config
             .snap_zones
             .iter()

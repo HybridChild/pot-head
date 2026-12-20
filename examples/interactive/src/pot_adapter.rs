@@ -19,7 +19,7 @@ pub struct PotAdapter<TOut: 'static + OutputType> {
     output_min: TOut,
     output_max: TOut,
     change_threshold: Option<f32>,
-    zones: &'static [ZoneSpec],
+    zones: &'static [ZoneSpec<TOut>],
     /// Whether the knob has to grab the parameter again after a switch.
     grabbing: bool,
 }
@@ -95,12 +95,15 @@ where
             (output_max_f, output_min_f)
         };
 
-        // Calculate output position in the display range (0.0 = left/min, 1.0 = right/max)
-        let output_position = if display_max_f != display_min_f {
-            (output_f - display_min_f) / (display_max_f - display_min_f)
-        } else {
-            0.5
+        // The position of an output value in the display range (0.0 = left/min, 1.0 = right/max)
+        let bar_position = |value: f32| {
+            if display_max_f != display_min_f {
+                (value - display_min_f) / (display_max_f - display_min_f)
+            } else {
+                0.5
+            }
         };
+        let output_position = bar_position(output_f);
 
         // Format output range for display
         let (display_min, display_max) = if output_min_f < output_max_f {
@@ -124,10 +127,12 @@ where
         let snap_zones = self
             .zones
             .iter()
-            .map(|&(target, threshold)| {
-                let min = (target - threshold).max(0.0);
-                let max = (target + threshold).min(1.0);
-                SnapZoneRange { min, max }
+            .map(|&(target, margin)| {
+                let (target, margin) = (target.as_(), margin.as_());
+                SnapZoneRange {
+                    min: bar_position(target - margin).max(0.0),
+                    max: bar_position(target + margin).min(1.0),
+                }
             })
             .collect();
 

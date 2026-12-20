@@ -325,9 +325,8 @@ fn grabs_pot_resting_in_snap_zone_at_the_held_output() {
 
 #[test]
 fn grabs_pot_resting_in_a_snap_zone_between_two_levels() {
-    // 0 dB is 60/66 of the range, which no level gives exactly
-    const ZERO_DB: f32 = 60.0 / 66.0;
-    static ZONES: [SnapZone; 1] = [SnapZone::new(ZERO_DB, 0.02)];
+    // No level gives 0 dB exactly on these ranges, and the zone does
+    static ZONES: [SnapZone<f32>; 1] = [SnapZone::new(0.0, 1.0)];
     static RISING: Config<f32> =
         Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0)).snap_zones(&ZONES);
     static REVERSED: Config<f32> =
@@ -336,12 +335,11 @@ fn grabs_pot_resting_in_a_snap_zone_between_two_levels() {
     for config in [&RISING, &REVERSED] {
         let mut pot = PotHead::new(config);
         pot.set_output(0.0);
-        assert_eq!(pot.output(), 0.0);
 
-        let output = output_after(&mut pot, 3723);
+        assert_eq!(pot.process(3700), None, "the held output is the target");
+        assert_ne!(pot.physical_position(), 0.0);
         assert!(!pot.is_waiting_for_grab());
-        assert_ne!(output, 0.0, "the zone's target is not a level");
-        assert!(output.abs() <= 66.0 / 65536.0);
+        assert_eq!(pot.output(), 0.0);
     }
 }
 

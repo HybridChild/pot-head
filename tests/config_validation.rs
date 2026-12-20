@@ -68,15 +68,46 @@ fn change_threshold_above_one() {
 }
 
 #[test]
-#[should_panic(expected = "snap zone target must be in 0.0..=1.0")]
+#[should_panic(expected = "snap zone target must be in the output range")]
 fn snap_zone_target_out_of_range() {
-    SnapZone::new(1.5, 0.1);
+    Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
+        .snap_zones(const { &[SnapZone::new(0.0, 1.0), SnapZone::new(6.1, 1.0)] });
 }
 
 #[test]
-#[should_panic(expected = "snap zone threshold must be in 0.0..=1.0")]
-fn snap_zone_threshold_negative() {
-    SnapZone::new(0.5, -0.1);
+#[should_panic(expected = "snap zone target must be in the output range")]
+fn snap_zone_target_below_a_reversed_range() {
+    Config::new(Input::new(0, 4095), Output::i16(100, -100))
+        .snap_zones(const { &[SnapZone::new(-101, 1)] });
+}
+
+#[test]
+#[should_panic(expected = "snap zone target must be in the output range")]
+fn snap_zone_target_nan() {
+    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
+        .snap_zones(const { &[SnapZone::new(f32::NAN, 0.1)] });
+}
+
+#[test]
+#[should_panic(expected = "snap zone margin must be 0 or more")]
+fn snap_zone_margin_negative() {
+    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
+        .snap_zones(const { &[SnapZone::new(0.5, -0.1)] });
+}
+
+#[test]
+#[should_panic(expected = "snap zone margin must be 0 or more")]
+fn snap_zone_margin_nan() {
+    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
+        .snap_zones(const { &[SnapZone::new(0.5, f32::NAN)] });
+}
+
+#[test]
+fn snap_zone_targets_at_both_ends_are_allowed() {
+    Config::new(Input::new(0, 4095), Output::f32(6.0, -60.0))
+        .snap_zones(const { &[SnapZone::new(-60.0, 1.0), SnapZone::new(6.0, 1.0)] });
+    Config::new(Input::new(0, 4095), Output::i32(i32::MIN, i32::MAX))
+        .snap_zones(const { &[SnapZone::new(i32::MIN, 1), SnapZone::new(i32::MAX, 1)] });
 }
 
 #[test]

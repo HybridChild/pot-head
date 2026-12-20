@@ -3,6 +3,7 @@
 //! Each range is built by a `const fn` that validates it and precomputes what the conversion needs. A generic `const fn` can store a `TOut` but not compare or convert one, so an output range is built by a `const fn` on its concrete type, such as `Output::f32`, and converted through a sealed trait at run time.
 
 use crate::fixed::ONE;
+use crate::snap_zones::sealed::Snap;
 
 pub(crate) mod sealed {
     use super::Output;
@@ -20,7 +21,7 @@ pub(crate) mod sealed {
 }
 
 /// A type a pot outputs: `u8`, `u16`, `u32`, `i8`, `i16`, `i32` or `f32`. Sealed.
-pub trait OutputType: sealed::Scale {}
+pub trait OutputType: sealed::Scale + Snap {}
 
 /// The reading range of a pot, such as `Input::new(0, 4095)` for a 12-bit ADC.
 ///
@@ -93,6 +94,11 @@ impl<T: sealed::Scale> Output<T> {
     pub(crate) const fn min(&self) -> T {
         self.min
     }
+
+    /// The output at the top of the reading range.
+    pub(crate) const fn max(&self) -> T {
+        self.max
+    }
 }
 
 impl Output<f32> {
@@ -152,7 +158,7 @@ impl sealed::Scale for f32 {
         }
     }
 
-    /// Allows half a level, because a held value such as 0.0 dB can lie between two levels, and a knob resting in a snap zone there never gives it exactly.
+    /// Allows half a level, because a held value such as 0.7 on a range of 0.0 to 1.0 can lie between two levels, and a knob resting there never gives it exactly.
     #[inline]
     fn rests_on(self, held: Self, output: &Output<Self>) -> bool {
         (self - held).abs() <= output.factors.abs() * 0.5

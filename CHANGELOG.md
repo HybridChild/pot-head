@@ -20,10 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)` and `.snap_zones(zones)`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
 - A `PotHead` takes 12 bytes of RAM on a 32-bit target, or 8 with a `u8` or `i8` output, down from 40, or from 24 without the `grab-mode` feature.
-- The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
+- The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and the change threshold and an `f32` output resolve to 1/32768 of the range.
 - An integer output is rounded to the nearest step instead of truncated.
 - `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
-- `SnapZone::new` panics on a target or threshold outside 0.0–1.0. It takes only those two, as in `SnapZone::new(0.5, 0.05)`. `SnapZone` takes no type parameter, and its fields are private.
+- Snap zones are in output units instead of fractions of the range, and output their target exactly: `SnapZone::new(0.0, 1.0)` on an output in dB is 0 dB ± 1 dB. `SnapZone::new` takes only the target and the margin, which was called the threshold. The type parameter of `SnapZone` is the output type, its fields are private, and `Config::snap_zones` panics on a target outside the output range or a negative margin.
 - The change threshold applies before the response curve instead of after it, so it is a fraction of knob travel rather than of the output range. With a logarithmic curve, set it to the noise that remains in the readings, the same as for a linear pot. Linear pots behave as before.
 - The modules `curves` and `snap_zones` are private. Import `SnapZone` from the crate root, as in `pot_head::SnapZone`.
 - `PotHead::set_virtual_value()` is now `PotHead::set_output()`. The value is the pot's output at once, which `output()` returns exactly, clamped to the range.

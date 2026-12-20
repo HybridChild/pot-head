@@ -31,13 +31,13 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 Every reading passes through the same stages in the same order:
 
 ```text
-  i32 ──► normalize ──► change threshold ──► curve ──► snap zones ──► denormalize ──► grabbing ──► TOut
-                  └──────────── u16, 0 to 0x8000 (0.0 to 1.0) ────────────┘
+  i32 ──► normalize ──► change threshold ──► curve ──► denormalize ──► snap zones ──► grabbing ──► TOut
+                  └──── u16, 0 to 0x8000 (0.0 to 1.0) ────┘      └─────────── TOut ───────────┘
 ```
 
 A stage that is not configured passes its value through unchanged. The order is fixed, and each position has a reason.
 
-**Normalize first, denormalize after every stage that computes a value.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. Only normalize knows the units of the reading, and only denormalize, grabbing and the check for an unchanged output know `TOut`.
+**Normalize first, denormalize after the curve.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. The change threshold and the curve work on where the knob is, which is a fraction of its travel. Snap zones and grabbing work on the value of the parameter, which has the units of the output. Only normalize knows the units of the reading, and only denormalize and what follows it know `TOut`.
 
 **The change threshold comes before the curve.** It holds the output still against the noise in the readings, and that noise is the same size in knob travel wherever the knob is, so one threshold fits the whole range.
 
@@ -47,7 +47,9 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **A pot's first reading always passes the change threshold.** There is no earlier position to measure from, and measuring from the bottom of the range would place a knob at 4% at 0 under a 5% threshold. A new pot would then report 0, and a pot given a stored value of 2% would take the knob to be below it, so that turning the knob up from 4% would grab the parameter without crossing its value. Once there is a position, a release keeps the position and the threshold, because otherwise noise alone could let a knob that has not moved grab the parameter again.
 
-**Snap zones come after the curve.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so nothing after it computes a new value: denormalize converts it, and grabbing holds or passes it.
+**Snap zones come after denormalize.** A snap zone's target is the exact value the output takes, such as 0 dB, so nothing after it computes a new value: grabbing holds it or passes it.
+
+**Never convert a snap target from a level.** On a range of -60 to 6 dB, 0 dB lies between two levels, and the nearest one gives -0.0002 dB.
 
 **Never apply the change threshold after snap zones.** It would hold the output short of a target closer than the threshold, so a snap to 0.5 could stop at 0.49.
 
@@ -61,23 +63,25 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 ## Normalized space
 
-Every stage between normalize and denormalize works on a fraction of the range: 0.0 at the bottom, 1.0 at the top. The settings those stages take are fractions too: snap-zone targets and widths, and the change threshold.
+The change threshold and the curve, the two stages between normalize and denormalize, work on a fraction of the range: 0.0 at the bottom, 1.0 at the top.
 
-**A setting means the same whatever the ranges.** A snap zone 0.02 wide is 2% of the range for a 12-bit ADC feeding a dB value and for a 10-bit ADC feeding a MIDI value, and changing either range does not retune a zone or a threshold.
+**Neither stage works in reading or output units.** Each is therefore written once, for the fixed-point fraction described next. An inverted output range, with `output_min` above `output_max`, reverses the pot without either knowing.
 
-**No stage between the two works in reading or output units.** Each is therefore written once, for the fixed-point fraction described next. An inverted output range, with `output_min` above `output_max`, reverses the pot without any stage knowing.
+**The change threshold is a fraction of knob travel.** It covers the noise in the readings, which belongs to the knob and not to what the knob controls. A threshold of 0.01 is 1% of the travel for a 12-bit ADC feeding a dB value and for a 10-bit ADC feeding a MIDI value, and changing either range does not retune it.
 
-The cost is that settings are fractions, not output units, and that through a non-linear curve the two kinds differ: the change threshold is a fraction of knob travel, while a snap zone's target and width are fractions of the output.
+**A snap zone is in output units.** It names a value of the parameter, as in 0 dB ± 1 dB, so the target is written as the value it stands for and comes out exactly. Widening the output range from -60..6 dB to -80..6 dB leaves the zone at 0 dB, where a fraction of the range would move to -1.8 dB.
+
+The cost is that a zone belongs to one output type, that its share of the knob's travel changes with the output range, and that a zone's margin and the change threshold it has to exceed are in different units. Without an FPU, an `f32` zone also costs soft-float work, as described next.
 
 ## Fixed point
 
 The normalized value is a `u16` in which `0x8000` is 1.0.
 
-**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and a pot with an integer output links no soft-float code at all. An `f32` output pays for the conversion and the comparisons at the end, and only when the knob moved past the change threshold.
+**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and a pot with an integer output links no soft-float code at all. An `f32` output pays for the conversion, a subtraction for each snap zone checked, and the comparisons at the end, and only when the knob moved past the change threshold.
 
-**1.0 is a power of two.** A snap target of 1.0 is exact, the product of two fractions fits a `u32`, and scaling by a fraction is a multiply and a shift rather than a division. The 32769 levels are finer than any pot reading: a 16-bit ADC loses only its lowest bit, which is below a pot's noise.
+**1.0 is a power of two.** The top of the range is exact, the product of two fractions fits a `u32`, and scaling by a fraction is a multiply and a shift rather than a division. The 32769 levels are finer than any pot reading: a 16-bit ADC loses only its lowest bit, which is below a pot's noise.
 
-**Settings are converted once, when the configuration is built.** The application writes `f32` fractions, and the `const fn`s that build the `static` turn them into fixed point, so `process()` never sees an `f32` setting.
+**The change threshold is converted once, when the configuration is built.** The application writes an `f32` fraction, and the `const fn` that takes it turns it into fixed point, so a pot with an integer output never sees an `f32` setting.
 
 **Readings round to the nearest level.** A knob at 70% of its travel then gives an output within half a level of 70%, so it rests on a held output of 70%. The reciprocal of the reading range is itself rounded, which can put a reading one level off. On a full-scale range of 8, 10, 12 or 14 bits it never does.
 
@@ -93,7 +97,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **`process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once it is built it stays valid, and `process()` has no error to return on any sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
 
-**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TOut`, so an output range is checked by a constructor named after its concrete type, `Output::f32(0.0, 1.0)`, and `Config::new` only stores the two ranges. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
+**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TOut`, so an output range is checked by a constructor named after its concrete type, `Output::f32(0.0, 1.0)`, and `Config::new` only stores the two ranges. `Config::snap_zones` is written once per output type for the same reason, and checks the zones there because only the configuration knows the output range. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
 
 **The reading type is not part of the configuration.** `Input` holds its range as `i32`, and `process()` takes any type that converts to `i32` without loss, so the output type is the only type parameter. The price is 4 bytes of flash per configuration over a range held as `u16`, and that the compiler does not check that the readings have the type the range was written for.
 
@@ -107,13 +111,15 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **Resting on the held output means showing the same output.** Comparing levels would leave a MIDI pot waiting while the knob and the parameter both show 64, because some 256 levels round to 64 and the held output is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end has nothing beyond it to cross from. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
 
-**An `f32` output rests within half a level.** A held value need not be one a level gives: 0 dB on a range of -60 to 6 lies between two. A knob resting in a snap zone at 0 dB would then never equal a held 0 dB, and it would not grab the parameter until it left the zone on the far side. Change reporting compares exactly, so a grab can report a change of up to half a level.
+**An `f32` output rests within half a level.** A held value need not be one a level gives: 0.7 on a range of 0 to 1 lies between two. A knob resting at 70% would then never equal a held 0.7, and it would not grab the parameter until it moved past it. Change reporting compares exactly, so a grab can report a change of up to half a level.
 
 ## Non-goals
 
 **A stage belongs in pot-head only if it cannot move outside `process()` without losing something.** Outside means on the reading before the call or on the output after it, and [the pipeline](#the-pipeline) gives each stage's reason for its position.
 
 Grabbing comes closest to failing the rule. It is the last stage and works in output units, so an application could run it on the pot's output. What it would lose is the single report of a change: the pot would report every move of a knob that has not grabbed the parameter, and the application would have to keep the parameter's value and compare again to learn whether that changed. Inside, `process()` reports one combined change, that of the parameter itself. So it stays inside.
+
+Snap zones work in output units too, but grabbing depends on them. An application that snapped the pot's output would leave the pot comparing the knob with the held output unsnapped, so a knob resting in a zone whose target is the held output would not grab it. The pot would also report every move inside a zone. So they stay inside.
 
 The change threshold comes next, since an application could easily write one. Before the pot it would measure the same knob travel, but it would not know the ends of the `Input` range, so unless the application repeated that range and the exception for its ends, the output would stop up to a threshold short of them. After the pot it would measure change in the output, curve included, and hold the output short of a snap target. So it stays inside.
 

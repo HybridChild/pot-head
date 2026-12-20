@@ -22,9 +22,9 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 - `no_std` with no heap, no `unsafe` and no dependencies. Every stage is always compiled in, and any new dependency gets its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
 - The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
-- The pipeline order is fixed, as DESIGN.md draws it. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only normalize sees the reading and only denormalize produces a `TOut`. Grabbing comes after denormalize and compares in output units. Only an `f32` output uses floating point, in denormalize, grabbing and the check for a changed output.
-- Configured values inside the pipeline (snap-zone targets and widths, the change threshold) are in that normalized space. The held output is a `TOut`.
-- The configuration is built by `const fn`s that convert its `f32` settings to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
+- The pipeline order is fixed, as DESIGN.md draws it. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only normalize sees the reading and only denormalize converts that fraction to a `TOut`. Snap zones and grabbing come after denormalize and work in output units. Only an `f32` output uses floating point, in denormalize, snap zones, grabbing and the check for a changed output.
+- The change threshold is in that normalized space. Snap-zone targets and margins are `TOut`s, like the held output, and a target comes out exactly as configured.
+- The configuration is built by `const fn`s that convert the change threshold to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
 - `process()` allocates nothing, and its cost is bounded by the number of snap zones in the configuration.
 - The crate does not smooth the signal, and `process()` takes no timestamp. A noise filter belongs to the ADC channel, before `process()`.
 
@@ -32,9 +32,9 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 
 FEATURES.md is the reference. The mistakes most easily made:
 
-- Snap zones and the change threshold are normalized, not in output units. The threshold is a fraction of knob travel, and a zone's target and width are fractions of the output range: `SnapZone::new(1.0, 0.02)` is the top of the range whatever `output_max` is. Through a logarithmic curve, a zone 0.02 wide at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.6%.
+- Snap zones are in output units, and the change threshold is a fraction of knob travel. `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.6%.
 - A `Config` is built with `Config::new(Input::new(..), Output::f32(..))` and chained methods, never a struct literal; every stage is off until its method is called. Built outside a `static`, a broken setting panics at run time instead of failing to compile.
-- Settings and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact fraction uses `tests/common`'s `assert_near`.
+- The change threshold and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact value uses `tests/common`'s `assert_near`. A snap target, a value from `set_output` and both ends of the range are exact.
 - `process()` returns `Some` only when the output changed, so `unwrap()` on it is a bug; `output()` reads the value on any call. A test about a value rather than its reporting uses `tests/common`'s `output_after`.
 - Snap zones are checked in order and the first match wins. Overlaps are allowed. A zone outputs its target.
 - Filter noisy readings before `process()`, with one filter per knob and not one per pot, updated on every reading. Never filter the output.
@@ -44,7 +44,7 @@ FEATURES.md is the reference. The mistakes most easily made:
 
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
-- Every stage is integer arithmetic. Without an FPU only an `f32` output costs soft-float: one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, plus the comparisons with the held output while the pot waits for a grab, and none on a call in which the knob did not move that far. An integer output links no soft-float code. On RP2040 a linear pot takes 783 cycles with an `f32` output and 185 with a `u16` one; on RP2350, 147 and 136.
+- Every stage is integer arithmetic on an integer output. Without an FPU only an `f32` output costs soft-float: one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, plus a subtraction for each snap zone checked and the comparisons with the held output while the pot waits for a grab, and none on a call in which the knob did not move that far. An integer output links no soft-float code. On RP2040 a linear pot takes 783 cycles with an `f32` output and 185 with a `u16` one; on RP2350, 147 and 136.
 - The logarithmic curve is a table lookup and a linear interpolation, about 20 cycles on either chip. Every stage together adds 92 cycles to the linear pot on RP2040 and 52 on RP2350.
 
 ## Testing
