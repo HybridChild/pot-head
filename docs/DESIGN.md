@@ -37,7 +37,7 @@ Every reading passes through the same stages in the same order:
 
 A stage that is not configured passes its value through unchanged. The order is fixed, and each position has a reason.
 
-**Normalize first, denormalize after the curve.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. The change threshold and the curve work on where the knob is, which is a fraction of its travel. Snap zones and grabbing work on the value of the parameter, which has the units of the output. Only normalize knows the units of the reading, and only denormalize and what follows it know `TOut`.
+**Normalize first, denormalize after the curve.** Normalizing clamps the reading to the `Input` range and maps it to 0.0–1.0. The change threshold and the curve work on where the knob is, which is a fraction of its travel. Snap zones and grabbing work on the value of the parameter, which has the units of the output. Only normalize knows the units of the reading, and only denormalize and what follows it know `TOut`.
 
 **The change threshold comes before the curve.** It holds the output still against the noise in the readings, and that noise is the same size in knob travel wherever the knob is, so one threshold fits the whole range.
 
@@ -65,7 +65,11 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 The change threshold and the curve, the two stages between normalize and denormalize, work on a fraction of the range: 0.0 at the bottom, 1.0 at the top.
 
-**Neither stage works in reading or output units.** Each is therefore written once, for the fixed-point fraction described next. An inverted output range, with `output_min` above `output_max`, reverses the pot without either knowing.
+**Neither stage works in reading or output units.** Each is therefore written once, for the fixed-point fraction described next.
+
+**A pot is reversed on its `Input`.** Which way the readings run is a matter of wiring, so normalize undoes it, and 0.0 is the bottom of the knob's travel for every later stage. An `Output` always rises.
+
+**Never reverse a pot after the curve.** The taper would be mirrored with it: a logarithmic gain would be 0.82 at half travel instead of 0.18. The price is that an output that falls along a mirrored taper cannot be configured. On a linear pot the two ways of reversing are the same.
 
 **The change threshold is a fraction of knob travel.** It covers the noise in the readings, which belongs to the knob and not to what the knob controls. A threshold of 0.01 is 1% of the travel for a 12-bit ADC feeding a dB value and for a 10-bit ADC feeding a MIDI value, and changing either range does not retune it.
 

@@ -27,6 +27,7 @@ cargo run --release
 Each potentiometer showcases different pot-head configurations:
 
 - **Response curves** - Linear and logarithmic
+- **Reversed pot** - A logarithmic pot wired backwards, which keeps its taper
 - **Change threshold** - Holds the output still until the knob moves by more than 5% of its travel
 - **Snap zones** - A volume from -60 dB to 6 dB that snaps to 0 dB ± 2 dB and to both ends
 - **Grabbing** - Holds the output until the knob reaches it

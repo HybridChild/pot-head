@@ -43,6 +43,7 @@ pub type ZoneSpec<TOut> = (TOut, TOut);
 pub struct PotSpec<TOut: 'static + OutputType> {
     pub label: &'static str,
     pub config: &'static Config<TOut>,
+    /// The reading at the bottom of the knob's travel and the one at the top, which is the lower of the two on a reversed pot.
     pub input_range: (u16, u16),
     pub output_range: (TOut, TOut),
     pub change_threshold: Option<f32>,
@@ -70,11 +71,13 @@ static RAW_POT_CONFIG: Config<f32> = Config::new(
     Output::f32(UNIT.0, UNIT.1),
 );
 
-const REVERSED: (f32, f32) = (100.0, -100.0);
+// A logarithmic pot wired backwards, whose readings fall as the knob turns up
+const REVERSED: (u16, u16) = (INPUT.1, INPUT.0);
 static REVERSED_POT_CONFIG: Config<f32> = Config::new(
-    Input::new(INPUT.0 as i32, INPUT.1 as i32),
-    Output::f32(REVERSED.0, REVERSED.1),
-);
+    Input::new(REVERSED.0 as i32, REVERSED.1 as i32),
+    Output::f32(UNIT.0, UNIT.1),
+)
+.logarithmic();
 
 static LOG_POT_CONFIG: Config<f32> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32),
@@ -123,15 +126,15 @@ pub const RAW_POT: PotSpec<f32> = PotSpec {
 };
 
 pub const REVERSED_POT: PotSpec<f32> = PotSpec {
-    label: "Reversed Pot",
+    label: "Reversed Log Pot",
     config: &REVERSED_POT_CONFIG,
-    input_range: INPUT,
-    output_range: REVERSED,
+    input_range: REVERSED,
+    output_range: UNIT,
     change_threshold: None,
     zones: &[],
     stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
-    precision: 2,
+    precision: 3,
 };
 
 pub const LOG_POT: PotSpec<f32> = PotSpec {

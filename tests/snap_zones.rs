@@ -12,7 +12,7 @@ fn a_zone_outputs_its_target_exactly() {
     static WIDE: Config<f32> =
         Config::new(Input::new(0, 4095), Output::f32(-80.0, 6.0)).snap_zones(&ZERO_DB);
     static REVERSED: Config<f32> =
-        Config::new(Input::new(0, 4095), Output::f32(6.0, -60.0)).snap_zones(&ZERO_DB);
+        Config::new(Input::new(4095, 0), Output::f32(-60.0, 6.0)).snap_zones(&ZERO_DB);
 
     for config in [&NARROW, &WIDE, &REVERSED] {
         let mut pot = PotHead::new(config);
@@ -34,7 +34,7 @@ fn a_zone_outputs_its_target_exactly() {
 fn an_integer_zone_covers_the_values_within_its_margin() {
     static MIDI: Config<u8> = Config::new(Input::new(0, 127), Output::u8(0, 127))
         .snap_zones(&[SnapZone::new(64, 2), SnapZone::new(127, 3)]);
-    static REVERSED: Config<i8> = Config::new(Input::new(0, 200), Output::i8(100, -100))
+    static REVERSED: Config<i8> = Config::new(Input::new(200, 0), Output::i8(-100, 100))
         .snap_zones(&[SnapZone::new(0, 5), SnapZone::new(-100, 5)]);
 
     let mut pot = PotHead::new(&MIDI);

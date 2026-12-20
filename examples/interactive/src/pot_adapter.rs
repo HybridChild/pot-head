@@ -88,29 +88,9 @@ where
             0.5
         };
 
-        // Determine display range (always ascending for the bar)
-        let (display_min_f, display_max_f) = if output_min_f < output_max_f {
-            (output_min_f, output_max_f)
-        } else {
-            (output_max_f, output_min_f)
-        };
-
-        // The position of an output value in the display range (0.0 = left/min, 1.0 = right/max)
-        let bar_position = |value: f32| {
-            if display_max_f != display_min_f {
-                (value - display_min_f) / (display_max_f - display_min_f)
-            } else {
-                0.5
-            }
-        };
+        // The position of an output value in the output range (0.0 = left/min, 1.0 = right/max)
+        let bar_position = |value: f32| (value - output_min_f) / (output_max_f - output_min_f);
         let output_position = bar_position(output_f);
-
-        // Format output range for display
-        let (display_min, display_max) = if output_min_f < output_max_f {
-            (output_min, output_max)
-        } else {
-            (output_max, output_min)
-        };
 
         // Calculate threshold positions for visualization
         let threshold_positions = match self.change_threshold {
@@ -143,8 +123,8 @@ where
             input_range: (self.input_min.to_string(), self.input_max.to_string()),
             output_value: format!("{:.prec$}", output_f, prec = self.precision),
             output_range: (
-                format!("{:.prec$}", display_min.as_(), prec = self.precision),
-                format!("{:.prec$}", display_max.as_(), prec = self.precision),
+                format!("{:.prec$}", output_min.as_(), prec = self.precision),
+                format!("{:.prec$}", output_max.as_(), prec = self.precision),
             ),
             waiting_for_grab: self.pot.is_waiting_for_grab(),
             physical_value: format!(

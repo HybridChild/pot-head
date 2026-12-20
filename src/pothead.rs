@@ -68,7 +68,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 
     /// The pot's current output: what the last [`process`](Self::process) call produced, whether or not it reported a change.
     ///
-    /// While the pot waits for a grab this is the held output. Before the first `process()` it is the `min` the `Output` range was built with.
+    /// While the pot waits for a grab this is the held output. Before the first `process()` it is the `min` of the `Output` range.
     pub fn output(&self) -> TOut {
         self.state.output
     }
@@ -106,7 +106,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// `value` is in the same output space as [`output`](Self::output) and becomes the output at once, so `process()` does not report it as a change.
     ///
-    /// `value` is clamped to the `Output` range, and `output()` returns it exactly. NaN sets the `min` the range was built with.
+    /// `value` is clamped to the `Output` range, and `output()` returns it exactly. NaN sets its `min`.
     ///
     /// The pot holds `value` until the knob grabs it, by reaching or crossing it from either side, or by moving off it if the knob is on it already. The last reading tells where the knob is relative to `value`, so the next one can already grab it, also when automation calls this before every `process()`.
     ///
@@ -114,7 +114,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// On a pot that has processed a reading since its last release, this runs the curve, the conversion to `TOut` and the snap zones once, with the floating-point work of an `f32` output.
     pub fn set_output(&mut self, value: TOut) {
-        let value = value.clamp_to_range(&self.config.output);
+        let value = self.config.output.clamp(value);
         self.state.output = value;
         self.state.grab = match self.state.grab {
             Grab::New | Grab::Preset => Grab::Preset,

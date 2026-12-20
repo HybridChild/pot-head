@@ -6,15 +6,9 @@ use common::output_after;
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 #[test]
-#[should_panic(expected = "input_min must be below input_max")]
+#[should_panic(expected = "input_min must not equal input_max")]
 fn equal_input_ends() {
     Input::new(100, 100);
-}
-
-#[test]
-#[should_panic(expected = "input_min must be below input_max")]
-fn inverted_input_range() {
-    Input::new(200, 100);
 }
 
 #[test]
@@ -25,14 +19,26 @@ fn input_span_above_16_bits() {
 
 #[test]
 #[should_panic(expected = "input_max - input_min must fit 16 bits")]
+fn reversed_input_span_above_16_bits() {
+    Input::new(65535, -1);
+}
+
+#[test]
+#[should_panic(expected = "input_max - input_min must fit 16 bits")]
 fn widest_input_span() {
     Input::new(i32::MIN, i32::MAX);
 }
 
 #[test]
-#[should_panic(expected = "output_min must not equal output_max")]
+#[should_panic(expected = "output_min must be below output_max")]
 fn equal_f32_output_ends() {
     Output::f32(1.0, 1.0);
+}
+
+#[test]
+#[should_panic(expected = "output_min must be below output_max")]
+fn falling_f32_output_range() {
+    Output::f32(1.0, 0.0);
 }
 
 #[test]
@@ -48,14 +54,20 @@ fn output_span_overflows() {
 }
 
 #[test]
-#[should_panic(expected = "output_min must not equal output_max")]
+#[should_panic(expected = "output_min must be below output_max")]
 fn equal_integer_output_ends() {
     Output::u8(7, 7);
 }
 
 #[test]
-fn reversed_output_range_is_allowed() {
-    static CONFIG: Config<i16> = Config::new(Input::new(0, 100), Output::i16(100, -100));
+#[should_panic(expected = "output_min must be below output_max")]
+fn falling_integer_output_range() {
+    Output::i16(100, -100);
+}
+
+#[test]
+fn reversed_input_range_is_allowed() {
+    static CONFIG: Config<i16> = Config::new(Input::new(100, 0), Output::i16(-100, 100));
     let mut pot = PotHead::new(&CONFIG);
     assert_eq!(output_after(&mut pot, 0), 100);
     assert_eq!(output_after(&mut pot, 100), -100);
@@ -69,15 +81,15 @@ fn change_threshold_above_one() {
 
 #[test]
 #[should_panic(expected = "snap zone target must be in the output range")]
-fn snap_zone_target_out_of_range() {
+fn snap_zone_target_above_the_range() {
     Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
         .snap_zones(const { &[SnapZone::new(0.0, 1.0), SnapZone::new(6.1, 1.0)] });
 }
 
 #[test]
 #[should_panic(expected = "snap zone target must be in the output range")]
-fn snap_zone_target_below_a_reversed_range() {
-    Config::new(Input::new(0, 4095), Output::i16(100, -100))
+fn snap_zone_target_below_the_range() {
+    Config::new(Input::new(0, 4095), Output::i16(-100, 100))
         .snap_zones(const { &[SnapZone::new(-101, 1)] });
 }
 
@@ -104,7 +116,7 @@ fn snap_zone_margin_nan() {
 
 #[test]
 fn snap_zone_targets_at_both_ends_are_allowed() {
-    Config::new(Input::new(0, 4095), Output::f32(6.0, -60.0))
+    Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
         .snap_zones(const { &[SnapZone::new(-60.0, 1.0), SnapZone::new(6.0, 1.0)] });
     Config::new(Input::new(0, 4095), Output::i32(i32::MIN, i32::MAX))
         .snap_zones(const { &[SnapZone::new(i32::MIN, 1), SnapZone::new(i32::MAX, 1)] });
