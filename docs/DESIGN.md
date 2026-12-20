@@ -83,7 +83,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **The change threshold is converted once, when the configuration is built.** The application writes an `f32` fraction, and the `const fn` that takes it turns it into fixed point, so a pot with an integer output never sees an `f32` setting.
 
-**Readings round to the nearest level.** A knob at 70% of its travel then gives an output within half a level of 70%, so it rests on a held output of 70%. The reciprocal of the reading range is itself rounded, which can put a reading one level off. On a full-scale range of 8, 10, 12 or 14 bits it never does.
+**Readings round to the nearest level.** A knob at 70% of its travel then gives an output within half a level of 70%. The reciprocal of the reading range is itself rounded, which can put a reading one level off. On a full-scale range of 8, 10, 12 or 14 bits it never does.
 
 **A reading range spans at most 16 bits.** Normalizing is then one `u32` multiply and a shift. A wider span would need 64-bit arithmetic, for precision that the 32769 levels cannot hold.
 
@@ -110,6 +110,8 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 **A new pot follows the knob.** A lone knob then works from its first reading, wherever it starts. Only `release()` and `set_output()` make a pot wait, because they are the two moments when the knob and the parameter can part, so grabbing needs no setting. On a pot with neither a reading nor a `set_output` value there is nothing to part from, so `release()` leaves it new rather than pin it to the bottom of the range. The price is that the library cannot tell an idle pot from an active one: the application calls `set_output` on each idle pot at startup, or its parameter jumps to the knob when the pot first becomes active.
 
 **Resting on the held output means showing the same output.** Comparing levels would leave a MIDI pot waiting while the knob and the parameter both show 64, because some 256 levels round to 64 and the held output is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end has nothing beyond it to cross from. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
+
+**An `f32` output is compared exactly too.** The values a knob can rest on come out exactly: a snap target, an end of the range and a value the knob itself gave. Any other value, such as a typed 0.7, usually lies between two levels, and the knob grabs it by crossing it, one reading further at most when every reading moves the position. A tolerance would save that one reading and cost every waiting `f32` pot more soft-float.
 
 ## Non-goals
 

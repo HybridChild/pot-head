@@ -85,7 +85,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 
         let held_output = self.state.output;
         // Resting on the value grabs too: a pot that starts on it may never cross it.
-        let resting = value.rests_on(held_output, &self.config.output);
+        let resting = value == held_output;
         let below = value < held_output;
         self.state.grab = match self.state.grab {
             _ if resting => Grab::Grabbed,
@@ -136,7 +136,7 @@ impl<TOut: OutputType> PotHead<TOut> {
             Grab::Released => Grab::Released,
             Grab::Below | Grab::Above | Grab::Grabbed => {
                 let knob = self.snapped_position();
-                if knob.rests_on(value, &self.config.output) {
+                if knob == value {
                     Grab::Released
                 } else if knob < value {
                     Grab::Below

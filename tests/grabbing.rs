@@ -129,13 +129,13 @@ fn set_output_resets_grab() {
     assert!(!pot.is_waiting_for_grab());
 
     // Simulate automation/preset change
-    pot.set_output(0.8);
+    pot.set_output(0.75);
     assert!(pot.is_waiting_for_grab()); // Now waiting for grab again
 
-    // Pot still at 50%, needs to move to 80%
-    assert_near(output_after(&mut pot, 500), 0.8); // Locked
-    assert_near(output_after(&mut pot, 600), 0.8); // Still locked
-    assert_near(output_after(&mut pot, 800), 0.8); // Grabbed!
+    // Pot still at 50%, needs to move to 75%
+    assert_near(output_after(&mut pot, 500), 0.75); // Locked
+    assert_near(output_after(&mut pot, 600), 0.75); // Still locked
+    assert_near(output_after(&mut pot, 750), 0.75); // Grabbed!
     assert!(!pot.is_waiting_for_grab());
 }
 
@@ -385,15 +385,29 @@ fn set_output_on_a_grabbed_pot_grabs_on_the_next_reading_that_crosses() {
 
 #[test]
 fn set_output_where_the_knob_rests_lets_it_grab_without_moving() {
-    // 0.7 lies between two levels, so the knob never gives it exactly
     let mut pot = PotHead::new(&CONFIG);
     pot.process(700);
-    assert_ne!(pot.output(), 0.7);
 
-    pot.set_output(0.7);
+    // The value the knob gave, as an application stores it in a preset
+    pot.set_output(pot.output());
     assert!(pot.is_waiting_for_grab());
-    pot.process(700);
+    assert_eq!(pot.process(700), None);
     assert!(!pot.is_waiting_for_grab());
+}
+
+#[test]
+fn a_value_between_two_levels_is_grabbed_by_the_next_reading_past_it() {
+    // 700 gives the level just above 0.7, and 300 the one just below 0.3
+    for (value, nearest, past) in [(0.7, 700, 699), (0.3, 300, 301)] {
+        let mut pot = PotHead::new(&CONFIG);
+        pot.set_output(value);
+
+        assert_eq!(pot.process(nearest), None);
+        assert_near(pot.physical_position(), value);
+        assert!(pot.is_waiting_for_grab(), "grabbed at {nearest}");
+        assert!(pot.process(past).is_some(), "not grabbed at {past}");
+        assert!(!pot.is_waiting_for_grab());
+    }
 }
 
 /// Call `set_output(value)` before every reading, as automation does, and check that the pot grabs only at the last one.
@@ -475,7 +489,6 @@ fn assert_resumed_pot_waits(
 ) {
     let value = stored as f32 / 1000.0;
     let mut pot = PotHead::new(config);
-    pot.set_output(value);
     pot.process(stored);
     assert!(!pot.is_waiting_for_grab());
     pot.release();
