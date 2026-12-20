@@ -49,7 +49,6 @@ jobs:
           cd tools/benchmark/rp2040 && cargo clippy -- -D warnings
           cd ../rp2350 && cargo clippy -- -D warnings
           cd ../../binary-analyzer/test-binary && cargo clippy -- -D warnings
-          cd ../../sizeof-calculator && cargo clippy --target thumbv7em-none-eabihf -- -D warnings
 
   fmt:
     name: Format
@@ -74,7 +73,6 @@ jobs:
           cd tools/benchmark/rp2040 && cargo fmt -- --check
           cd ../rp2350 && cargo fmt -- --check
           cd ../../binary-analyzer/test-binary && cargo fmt -- --check
-          cd ../../sizeof-calculator && cargo fmt -- --check
 
   no_std:
     name: no_std Compatibility

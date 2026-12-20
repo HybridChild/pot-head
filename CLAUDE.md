@@ -12,7 +12,7 @@ Each fact has one home. Correct it there rather than restating it elsewhere, thi
 | [docs/FEATURES.md](docs/FEATURES.md) | How the API is used | writing example or user-facing code |
 | [docs/DESIGN.md](docs/DESIGN.md) | Why the pipeline and the API are shaped as they are, non-goals, and traps | changing the pipeline, a stage or the configuration |
 | rustdoc | The reason behind a single declaration | changing that declaration |
-| `reports/` | Measured struct sizes, flash size and `process()` cycles | making a performance claim |
+| `reports/` | Measured flash size and `process()` cycles | making a performance claim |
 | [CHANGELOG.md](CHANGELOG.md) | User-visible changes per release, in Keep a Changelog format | finishing a user-visible change |
 
 ## Invariants of `src/`
@@ -62,7 +62,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt
 ```
 
-The examples under `examples/` and the tools under `tools/` are separate crates. `tools/benchmark` measures `process()` cycles on RP2040 and RP2350, `tools/binary-analyzer` measures flash size and `tools/sizeof-calculator` measures struct sizes; each has a README.
+The examples under `examples/` and the tools under `tools/` are separate crates. `tools/benchmark` measures `process()` cycles on RP2040 and RP2350, and `tools/binary-analyzer` measures flash size; each has a README.
 
 ## Documentation Standards
 
