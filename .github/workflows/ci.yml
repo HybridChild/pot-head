@@ -11,6 +11,7 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
 
+# The ruleset on `main` requires some of these jobs by name.
 jobs:
   test:
     name: Test Suite
@@ -21,8 +22,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Run tests
-        run: cargo test
+      - run: scripts/ci-local test
 
   msrv:
     name: Minimum Supported Rust Version
@@ -34,8 +34,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.85.0
 
-      - name: Run tests
-        run: cargo test
+      - run: scripts/ci-local test
 
   clippy:
     name: Clippy
@@ -49,19 +48,7 @@ jobs:
           components: clippy
           targets: thumbv6m-none-eabi,thumbv7em-none-eabihf,thumbv8m.main-none-eabihf
 
-      - name: Run clippy (main library)
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: Run clippy (examples)
-        run: |
-          cd examples/interactive && cargo clippy --all-targets -- -D warnings
-
-      # Without --all-targets, which needs the `test` crate that bare-metal targets lack
-      - name: Run clippy (tools)
-        run: |
-          cd tools/benchmark/rp2040 && cargo clippy -- -D warnings
-          cd ../rp2350 && cargo clippy -- -D warnings
-          cd ../../binary-analyzer/test-binary && cargo clippy -- -D warnings
+      - run: scripts/ci-local clippy
 
   fmt:
     name: Format
@@ -74,45 +61,24 @@ jobs:
         with:
           components: rustfmt
 
-      - name: Check formatting (main library)
-        run: cargo fmt --all -- --check
-
-      - name: Check formatting (examples)
-        run: |
-          cd examples/interactive && cargo fmt -- --check
-
-      - name: Check formatting (tools)
-        run: |
-          cd tools/benchmark/rp2040 && cargo fmt -- --check
-          cd ../rp2350 && cargo fmt -- --check
-          cd ../../binary-analyzer/test-binary && cargo fmt -- --check
+      - run: scripts/ci-local fmt
 
   no_std:
     name: no_std Compatibility
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        target:
-          - thumbv6m-none-eabi
-          - thumbv7em-none-eabihf
     steps:
       - uses: actions/checkout@v7
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: thumbv6m-none-eabi,thumbv7em-none-eabihf
 
-      - name: Build for ${{ matrix.target }}
-        run: cargo build --target ${{ matrix.target }} --lib --release
+      - run: scripts/ci-local no_std
 
   examples:
-    name: Example Projects
+    name: Example Projects (interactive)
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        example:
-          - interactive
     steps:
       - uses: actions/checkout@v7
 
@@ -124,9 +90,7 @@ jobs:
         with:
           path: |
             ~/.cargo/registry
-            examples/${{ matrix.example }}/target
-          key: ${{ runner.os }}-example-${{ matrix.example }}-${{ hashFiles(format('examples/{0}/Cargo.toml', matrix.example)) }}
+            examples/interactive/target
+          key: ${{ runner.os }}-example-interactive-${{ hashFiles('examples/interactive/Cargo.toml') }}
 
-      - name: Build example
-        working-directory: examples/${{ matrix.example }}
-        run: cargo build --release
+      - run: scripts/ci-local examples
