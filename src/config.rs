@@ -1,4 +1,4 @@
-use crate::curves::Curve;
+use crate::curves::{Curve, LOG_TABLE};
 use crate::fixed::{from_fraction, is_fraction};
 use crate::range::{Input, Output, OutputType};
 use crate::snap_zones::SnapZone;
@@ -50,7 +50,7 @@ impl<TOut: OutputType> Config<TOut> {
 
     /// Apply an audio taper, `(e^(3x) − 1) / (e^3 − 1)`. Computed from a 258-byte table, within 3/32768 of the exact curve.
     pub const fn logarithmic(mut self) -> Self {
-        self.curve = Curve::Logarithmic;
+        self.curve = Curve::Logarithmic(&LOG_TABLE);
         self
     }
 

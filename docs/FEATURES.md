@@ -132,7 +132,7 @@ Half travel gives a gain of 0.18, which is −15 dB.
 
 Never apply it to a range in dB. Decibels are already logarithmic, so the curve would apply twice: on a −60 to 0 dB range, half travel would give −49 dB. Use the linear curve there, as in `Output::f32(-60.0, 0.0)` without `logarithmic()`.
 
-The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table (258 bytes of flash) built at compile time and interpolated linearly. It is within 3/32768 of the exact curve across the whole range.
+The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table built at compile time and interpolated linearly. The table takes 258 bytes of flash, and only in a build with a logarithmic configuration. It is within 3/32768 of the exact curve across the whole range.
 
 ## Noisy Readings
 
