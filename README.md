@@ -18,7 +18,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 ### Core Functionality
 
 - ✅ **Typed output** - An integer or `f32` output (`PotHead<f32>`) from a reading of any integer type that converts to `i32`
-- ✅ **Slack** - Hysteresis that holds the output still until the knob moves by more than a set amount
+- ✅ **Slack** - Hysteresis that holds the output still against noise, without limiting its resolution
 - ✅ **Response curves** - Linear and logarithmic
 - ✅ **Snap zones** - Output an exact value, such as 0 dB or the center, anywhere near it
 - ✅ **Grabbing** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump

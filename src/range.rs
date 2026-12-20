@@ -57,7 +57,7 @@ impl Input {
         }
     }
 
-    /// Hold the output while the knob stays within a band `slack` wide, centered on where it last moved the output. The knob moves the output again by leaving the band or by reaching either end of the range. `slack` is a fraction of the knob's travel across this range and applies before the curve. 0.0 passes every change through, as without this call.
+    /// Let the knob turn back by `slack` before the output follows, which holds the output still against noise up to `slack` wide, peak to peak. While the knob turns one way, the output trails it by half of `slack`, and it reaches both ends of the range when the knob does. `slack` is a fraction of the knob's travel across this range and applies before the curve. 0.0 passes every change through, as without this call.
     ///
     /// Panics unless `slack` is in 0.0..=1.0.
     ///

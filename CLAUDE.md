@@ -32,7 +32,7 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 
 FEATURES.md is the reference. The mistakes most easily made:
 
-- `slack` is the full width of a band of knob travel, so the output moves when the knob is more than half of it away.
+- `slack` is the knob travel that turning back takes up before the output follows. The output trails the knob by half of it, so with a slack of 0.1 a turn from 0.5 to 0.8 gives 0.75, and only the ends of the range, a pot's first reading and the first one after a `release()` with the knob moved come through as they are.
 - `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.6%.
 - A `Config` is built with `Config::new(Input::new(..), Output::f32(..))`, with `slack` chained on the `Input` and `logarithmic` and `snap_zones` on the `Output`, never a struct literal; every stage is off until its method is called.
 - The slack and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact value uses `tests/common`'s `assert_near`. A snap target, a value from `set_output` and both ends of the range are exact.
@@ -78,7 +78,7 @@ The examples under `examples/` and the tools under `tools/` are separate crates.
 
 - "pot" for one potentiometer and the `PotHead` processing it
 - "normalized" for the 0.0–1.0 value inside the pipeline
-- "slack" for the setting, as the full width of the band, and for the stage; "half the slack" for the distance the stage compares with
+- "slack" for the setting, as the full travel when the knob turns back, and for the stage; "half the slack" for the distance the position trails the knob by
 - "physical position" for where the knob is, before snap zones and grabbing; "held output" for the value a pot keeps while it waits for a grab
 - "grabbing" for the feature; "grab" for the moment the knob takes control of the parameter; "release" for making the knob let go of a parameter, so it has to grab it again
 - "pot-head" for the project
