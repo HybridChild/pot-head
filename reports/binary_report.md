@@ -2,7 +2,7 @@
 
 A pot with an `f32` output and every stage in use, built with `opt-level = "z"` and LTO. The sizes depend only on the toolchain, not on hardware.
 
-**Generated:** 2026-12-20 16:06:40 UTC
+**Generated:** 2026-12-20 22:02:55 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -10,10 +10,10 @@ A pot with an `f32` output and every stage in use, built with `opt-level = "z"` 
 
 | Target | Flash |
 |--------|-------|
-| Cortex-M0+ (`thumbv6m-none-eabi`), no FPU | 2132 B |
-| Cortex-M4F (`thumbv7em-none-eabihf`), with FPU | 710 B |
+| Cortex-M0+ (`thumbv6m-none-eabi`), no FPU | 1824 B |
+| Cortex-M4F (`thumbv7em-none-eabihf`), with FPU | 452 B |
 
-The M4F binary is 1422 B smaller, because an `f32` output links soft-float routines on the M0+.
+The M4F binary is 1372 B smaller, because an `f32` output links soft-float routines on the M0+.
 
 ## Largest Symbols
 
@@ -23,22 +23,21 @@ Sizes in bytes.
 
 ```
   500  compiler_builtins::float::add::__addsf3
-  440  _start
+  436  _start
   416  compiler_builtins::float::mul::__mulsf3
-  258  pot_head::curves::LOG_TABLE
   108  __clzsi2
    74  __aeabi_lmul
    60  __aeabi_fcmplt
    60  __aeabi_fcmpgt
    48  __aeabi_fcmpeq
    46  __aeabi_ui2f
+   16  __aeabi_fsub
 ```
 
 ### Cortex-M4F
 
 ```
   420  _start
-  258  pot_head::curves::LOG_TABLE
     8  pot_head_binary_test::OUTPUT
     4  pot_head_binary_test::PRESET
     2  pot_head_binary_test::INPUT

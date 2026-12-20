@@ -117,16 +117,16 @@ The difference between the targets is the soft-float routines that an `f32` outp
 
 | Platform | Configuration | Time | Cycles |
 |----------|--------------|------|--------|
-| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 3.86µs | 482 |
-| | With logarithmic curve | 3.98µs | 497 |
-| | Full featured | 7.36µs | 920 |
-| | Full featured, waiting for a grab | 8.07µs | 1008 |
-| | Baseline, integer output | 1.37µs | 170 |
-| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.91µs | 136 |
-| | With logarithmic curve | 1.01µs | 151 |
-| | Full featured | 1.22µs | 183 |
-| | Full featured, waiting for a grab | 1.33µs | 199 |
-| | Baseline, integer output | 0.82µs | 123 |
+| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 4.24µs | 530 |
+| | With logarithmic curve | 4.36µs | 544 |
+| | Full featured | 7.34µs | 917 |
+| | Full featured, waiting for a grab | 7.72µs | 965 |
+| | Baseline, integer output | 1.71µs | 213 |
+| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 1.08µs | 162 |
+| | With logarithmic curve | 1.17µs | 175 |
+| | Full featured | 1.39µs | 209 |
+| | Full featured, waiting for a grab | 1.39µs | 208 |
+| | Baseline, integer output | 0.96µs | 144 |
 
 The output is `f32` unless the row says otherwise, and it changes on every call except while the pot waits for a grab. A call in which the slack holds the output costs less, because it stops before the curve.
 
