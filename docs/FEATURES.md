@@ -275,6 +275,10 @@ A new pot follows the knob from its first reading, until `release()` or `set_out
 
 The knob is on the held output when both give the same output. With an integer output, any reading that shows the value is on it. With an `f32` output the two have to be equal, as they are for a snap zone's target, either end of the range and a value the knob itself gave. Any other value, such as 0.7, usually lies between two of the pipeline's levels, and the knob grabs it by crossing it. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. With a slack, the output stops half the slack further short, so the knob cannot come down to a value in that gap and grab it either, whatever the output type. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
 
+### Noise Near the Ends of the Range
+
+Noise can grab a parameter when the knob rests just short of an end. A reading at an end always moves the pot there, whatever the slack, so one noisy reading can carry the knob across a held output close to that end, and the output jumps to the end. In knob travel the jump is at most the distance the noise bridged plus half the slack. Only less noise prevents it, not a wider slack; see [Noisy Readings](#noisy-readings).
+
 ### Switching Active Parameters
 
 The intended pattern for *one physical pot controlling N parameters* is one `PotHead` instance per parameter. Only the currently active instance receives `process()` calls.
