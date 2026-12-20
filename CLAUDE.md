@@ -45,8 +45,8 @@ FEATURES.md is the reference. The mistakes most easily made:
 
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
-- Without an FPU only an `f32` output costs soft-float; [FEATURES.md](docs/FEATURES.md#input-and-output-types) lists the operations and the calls that pay for them. On RP2040 a linear pot takes 482 cycles with an `f32` output and 170 with a `u16` one; on RP2350, 136 and 123.
-- The logarithmic curve is a table lookup and a linear interpolation, about 15 cycles on either chip. Every stage together, with three snap zones checked, adds 438 cycles to the linear `f32` pot on RP2040 and 47 on RP2350, and waiting for a grab adds another 88 and 16.
+- Without an FPU only an `f32` output costs soft-float; [FEATURES.md](docs/FEATURES.md#input-and-output-types) lists the operations and the calls that pay for them. The `Baseline` and `u16→u16` scenarios in [`reports/`](reports/) measure the difference on each chip.
+- The logarithmic curve is a table lookup and a linear interpolation, cheap on either chip. `With Log Curve` measures it, `Full Featured` every stage together, and `Waiting for Grab` what a pot that waits for a grab costs.
 
 ## Testing
 
