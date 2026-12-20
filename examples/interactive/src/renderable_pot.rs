@@ -32,6 +32,6 @@ pub trait RenderablePot {
     /// Get the color scheme, accounting for selection state
     fn active_color_scheme(&self, is_selected: bool) -> ColorScheme;
 
-    /// Release the parameter from the knob (for switching pots)
+    /// Release the parameter from the knob when switching away, on a pot that demonstrates grabbing. Any other pot follows the knob again as soon as it is selected.
     fn release(&mut self);
 }

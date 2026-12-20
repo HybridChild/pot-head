@@ -17,6 +17,8 @@ pub struct PotHead<TOut: 'static + OutputType> {
 
 impl<TOut: OutputType> PotHead<TOut> {
     /// A pot in its initial state. The `Config` was validated when it was built, so this cannot fail.
+    ///
+    /// The knob controls the output from the first reading, until [`release`](Self::release) or [`set_output`](Self::set_output) is called.
     pub const fn new(config: &'static Config<TOut>) -> Self {
         Self {
             config,
@@ -70,7 +72,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 
     /// While the knob has yet to grab the parameter, holds the last output. Returns `value` from the call in which it grabs the parameter.
     fn apply_grabbing(&mut self, value: u16) -> u16 {
-        if !self.config.grabbing || self.state.grab == Grab::Grabbed {
+        if self.state.grab == Grab::Grabbed {
             return value;
         }
 
@@ -103,9 +105,9 @@ impl<TOut: OutputType> PotHead<TOut> {
         )
     }
 
-    /// Whether the pot is holding its output until the knob reaches it. Always false without [`Config::grabbing`].
+    /// Whether the pot is holding its output until the knob reaches it: true from a [`release`](Self::release) or [`set_output`](Self::set_output) until the knob grabs the parameter, and false on a new pot.
     pub fn is_waiting_for_grab(&self) -> bool {
-        self.config.grabbing && self.state.grab != Grab::Grabbed
+        self.state.grab != Grab::Grabbed
     }
 
     /// Set the pot's output, such as after a preset load or automation, and [`release`](Self::release) the parameter from the knob.
@@ -114,9 +116,9 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// `value` is clamped to the `Output` range and rounded to the nearest of the pipeline's 32769 levels, so `output()` can differ from it slightly. An integer range spanning at most 32768 returns every value in it exactly; a full `u16` range returns about half of them off by one. An `f32` comes back within about 1/65536 of the range. NaN sets the `min` the range was built with.
     ///
-    /// With [`Config::grabbing`] the pot holds `value` until the knob grabs it. Without it, the next `process()` call moves the output to the knob.
+    /// The pot holds `value` until the knob grabs it, by crossing it from either side or resting on it.
     ///
-    /// This is all a preset load needs, on the active pot and on idle ones. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
+    /// This is all a preset load needs, on the active pot and on idle ones. Where one knob controls several parameters, call it on each idle pot at startup too, with the parameter's initial value: a new pot follows the knob, so its parameter would jump there when the pot becomes active. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
     pub fn set_output(&mut self, value: TOut) {
         self.state.last_output = value.normalize_output(&self.config.output);
         self.release();
@@ -124,7 +126,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 
     /// Release the parameter from the knob, so the knob must reach its value again to grab it.
     ///
-    /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from. The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
+    /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from, or by `set_output` at startup. The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not. A pot that has processed nothing holds the `min` its `Output` range was built with.
     pub fn release(&mut self) {
         self.state.grab = Grab::Released;
     }
@@ -136,7 +138,7 @@ struct State {
     /// The knob's position after the change threshold and before the curve. It moves only when the normalized reading differs from it by more than the threshold or is an end of the range.
     held: u16,
 
-    /// The last output, which the next output is compared with. With grabbing it is also the held output, which stays until the knob grabs it.
+    /// The last output, which the next output is compared with. While the pot waits for a grab it is also the held output.
     last_output: u16,
 
     /// Whether `process()` has run, so that its first output is always reported.
@@ -153,7 +155,7 @@ impl State {
             held: 0,
             last_output: 0,
             has_output: false,
-            grab: Grab::Released,
+            grab: Grab::Grabbed,
         }
     }
 }

@@ -69,7 +69,7 @@ fn f32_output_reports_each_change() {
 
 #[test]
 fn grabbing_reports_the_held_output_once_and_then_the_knob() {
-    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 1000)).grabbing();
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 1000));
     let mut pot = PotHead::new(&CONFIG);
 
     pot.set_output(700);

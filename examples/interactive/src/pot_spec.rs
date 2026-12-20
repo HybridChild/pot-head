@@ -42,6 +42,8 @@ pub struct PotSpec<TOut: 'static + OutputType> {
     pub output_range: (TOut, TOut),
     pub change_threshold: Option<f32>,
     pub zones: &'static [ZoneSpec],
+    /// The parameter's value at startup, for a pot that holds its output until the knob grabs it. `None` for a pot that follows the knob whenever it is selected.
+    pub stored_output: Option<TOut>,
     pub color_scheme: ColorScheme,
     pub precision: usize,
 }
@@ -99,8 +101,7 @@ const MIDI: (i32, i32) = (0, 127);
 static GRABBING_POT_CONFIG: Config<i32> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32),
     Output::i32(MIDI.0, MIDI.1),
-)
-.grabbing();
+);
 
 // Pre-defined pot specifications
 pub const RAW_POT: PotSpec<f32> = PotSpec {
@@ -110,6 +111,7 @@ pub const RAW_POT: PotSpec<f32> = PotSpec {
     output_range: UNIT,
     change_threshold: None,
     zones: &[],
+    stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
 };
@@ -121,6 +123,7 @@ pub const REVERSED_POT: PotSpec<f32> = PotSpec {
     output_range: REVERSED,
     change_threshold: None,
     zones: &[],
+    stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 2,
 };
@@ -132,6 +135,7 @@ pub const LOG_POT: PotSpec<f32> = PotSpec {
     output_range: UNIT,
     change_threshold: None,
     zones: &[],
+    stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
 };
@@ -143,6 +147,7 @@ pub const THRESHOLD_POT: PotSpec<f32> = PotSpec {
     output_range: UNIT,
     change_threshold: Some(THRESHOLD),
     zones: &[],
+    stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
 };
@@ -154,6 +159,7 @@ pub const SNAP_POT: PotSpec<f32> = PotSpec {
     output_range: UNIT,
     change_threshold: None,
     zones: &SNAP_ZONES,
+    stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
 };
@@ -165,6 +171,7 @@ pub const GRABBING_POT: PotSpec<i32> = PotSpec {
     output_range: MIDI,
     change_threshold: None,
     zones: &[],
+    stored_output: Some(MIDI.0),
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 0,
 };
