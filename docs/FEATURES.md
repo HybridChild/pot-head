@@ -37,10 +37,10 @@ if let Some(level) = pot.process(adc_value) {
 static CHANNEL: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
     .change_threshold(0.01);
 
-let mut pots = [PotHead::new(&CHANNEL); 8];
+let mut pots = [const { PotHead::new(&CHANNEL) }; 8];
 ```
 
-`PotHead::new` is a `const fn` and cannot fail, so a pot can live in a `static` too, and `PotHead` is `Copy`.
+`PotHead::new` is a `const fn` and cannot fail, so a pot can live in a `static` too. `PotHead` is `Clone` but not `Copy`, so an array of pots needs the `const` block, and a pot in one is used in place or through a `&mut`.
 
 A configuration built at run time outside a `static` must still be borrowed for `'static`, for example from a cell initialized once at startup. There, a broken rule panics instead of failing to compile.
 

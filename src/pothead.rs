@@ -7,7 +7,9 @@ use crate::range::OutputType;
 /// `TOut` is the output type, matching the `Config`.
 ///
 /// A `PotHead` can live in a `static`, since `new` is a `const fn`.
-#[derive(Debug, Clone, Copy)]
+///
+/// Not `Copy`: `let mut pot = pots[0]` would compile and process readings on a copy, leaving the pot in the array unchanged.
+#[derive(Debug, Clone)]
 pub struct PotHead<TOut: 'static + OutputType> {
     config: &'static Config<TOut>,
     state: State,
@@ -127,7 +129,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 }
 
 /// A pot's runtime state. Every value is in Q15.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct State {
     /// The knob's position after the change threshold and before the curve. It moves only when the normalized reading differs from it by more than the threshold or is an end of the range.
     held: u16,
