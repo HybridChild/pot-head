@@ -3,7 +3,7 @@ use crate::pot_adapter::PotAdapter;
 use crate::renderable_pot::RenderablePot;
 use crossterm::style::Color;
 use num_traits::AsPrimitive;
-use pot_head::{Config, Input, Output, OutputType, PotHead, ReadingType, SnapZone};
+use pot_head::{Config, Input, Output, OutputType, PotHead, SnapZone};
 use std::fmt::Display;
 
 /// The color scheme of every pot and the legend
@@ -35,10 +35,10 @@ pub const DEFAULT_COLOR_SCHEME: ColorScheme = ColorScheme {
 pub type ZoneSpec = (f32, f32);
 
 /// Specification for creating a pot with all its display properties. A `Config` keeps its settings private, so each spec repeats the constants its config is built from.
-pub struct PotSpec<TIn: 'static, TOut: 'static + OutputType> {
+pub struct PotSpec<TOut: 'static + OutputType> {
     pub label: &'static str,
-    pub config: &'static Config<TIn, TOut>,
-    pub input_range: (TIn, TIn),
+    pub config: &'static Config<TOut>,
+    pub input_range: (u16, u16),
     pub output_range: (TOut, TOut),
     pub change_threshold: Option<f32>,
     pub zones: &'static [ZoneSpec],
@@ -46,11 +46,9 @@ pub struct PotSpec<TIn: 'static, TOut: 'static + OutputType> {
     pub precision: usize,
 }
 
-impl<TIn, TOut> PotSpec<TIn, TOut>
+impl<TOut> PotSpec<TOut>
 where
-    TIn: ReadingType + PartialOrd + AsPrimitive<f32> + 'static,
     TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display + 'static,
-    u16: AsPrimitive<TIn>,
 {
     pub fn build(&self) -> Box<dyn RenderablePot> {
         Box::new(PotAdapter::new(PotHead::new(self.config), self))
@@ -60,26 +58,30 @@ where
 pub const INPUT: (u16, u16) = (0, 4095);
 const UNIT: (f32, f32) = (0.0, 1.0);
 
-static RAW_POT_CONFIG: Config<u16, f32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1));
+static RAW_POT_CONFIG: Config<f32> = Config::new(
+    Input::new(INPUT.0 as i32, INPUT.1 as i32),
+    Output::f32(UNIT.0, UNIT.1),
+);
 
 const REVERSED: (f32, f32) = (100.0, -100.0);
-static REVERSED_POT_CONFIG: Config<u16, f32> = Config::new(
-    Input::u16(INPUT.0, INPUT.1),
+static REVERSED_POT_CONFIG: Config<f32> = Config::new(
+    Input::new(INPUT.0 as i32, INPUT.1 as i32),
     Output::f32(REVERSED.0, REVERSED.1),
 );
 
 const DECIBELS: (f32, f32) = (-60.0, 0.0);
-static LOG_POT_CONFIG: Config<u16, f32> = Config::new(
-    Input::u16(INPUT.0, INPUT.1),
+static LOG_POT_CONFIG: Config<f32> = Config::new(
+    Input::new(INPUT.0 as i32, INPUT.1 as i32),
     Output::f32(DECIBELS.0, DECIBELS.1),
 )
 .logarithmic();
 
 const THRESHOLD: f32 = 0.05;
-static THRESHOLD_POT_CONFIG: Config<u16, f32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))
-        .change_threshold(THRESHOLD);
+static THRESHOLD_POT_CONFIG: Config<f32> = Config::new(
+    Input::new(INPUT.0 as i32, INPUT.1 as i32),
+    Output::f32(UNIT.0, UNIT.1),
+)
+.change_threshold(THRESHOLD);
 
 // Snap to 0%, 50% and 100%, each ±10%
 const SNAP_ZONES: [ZoneSpec; 3] = [(0.0, 0.1), (0.5, 0.1), (1.0, 0.1)];
@@ -88,16 +90,21 @@ static SNAP_POT_ZONES: [SnapZone; 3] = [
     SnapZone::new(SNAP_ZONES[1].0, SNAP_ZONES[1].1),
     SnapZone::new(SNAP_ZONES[2].0, SNAP_ZONES[2].1),
 ];
-static SNAP_POT_CONFIG: Config<u16, f32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::f32(UNIT.0, UNIT.1))
-        .snap_zones(&SNAP_POT_ZONES);
+static SNAP_POT_CONFIG: Config<f32> = Config::new(
+    Input::new(INPUT.0 as i32, INPUT.1 as i32),
+    Output::f32(UNIT.0, UNIT.1),
+)
+.snap_zones(&SNAP_POT_ZONES);
 
 const MIDI: (i32, i32) = (0, 127);
-static GRABBING_POT_CONFIG: Config<u16, i32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::i32(MIDI.0, MIDI.1)).grabbing();
+static GRABBING_POT_CONFIG: Config<i32> = Config::new(
+    Input::new(INPUT.0 as i32, INPUT.1 as i32),
+    Output::i32(MIDI.0, MIDI.1),
+)
+.grabbing();
 
 // Pre-defined pot specifications
-pub const RAW_POT: PotSpec<u16, f32> = PotSpec {
+pub const RAW_POT: PotSpec<f32> = PotSpec {
     label: "Raw Pot",
     config: &RAW_POT_CONFIG,
     input_range: INPUT,
@@ -108,7 +115,7 @@ pub const RAW_POT: PotSpec<u16, f32> = PotSpec {
     precision: 3,
 };
 
-pub const REVERSED_POT: PotSpec<u16, f32> = PotSpec {
+pub const REVERSED_POT: PotSpec<f32> = PotSpec {
     label: "Reversed Pot",
     config: &REVERSED_POT_CONFIG,
     input_range: INPUT,
@@ -119,7 +126,7 @@ pub const REVERSED_POT: PotSpec<u16, f32> = PotSpec {
     precision: 2,
 };
 
-pub const LOG_POT: PotSpec<u16, f32> = PotSpec {
+pub const LOG_POT: PotSpec<f32> = PotSpec {
     label: "Log Pot (Audio Taper)",
     config: &LOG_POT_CONFIG,
     input_range: INPUT,
@@ -130,7 +137,7 @@ pub const LOG_POT: PotSpec<u16, f32> = PotSpec {
     precision: 3,
 };
 
-pub const THRESHOLD_POT: PotSpec<u16, f32> = PotSpec {
+pub const THRESHOLD_POT: PotSpec<f32> = PotSpec {
     label: "Change Threshold Pot",
     config: &THRESHOLD_POT_CONFIG,
     input_range: INPUT,
@@ -141,7 +148,7 @@ pub const THRESHOLD_POT: PotSpec<u16, f32> = PotSpec {
     precision: 3,
 };
 
-pub const SNAP_POT: PotSpec<u16, f32> = PotSpec {
+pub const SNAP_POT: PotSpec<f32> = PotSpec {
     label: "Snap Zones Pot",
     config: &SNAP_POT_CONFIG,
     input_range: INPUT,
@@ -152,7 +159,7 @@ pub const SNAP_POT: PotSpec<u16, f32> = PotSpec {
     precision: 3,
 };
 
-pub const GRABBING_POT: PotSpec<u16, i32> = PotSpec {
+pub const GRABBING_POT: PotSpec<i32> = PotSpec {
     label: "Grabbing Pot",
     config: &GRABBING_POT_CONFIG,
     input_range: INPUT,

@@ -5,7 +5,7 @@ use pot_head::{Config, Input, Output, PotHead};
 
 #[test]
 fn without_change_threshold() {
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0));
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0));
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -31,7 +31,7 @@ fn without_change_threshold() {
 #[test]
 fn change_threshold_of_zero_reports_every_change() {
     static CONFIG: Config<u16> =
-        Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).change_threshold(0.0);
+        Config::new(Input::new(0, 1000), Output::u16(0, 1000)).change_threshold(0.0);
 
     let mut pot = PotHead::new(&CONFIG);
     for reading in [500, 501, 500, 499, 0] {
@@ -42,8 +42,8 @@ fn change_threshold_of_zero_reports_every_change() {
 
 #[test]
 fn with_change_threshold() {
-    static CONFIG: Config<u16, f32> =
-        Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).change_threshold(0.05);
+    static CONFIG: Config<f32> =
+        Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0)).change_threshold(0.05);
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -75,8 +75,8 @@ fn with_change_threshold() {
 #[test]
 fn change_threshold_with_different_types() {
     // Test u8 -> i16
-    static CONFIG: Config<u8, i16> =
-        Config::new(Input::u8(0, 255), Output::i16(-100, 100)).change_threshold(0.1);
+    static CONFIG: Config<i16> =
+        Config::new(Input::new(0, 255), Output::i16(-100, 100)).change_threshold(0.1);
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -96,9 +96,9 @@ fn change_threshold_with_different_types() {
 
 #[test]
 fn a_slow_sweep_reaches_both_ends() {
-    static LINEAR: Config<u16, u8> =
-        Config::new(Input::u16(0, 4095), Output::u8(0, 127)).change_threshold(0.01);
-    static LOGARITHMIC: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127))
+    static LINEAR: Config<u8> =
+        Config::new(Input::new(0, 4095), Output::u8(0, 127)).change_threshold(0.01);
+    static LOGARITHMIC: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127))
         .logarithmic()
         .change_threshold(0.01);
 
@@ -119,7 +119,7 @@ fn a_slow_sweep_reaches_both_ends() {
 #[test]
 fn noise_at_an_end_is_held() {
     static CONFIG: Config<u16> =
-        Config::new(Input::u16(0, 1000), Output::u16(0, 1000)).change_threshold(0.01);
+        Config::new(Input::new(0, 1000), Output::u16(0, 1000)).change_threshold(0.01);
 
     let mut pot = PotHead::new(&CONFIG);
     pot.process(995);
@@ -137,7 +137,7 @@ fn noise_at_an_end_is_held() {
 
 #[test]
 fn the_threshold_measures_knob_travel_through_a_curve() {
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
         .logarithmic()
         .change_threshold(0.05);
 

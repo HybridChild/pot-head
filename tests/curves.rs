@@ -7,7 +7,7 @@ use pot_head::{Config, Input, Output, PotHead};
 
 #[test]
 fn a_new_config_is_linear() {
-    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0));
+    static CONFIG: Config<f32> = Config::new(Input::new(0, 100), Output::f32(0.0, 1.0));
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -16,8 +16,8 @@ fn a_new_config_is_linear() {
 
 #[test]
 fn logarithmic_applies_the_audio_taper() {
-    static CONFIG: Config<u16, f32> =
-        Config::new(Input::u16(0, 100), Output::f32(0.0, 1.0)).logarithmic();
+    static CONFIG: Config<f32> =
+        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).logarithmic();
 
     let mut pot = PotHead::new(&CONFIG);
 

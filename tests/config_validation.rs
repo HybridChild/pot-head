@@ -8,13 +8,25 @@ use pot_head::{Config, Input, Output, PotHead, SnapZone};
 #[test]
 #[should_panic(expected = "input_min must be below input_max")]
 fn equal_input_ends() {
-    Input::u16(100, 100);
+    Input::new(100, 100);
 }
 
 #[test]
 #[should_panic(expected = "input_min must be below input_max")]
 fn inverted_input_range() {
-    Input::i16(200, 100);
+    Input::new(200, 100);
+}
+
+#[test]
+#[should_panic(expected = "input_max - input_min must fit 16 bits")]
+fn input_span_above_16_bits() {
+    Input::new(-1, 65535);
+}
+
+#[test]
+#[should_panic(expected = "input_max - input_min must fit 16 bits")]
+fn widest_input_span() {
+    Input::new(i32::MIN, i32::MAX);
 }
 
 #[test]
@@ -43,7 +55,7 @@ fn equal_integer_output_ends() {
 
 #[test]
 fn reversed_output_range_is_allowed() {
-    static CONFIG: Config<u16, i16> = Config::new(Input::u16(0, 100), Output::i16(100, -100));
+    static CONFIG: Config<i16> = Config::new(Input::new(0, 100), Output::i16(100, -100));
     let mut pot = PotHead::new(&CONFIG);
     assert_eq!(output_after(&mut pot, 0), 100);
     assert_eq!(output_after(&mut pot, 100), -100);
@@ -52,7 +64,7 @@ fn reversed_output_range_is_allowed() {
 #[test]
 #[should_panic(expected = "change threshold must be in 0.0..=1.0")]
 fn change_threshold_above_one() {
-    Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0)).change_threshold(1.5);
+    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0)).change_threshold(1.5);
 }
 
 #[test]
@@ -69,16 +81,20 @@ fn snap_zone_threshold_negative() {
 
 #[test]
 fn pot_head_lives_in_a_static() {
-    static CONFIG: Config<u8, u8> = Config::new(Input::u8(0, 255), Output::u8(0, 100));
-    static POT: PotHead<u8, u8> = PotHead::new(&CONFIG);
+    static CONFIG: Config<u8> = Config::new(Input::new(0, 255), Output::u8(0, 100));
+    static POT: PotHead<u8> = PotHead::new(&CONFIG);
 
     let mut pot = POT;
     assert_eq!(output_after(&mut pot, 255), 100);
 }
 
 #[test]
-fn output_type_defaults_to_the_reading_type() {
-    static PWM: Config<u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000));
-    let mut pot: PotHead<u16> = PotHead::new(&PWM);
-    assert_eq!(output_after(&mut pot, 4095), 1000);
+fn every_reading_type_gives_the_same_output() {
+    static CONFIG: Config<u8> = Config::new(Input::new(0, 100), Output::u8(0, 200));
+    let mut pot = PotHead::new(&CONFIG);
+    assert_eq!(output_after(&mut pot, 50u8), 100);
+    assert_eq!(output_after(&mut pot, 50i8), 100);
+    assert_eq!(output_after(&mut pot, 50u16), 100);
+    assert_eq!(output_after(&mut pot, 50i16), 100);
+    assert_eq!(output_after(&mut pot, 50i32), 100);
 }

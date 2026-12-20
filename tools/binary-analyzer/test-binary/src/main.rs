@@ -6,7 +6,7 @@ use pot_head::*;
 
 // Static ROM configuration
 // Exercises all major code paths to prevent dead code elimination. The output range does not start at 0.0, which would let LLVM drop the soft-float add.
-static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(-60.0, 6.0))
+static CONFIG: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
     .logarithmic()
     .change_threshold(0.01)
     .snap_zones(&[SnapZone::new(0.5, 0.02)])

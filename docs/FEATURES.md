@@ -11,7 +11,7 @@ A `Config` is built by chaining `const fn`s in a `static`. `Config::new` takes t
 ```rust
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
-static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(-60.0, 0.0))
+static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 0.0))
     .logarithmic()
     .change_threshold(0.005)
     .snap_zones(&[SnapZone::new(1.0, 0.01)]);
@@ -34,7 +34,7 @@ if let Some(level) = pot.process(adc_value) {
 **pot-head** keeps the configuration in flash and only the runtime state in RAM. Any number of pots can share one configuration:
 
 ```rust
-static CHANNEL: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0))
+static CHANNEL: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
     .change_threshold(0.01);
 
 let mut pots = [PotHead::new(&CHANNEL); 8];
@@ -50,37 +50,39 @@ Each constructor and builder method checks its own settings and panics on a brok
 
 ```text
 error[E0080]: evaluation panicked: input_min must be below input_max
-   --> src/main.rs:3:44
+   --> src/main.rs:3:39
     |
-  3 | static BAD: Config<u16, f32> = Config::new(Input::u16(4095, 0), Output::f32(0.0, 1.0));
-    |                                            ^^^^^^^^^^^^^^^^^^^ evaluation of `BAD` failed inside this call
+  3 | static BAD: Config<f32> = Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0));
+    |                                       ^^^^^^^^^^^^^^^^^^ evaluation of `BAD` failed inside this call
 ```
 
 | Rule | Checked by |
 |------|------------|
-| `min < max` | `Input::*` |
+| `min < max`, and `max - min` at most 65535 | `Input::new` |
 | `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
 | `threshold` in 0.0–1.0 | `change_threshold` |
 | `target` and `threshold` in 0.0–1.0 | `SnapZone::new` |
 
 ## Input and Output Types
 
-`PotHead<TIn, TOut = TIn>` reads one type and outputs another. Each range is built by the constructor named after its type:
+`PotHead<TOut>` is named after the type it outputs. `Input::new` takes the reading range as `i32`, and the output range is built by the constructor named after its type:
 
 ```rust
 // ADC → f32
-static GAIN: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 1.0));
+static GAIN: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0));
 
-// ADC → PWM duty, with the output type defaulting to the reading type
-static PWM: Config<u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000));
+// ADC → PWM duty
+static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000));
 ```
 
 | Side | Types |
 |------|-------|
-| `Input` | `u8`, `u16`, `i8`, `i16` |
+| Reading passed to `process()` | `u8`, `u16`, `i8`, `i16`, `i32` |
 | `Output` | `u8`, `u16`, `u32`, `i8`, `i16`, `i32`, `f32` |
 
-- If the HAL returns a `u32` reading, cast it with `as u16`. The cast wraps above 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
+- The readings and the `Input` range have to be in the same units, which the compiler does not check. A reading outside the range is clamped to it.
+- If the HAL returns a `u32` reading, cast it with `as i32`.
+- A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - `Output::*(min, max)` with `min` above `max` reverses the pot.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
 - An `f32` output costs one conversion, one multiply and one add on a call whose output changed, and none on a call whose output is held.
@@ -223,7 +225,7 @@ Grabs on the first reading ✓
 
 A new pot holds the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_output` at startup with the parameter's initial value to hold that instead.
 
-The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to match to 1/32768 of the range, so a knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab a value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::u16(8, 4095)`.
+The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to match to 1/32768 of the range, so a knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab a value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
 
 Without `grabbing()`, the knob controls the output at once, so the output may jump.
 
@@ -233,7 +235,7 @@ The intended pattern for *one physical pot controlling N parameters* is one `Pot
 
 ```rust
 // One instance per parameter — only `active` receives process() each cycle
-let mut pots: [PotHead<u16, f32>; NUM_BANDS] = /* ... */;
+let mut pots: [PotHead<f32>; NUM_BANDS] = /* ... */;
 let mut eq_gains = [0.0f32; NUM_BANDS];
 let mut active: usize = 0;
 
@@ -248,7 +250,7 @@ if let Some(gain) = pots[active].process(raw_adc) {
 To switch, call `release()` on the outgoing instance. The pot holds its output, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call.
 
 ```rust
-fn select_band(pots: &mut [PotHead<u16, f32>], active: &mut usize, new_band: usize) {
+fn select_band(pots: &mut [PotHead<f32>], active: &mut usize, new_band: usize) {
     pots[*active].release();
     *active = new_band;
 }

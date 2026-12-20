@@ -5,7 +5,7 @@
 //! ```
 //! use pot_head::{Config, Input, Output, PotHead};
 //!
-//! static VOLUME: Config<u16, f32> = Config::new(Input::u16(0, 4095), Output::f32(0.0, 100.0))
+//! static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 100.0))
 //!     .change_threshold(0.01);
 //!
 //! let mut pot = PotHead::new(&VOLUME);
@@ -30,5 +30,5 @@ mod snap_zones;
 
 pub use config::Config;
 pub use pothead::PotHead;
-pub use range::{Input, Output, OutputType, ReadingType};
+pub use range::{Input, Output, OutputType};
 pub use snap_zones::SnapZone;

@@ -48,7 +48,7 @@ The noise filter is not part of **pot-head**. It is an exponential moving averag
 The example uses a terminal UI built with `crossterm` and simulates ADC noise with configurable intensity. Source code demonstrates:
 
 - Static ROM configuration patterns
-- Multiple pots with different type parameters (`u16→f32`, `u16→i32`)
+- Multiple pots with different output types (`f32`, `i32`)
 - Trait-based abstraction for rendering
 - Real-time parameter updates
 
