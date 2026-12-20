@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PotHead` derives `Clone` and `Debug`, and `Config` derives `Clone`, `Copy` and `Debug`.
 - `PotHead::output()` returns the pot's current output.
 - `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters.
+- `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.
 
 ### Changed
 - `PotHead` and `Config` take only the output type, as in `PotHead<f32>` instead of `PotHead<u16, f32>`. `PotHead::process()` takes a reading of any type that converts to `i32` without loss: `u8`, `u16`, `i8`, `i16` or `i32`.

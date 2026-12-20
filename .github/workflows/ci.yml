@@ -24,6 +24,19 @@ jobs:
       - name: Run tests
         run: cargo test
 
+  msrv:
+    name: Minimum Supported Rust Version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Keep in step with `rust-version` in Cargo.toml
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.85.0
+
+      - name: Run tests
+        run: cargo test
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
