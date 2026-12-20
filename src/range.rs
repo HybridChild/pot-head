@@ -35,7 +35,7 @@ pub struct Input {
 }
 
 impl Input {
-    /// A reading range. Panics unless `min < max` and `max - min` is at most 65535, which in a `static` is a compile error.
+    /// A reading range. Panics unless `min < max` and `max - min` is at most 65535.
     ///
     /// ```compile_fail,E0080
     /// use pot_head::{Config, Input, Output};
@@ -102,7 +102,7 @@ impl<T: sealed::Scale> Output<T> {
 }
 
 impl Output<f32> {
-    /// An `f32` output range. Panics unless both ends are finite and differ, which in a `static` is a compile error.
+    /// An `f32` output range. Panics unless both ends are finite and differ.
     ///
     /// ```compile_fail,E0080
     /// use pot_head::{Config, Input, Output};
@@ -110,7 +110,7 @@ impl Output<f32> {
     /// static BAD: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, f32::INFINITY));
     /// ```
     ///
-    /// Converting the result costs one integer-to-float conversion, one multiply and one add, which without an FPU links the soft-float routines for them.
+    /// Without an FPU this links soft-float routines.
     pub const fn f32(min: f32, max: f32) -> Self {
         assert!(
             min.is_finite() && max.is_finite(),
@@ -170,7 +170,7 @@ impl OutputType for f32 {}
 macro_rules! integer_output_type {
     ($t:ident, $wide:ty) => {
         impl Output<$t> {
-            #[doc = concat!("A `", stringify!($t), "` output range. Panics if `min == max`, which in a `static` is a compile error.")]
+            #[doc = concat!("A `", stringify!($t), "` output range. Panics if `min == max`.")]
             pub const fn $t(min: $t, max: $t) -> Self {
                 assert!(min != max, "output_min must not equal output_max");
                 Self {

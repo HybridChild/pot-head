@@ -15,7 +15,7 @@
 //! let volume: f32 = pot.output();
 //! ```
 //!
-//! Inside the pipeline the value is a fixed-point fraction, so a pot with an integer output does no floating-point arithmetic at run time. The configuration is built by `const fn`s that convert its change threshold to fixed point and reject a broken one at compile time.
+//! Inside the pipeline the value is a fixed-point fraction, so a pot with an integer output does no floating-point arithmetic at run time.
 
 #![no_std]
 #![warn(missing_docs)]

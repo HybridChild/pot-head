@@ -43,11 +43,11 @@ let mut pots = [const { PotHead::new(&CHANNEL) }; 8];
 
 `PotHead::new` is a `const fn` and cannot fail, so a pot can live in a `static` too. `PotHead` is `Clone` but not `Copy`, so an array of pots needs the `const` block, and a pot in one is used in place or through a `&mut`.
 
-A configuration built at run time outside a `static` must still be borrowed for `'static`, for example from a cell initialized once at startup. There, a broken rule panics instead of failing to compile.
+A configuration built at run time outside a `static` must still be borrowed for `'static`, for example from a cell initialized once at startup.
 
 ### Validation
 
-Each constructor and builder method checks its own settings and panics on a broken rule. In a `static` that panic is a compile error, so a pot cannot be given a bad configuration:
+Each constructor and builder method checks its own settings and panics on a broken rule. In a `static` that panic is a compile error, and in a configuration built at run time an ordinary one, so a pot cannot be given a bad configuration:
 
 ```text
 error[E0080]: evaluation panicked: input_min must be below input_max
@@ -86,7 +86,7 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - `Output::*(min, max)` with `min` above `max` reverses the pot.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, plus a subtraction for each snap zone checked, and no floating point on a call in which it did not. While the pot waits for a grab, such a move also costs the comparisons with the held output.
+- An `f32` output costs floating point only on a call in which the knob moved past the change threshold, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output.
 
 ## Reading the Output
 
@@ -214,10 +214,10 @@ static PAN: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127))
 ```
 
 - Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
-- A `target` outside the `Output` range or a negative `margin` does not compile. A zone can reach past the end of the range.
+- A zone can reach past the end of the range.
 - A zone acts after the curve. Through the logarithmic one, a zone 0.02 wide at the bottom of a 0.0–1.0 range is about the first 10% of knob travel, and one at the top about the last 0.6%.
 - Changing the `Output` range leaves a zone at its value, but changes how much of the knob's travel it covers.
-- On an integer output a zone sees the rounded value, so it costs no floating point. On an `f32` output each zone checked costs one floating-point subtraction when the knob has moved.
+- On an integer output a zone sees the rounded value.
 
 ### Zone Width and the Change Threshold
 
@@ -264,7 +264,7 @@ The intended pattern for *one physical pot controlling N parameters* is one `Pot
 
 ```rust
 // One instance per parameter — only `active` receives process() each cycle
-let mut pots: [PotHead<f32>; NUM_BANDS] = /* ... */;
+let mut pots = [const { PotHead::new(&BAND) }; NUM_BANDS];
 let mut eq_gains = [0.0f32; NUM_BANDS];
 let mut active: usize = 0;
 
@@ -281,7 +281,7 @@ if let Some(gain) = pots[active].process(raw_adc) {
 }
 ```
 
-The startup call matters for the idle instances. A new pot follows the knob, so without it a parameter jumps to the knob the first time its pot becomes active. Leave out the active instance if its parameter should start at the knob's position.
+The startup call matters for the idle instances: without it a parameter jumps to the knob the first time its pot becomes active. Leave out the active instance if its parameter should start at the knob's position.
 
 To switch, call `release()` on the outgoing instance. The pot holds its output, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call.
 

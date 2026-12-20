@@ -71,13 +71,13 @@ The change threshold and the curve, the two stages between normalize and denorma
 
 **A snap zone is in output units.** It names a value of the parameter, as in 0 dB ± 1 dB, so the target is written as the value it stands for and comes out exactly. Widening the output range from -60..6 dB to -80..6 dB leaves the zone at 0 dB, where a fraction of the range would move to -1.8 dB.
 
-The cost is that a zone belongs to one output type, that its share of the knob's travel changes with the output range, and that a zone's margin and the change threshold it has to exceed are in different units. Without an FPU, an `f32` zone also costs soft-float work, as described next.
+The cost is that a zone belongs to one output type, that its share of the knob's travel changes with the output range, and that a zone's margin and the change threshold it has to exceed are in different units. Without an FPU, an `f32` zone also costs soft-float work.
 
 ## Fixed point
 
 The normalized value is a `u16` in which `0x8000` is 1.0.
 
-**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and a pot with an integer output links no soft-float code at all. An `f32` output pays for the conversion, a subtraction for each snap zone checked, and the comparisons at the end, and only when the knob moved past the change threshold.
+**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and a pot with an integer output links no soft-float code at all. [FEATURES.md](FEATURES.md#input-and-output-types) lists what an `f32` output pays for.
 
 **1.0 is a power of two.** The top of the range is exact, the product of two fractions fits a `u32`, and scaling by a fraction is a multiply and a shift rather than a division. The 32769 levels are finer than any pot reading: a 16-bit ADC loses only its lowest bit, which is below a pot's noise.
 
@@ -93,7 +93,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **The configuration is a `&'static Config`.** It sits in flash and any number of pots share it, so a pot holds only the reference and its runtime state.
 
-**A broken configuration does not compile.** The configuration is built by `const fn`s in a `static`, and each one panics on a broken rule, which the compiler reports as an error. `PotHead::new` is therefore `const` and infallible, and a pot can itself be a `static`. A configuration built at run time panics instead, once, before any pot uses it.
+**A broken configuration does not compile.** It is checked where it is built, as [FEATURES.md](FEATURES.md#validation) shows, and not when a pot borrows it. `PotHead::new` is therefore `const` and infallible, and a pot can itself be a `static`.
 
 **`process()` cannot fail.** The configuration is immutable and borrowed for `'static`, so once it is built it stays valid, and `process()` has no error to return on any sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
 
@@ -110,8 +110,6 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 **A new pot follows the knob.** A lone knob then works from its first reading, wherever it starts. Only `release()` and `set_output()` make a pot wait, because they are the two moments when the knob and the parameter can part, so grabbing needs no setting. On a pot with neither a reading nor a `set_output` value there is nothing to part from, so `release()` leaves it new rather than pin it to the bottom of the range. The price is that the library cannot tell an idle pot from an active one: the application calls `set_output` on each idle pot at startup, or its parameter jumps to the knob when the pot first becomes active.
 
 **Resting on the held output means showing the same output.** Comparing levels would leave a MIDI pot waiting while the knob and the parameter both show 64, because some 256 levels round to 64 and the held output is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end has nothing beyond it to cross from. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
-
-**An `f32` output rests within half a level.** A held value need not be one a level gives: 0.7 on a range of 0 to 1 lies between two. A knob resting at 70% would then never equal a held 0.7, and it would not grab the parameter until it moved past it. Change reporting compares exactly, so a grab can report a change of up to half a level.
 
 ## Non-goals
 

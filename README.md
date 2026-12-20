@@ -52,7 +52,7 @@ pot-head = "0.3"
 ```rust
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
-// Define static configuration (stored in flash); a broken setting is a compile error
+// Define static configuration (stored in flash)
 static VOLUME_CONFIG: Config<f32> = Config::new(
     Input::new(0, 4095),       // 12-bit ADC
     Output::f32(0.0, 1.0),     // Gain, from silence to unity

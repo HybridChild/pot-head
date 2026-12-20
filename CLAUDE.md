@@ -33,7 +33,7 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 FEATURES.md is the reference. The mistakes most easily made:
 
 - Snap zones are in output units, and the change threshold is a fraction of knob travel. `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.6%.
-- A `Config` is built with `Config::new(Input::new(..), Output::f32(..))` and chained methods, never a struct literal; every stage is off until its method is called. Built outside a `static`, a broken setting panics at run time instead of failing to compile.
+- A `Config` is built with `Config::new(Input::new(..), Output::f32(..))` and chained methods, never a struct literal; every stage is off until its method is called.
 - The change threshold and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact value uses `tests/common`'s `assert_near`. A snap target, a value from `set_output` and both ends of the range are exact.
 - `process()` returns `Some` only when the output changed, so `unwrap()` on it is a bug; `output()` reads the value on any call. A test about a value rather than its reporting uses `tests/common`'s `output_after`.
 - Snap zones are checked in order and the first match wins. Overlaps are allowed. A zone outputs its target.
@@ -44,7 +44,7 @@ FEATURES.md is the reference. The mistakes most easily made:
 
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
-- Every stage is integer arithmetic on an integer output. Without an FPU only an `f32` output costs soft-float: one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, plus a subtraction for each snap zone checked and the comparisons with the held output while the pot waits for a grab, and none on a call in which the knob did not move that far. An integer output links no soft-float code. On RP2040 a linear pot takes 486 cycles with an `f32` output and 167 with a `u16` one; on RP2350, 136 and 124.
+- Without an FPU only an `f32` output costs soft-float; [FEATURES.md](docs/FEATURES.md#input-and-output-types) lists the operations and the calls that pay for them. On RP2040 a linear pot takes 486 cycles with an `f32` output and 167 with a `u16` one; on RP2350, 136 and 124.
 - The logarithmic curve is a table lookup and a linear interpolation, about 20 cycles on either chip. Every stage together, with three snap zones checked, adds 432 cycles to the linear `f32` pot on RP2040 and 52 on RP2350.
 
 ## Testing
