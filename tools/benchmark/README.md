@@ -50,15 +50,16 @@ The scenarios, shared by both platforms in `scenarios.rs`:
 
 1. **Baseline** - Linear curve, every stage off (minimal processing)
 2. **With Log Curve** - Logarithmic curve
-3. **Full Featured** - Log + change threshold + snap zones + grabbing (worst case)
-4. **u16→u16** - Integer-only path (u16→u16 vs u16→f32)
+3. **Full Featured** - Log + change threshold + snap zones, after the knob has grabbed the parameter
+4. **Waiting for Grab** - The full-featured pot while it waits for a grab, which adds the comparisons with the held output
+5. **u16→u16** - Integer-only path (u16→u16 vs u16→f32)
 
 ## Measurement Details
 
 - **Warmup:** 100 iterations to stabilize CPU state
 - **Measurement:** 1000 iterations for statistical accuracy
 - **Optimization:** `-O3` with LTO enabled
-- **Input:** u16 cycling through 1024, 2048 and 3072, so every call changes the output and runs the whole of `process()`. A call in which the change threshold holds the output stops before the curve and costs less.
+- **Input:** u16 cycling through 1024, 2048 and 3072, so every call moves the knob past the change threshold and runs the whole of `process()`. The output changes on every call, except while the pot waits for a grab. A call in which the change threshold holds the output stops before the curve and costs less.
 - **Duration:** 8 seconds per benchmark run
 
 ## How It Works
