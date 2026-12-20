@@ -2,7 +2,7 @@
 //!
 //! Each range is built by a `const fn` that validates it and precomputes what the conversion needs. A generic `const fn` can store a `TOut` but not compare or convert one, so an output range is built by a `const fn` on its concrete type, such as `Output::f32`, and converted through a sealed trait at run time.
 
-use crate::curves::{Curve, LOG_TABLE};
+use crate::curves::Curve;
 use crate::fixed::ONE;
 use crate::slack::{from_fraction, is_fraction};
 use crate::snap_zones::SnapZone;
@@ -111,9 +111,9 @@ impl<T: sealed::Scale> Output<T> {
         self.min
     }
 
-    /// Apply an audio taper, `(e^(3x) − 1) / (e^3 − 1)`. Computed from a 258-byte table, within 3/32768 of the exact curve.
+    /// Apply an audio taper, `(x + 5x³) / 6`. Computed in integer arithmetic, within 3/32768 of the exact curve.
     pub const fn logarithmic(mut self) -> Self {
-        self.curve = Curve::Logarithmic(&LOG_TABLE);
+        self.curve = Curve::Logarithmic;
         self
     }
 
