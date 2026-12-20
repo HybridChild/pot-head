@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values: it normalizes, shapes, applies a change threshold, snap zones and grabbing, and returns the result. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
+**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values, with an optional response curve, change threshold, snap zones and grabbing. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
 
 ## Where Things Are Explained
 
@@ -22,8 +22,8 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 - `no_std` with no heap, no `unsafe` and no dependencies. Every stage is always compiled in, and any new dependency gets its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
 - The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
-- The pipeline order is fixed: normalize → change threshold → curve → snap zones → grabbing → denormalize. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only normalize sees the reading and only denormalize produces a `TOut`, and only denormalize to an `f32` output uses floating point.
-- Configured values inside the pipeline (snap-zone targets and widths, the change threshold, the held output) are in that normalized space. The change threshold sees the value before the curve, and snap zones see it after.
+- The pipeline order is fixed, as DESIGN.md draws it. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only normalize sees the reading and only denormalize produces a `TOut`, and only denormalize to an `f32` output uses floating point.
+- Configured values inside the pipeline (snap-zone targets and widths, the change threshold, the held output) are in that normalized space.
 - The configuration is built by `const fn`s that convert its `f32` settings to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
 - `process()` allocates nothing, and its cost is bounded by the number of snap zones in the configuration.
 - The crate does not smooth the signal, and `process()` takes no timestamp. A noise filter belongs to the ADC channel, before `process()`.

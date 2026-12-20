@@ -137,7 +137,7 @@ impl sealed::Scale for f32 {
         (((self - output.min) * output.factors.1 + 0.5) as u16).min(ONE)
     }
 
-    /// Compares the levels, which takes no floating point. Levels that round to the same `f32`, in a range that is narrow but far from zero, count as different.
+    /// Compares the levels, which takes no floating point.
     #[inline]
     fn same_output(a: u16, b: u16, _output: &Output<Self>) -> bool {
         a == b
