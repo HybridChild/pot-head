@@ -37,10 +37,12 @@ The noise filter is not part of **pot-head**. It is an exponential moving averag
 
 - **Green bar** - Output value range
 - **Cyan marker** - Processed output position
+- **Magenta marker** - Held output, while the pot waits for a grab
 - **Orange marker** - Physical input position
 - **Dotted markers** - The change threshold on either side of the knob
 - **Blue zones** - Snap zones
 - **Value display** - Shows output value with configured precision
+- **Waiting for grab** - The knob has yet to reach the held output. The selected pot also shows where the knob is, in output units
 - **Updates** - How many times `process()` reported a changed output. With noise turned up, a pot without a change threshold counts up on every frame and one with it holds still
 
 ## Implementation

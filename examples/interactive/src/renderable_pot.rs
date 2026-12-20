@@ -14,6 +14,8 @@ pub struct RenderInfo {
     pub input_range: (String, String),  // (min, max) formatted for display
     pub output_value: String,           // Formatted output value
     pub output_range: (String, String), // (min, max) formatted for display
+    pub waiting_for_grab: bool,         // Whether the output is held until the knob reaches it
+    pub physical_value: String,         // Knob position at the last process(), in output units
     pub updates: u32,                   // process() calls that reported a changed output
     pub output_position: f32,           // Normalized 0.0-1.0 for bar rendering
     pub threshold_positions: Vec<f32>,  // Normalized threshold positions for visual indicators
