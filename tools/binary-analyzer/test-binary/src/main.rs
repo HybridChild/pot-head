@@ -20,8 +20,8 @@ fn panic(_info: &PanicInfo) -> ! {
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
     let mut pot = PotHead::new(&CONFIG);
-    // A pot that is never released never waits for a grab, which would let LLVM drop the grabbing code.
-    pot.release();
+    // A preset load, which also releases the pot: one that is never released never waits for a grab, which would let LLVM drop the grabbing code. The volatile value keeps LLVM from working out the clamping at compile time.
+    pot.set_output(unsafe { core::ptr::read_volatile(&raw const PRESET) });
 
     // Volatile input and output keep LLVM from folding the pipeline away, and the loop links both the first call and the comparison with the previous output.
     loop {
@@ -35,3 +35,4 @@ pub extern "C" fn _start() -> ! {
 // Static mutable for output storage (prevents DCE)
 static mut OUTPUT: Option<f32> = None;
 static INPUT: u16 = 2048;
+static PRESET: f32 = -12.0;

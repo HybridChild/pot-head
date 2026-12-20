@@ -4,7 +4,7 @@ Flash footprint analysis tool for **pot-head** across ARM Cortex-M targets.
 
 ## What It Does
 
-Measures the binary size of a pot with every stage in use to answer:
+Measures the binary size of a pot with every stage in use, including `set_output`, to answer:
 - **"How much Flash does pot-head cost on my target?"**
 - **"Should I use an MCU with an FPU?"**
 
