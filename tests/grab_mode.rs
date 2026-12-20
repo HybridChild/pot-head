@@ -272,6 +272,47 @@ fn pickup_grabs_pot_resting_at_set_virtual_value() {
 }
 
 #[test]
+fn pickup_grabs_pot_at_any_reading_that_shows_the_virtual_value() {
+    static PLAIN: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127));
+    static MIDI: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127)).pickup();
+
+    for reading in 0..=4095 {
+        let shown = output_after(&mut PotHead::new(&PLAIN), reading);
+        let mut pot = PotHead::new(&MIDI);
+        pot.set_virtual_value(shown);
+
+        assert_eq!(output_after(&mut pot, reading), shown);
+        assert!(!pot.is_waiting_for_grab(), "not grabbed at {reading}");
+    }
+}
+
+#[test]
+fn pickup_waits_one_output_step_away_from_the_virtual_value() {
+    static MIDI: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127)).pickup();
+    let mut pot = PotHead::new(&MIDI);
+    pot.set_virtual_value(64);
+
+    // The lowest reading that shows 65, then the highest that shows 64
+    assert_eq!(output_after(&mut pot, 2080), 64);
+    assert_eq!(pot.physical_position(), 65);
+    assert!(pot.is_waiting_for_grab());
+    assert_eq!(output_after(&mut pot, 2079), 64);
+    assert!(!pot.is_waiting_for_grab());
+    assert_eq!(output_after(&mut pot, 2080), 65);
+}
+
+#[test]
+fn pickup_grabs_new_pot_whose_readings_stop_short_of_the_end() {
+    static MIDI: Config<u16, u8> = Config::new(Input::u16(0, 4095), Output::u8(0, 127)).pickup();
+    let mut pot = PotHead::new(&MIDI);
+
+    // This ADC never reads below 8
+    assert_eq!(output_after(&mut pot, 8), 0);
+    assert!(!pot.is_waiting_for_grab());
+    assert_eq!(output_after(&mut pot, 2048), 64);
+}
+
+#[test]
 fn pickup_grabs_pot_resting_in_snap_zone_at_initial_virtual_value() {
     let mut pot = PotHead::new(&CONFIG_PICKUP_BOTTOM_SNAP);
 

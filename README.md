@@ -114,8 +114,8 @@ On ARM Cortex-M4F/M7 (`thumbv7em-none-eabihf`):
 
 | Target | Size |
 |--------|------|
-| Cortex-M0+ (no FPU) | 1.8KB |
-| Cortex-M4F (with FPU) | 586B |
+| Cortex-M0+ (no FPU) | 1.7KB |
+| Cortex-M4F (with FPU) | 554B |
 
 The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
 

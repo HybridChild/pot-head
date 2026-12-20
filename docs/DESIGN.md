@@ -22,9 +22,9 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 
 **`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and the change threshold and grab mode exist to hold the value still. The pot already keeps its last output, which is the virtual value grab mode holds, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
 
-- The comparison is in `TOut`, because neighbouring fixed-point levels can round to the same integer output, and a MIDI pot should not report a change its value does not show.
+- An integer output is compared as `TOut`, because neighbouring fixed-point levels can round to the same integer, and a MIDI pot should not report a change its value does not show. An `f32` output is compared as levels, which takes no floating point. The price is that a range that is narrow but far from zero, such as 1000.0 to 1001.0, can report the same value twice, since neighbouring levels there round to the same `f32`.
 - The first call always reports, so the application learns the starting value even when it equals the initial state.
-- A held call stops before the denormalize, so an `f32` pot that holds still costs no soft-float. A changed call denormalizes the previous output as well, which costs a second conversion but stores no `TOut` in the pot.
+- A held call stops before the denormalize, so an `f32` pot that holds still costs no soft-float. A changed call denormalizes an `f32` output once.
 
 ## The pipeline
 
@@ -94,6 +94,8 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 ## Grab mode
 
 **A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's virtual value and whether the knob has grabbed it, and only the active pot is processed. Switching is `release()` on the outgoing pot, with nothing to look up. Which parameter is active belongs to the application.
+
+**Resting on the virtual value means showing the same output.** Grab mode and change reporting share one check for whether two outputs are the same. Comparing levels would leave a MIDI pot waiting while the knob and the parameter both show 64, because some 256 levels round to 64 and the virtual value is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end has nothing beyond it to cross from. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
 
 ## Non-goals
 

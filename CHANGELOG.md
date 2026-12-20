@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters.
 
 ### Changed
-- `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, compared as `TOut`, and `None` while the output is held. A held call skips the conversion to `TOut`.
+- `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, and `None` while the output is held. A held call skips the conversion to `TOut`.
 - A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)`, `.snap_zones(zones)` and `.pickup()`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
 - A `PotHead` takes 12 bytes of RAM on a 32-bit target, down from 40, or from 24 without the `grab-mode` feature.
@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SnapZone::new` panics on a target or threshold outside 0.0–1.0. It takes only those two, as in `SnapZone::new(0.5, 0.05)`. `SnapZone` takes no type parameter, and its fields are private.
 - The modules `curves` and `snap_zones` are private. Import `SnapZone` from the crate root, as in `pot_head::SnapZone`.
 - A value passed to `PotHead::set_virtual_value` is the pot's output at once, which `output()` returns.
-- Pickup, now turned on by `Config::pickup()`, grabs when the knob crosses the virtual value from either side, or rests on it. It used to grab any knob at or above the virtual value, so the output jumped when the knob started above it. A new pot now holds its output's `min` until the knob reaches it; call `set_virtual_value` at startup with the parameter's initial value.
+- Pickup, now turned on by `Config::pickup()`, grabs when the knob crosses the virtual value from either side, or rests on it, which with an integer output means any reading that gives the same output value. It used to grab any knob at or above the virtual value, so the output jumped when the knob started above it. A new pot now holds its output's `min` until the knob reaches it; call `set_virtual_value` at startup with the parameter's initial value.
 - `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
 
 ### Removed
