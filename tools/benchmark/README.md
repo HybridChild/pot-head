@@ -63,6 +63,8 @@ The scenarios, shared by both platforms in `scenarios.rs`:
 
 ## How It Works
 
+Both platforms run the same measurement, in `harness.rs`. Each crate sets up its chip and passes the harness its timer address and CPU clock.
+
 ### Timer-Based Measurement
 
 Both platforms use hardware timers for precise cycle counting:

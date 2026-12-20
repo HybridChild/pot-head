@@ -6,13 +6,11 @@ use rp235x_hal::entry;
 use rp235x_hal::{Clock, clocks::init_clocks_and_plls, pac, watchdog::Watchdog};
 use rtt_target::{ChannelMode, rprintln};
 
-mod bench;
-#[path = "../../scenarios.rs"]
-mod scenarios;
+mod fpu;
+#[path = "../../harness.rs"]
+mod harness;
 
-use bench::{Measurement, Timer, validate_fpu};
-use pot_head::*;
-use scenarios::*;
+use fpu::validate_fpu;
 
 // RP2350 boot block - required for the chip to boot
 #[unsafe(link_section = ".start_block")]
@@ -21,6 +19,8 @@ pub static IMAGE_DEF: rp235x_hal::block::ImageDef = rp235x_hal::block::ImageDef:
 
 // Crystal frequency for RP2350 (12 MHz)
 const XOSC_CRYSTAL_FREQ: u32 = 12_000_000;
+
+const TIMER_BASE: u32 = 0x400B0000;
 
 #[entry]
 fn main() -> ! {
@@ -57,130 +57,10 @@ fn main() -> ! {
     rprintln!("Target: thumbv8m.main-none-eabihf");
     rprintln!("FPU Enabled: {}", validate_fpu());
     rprintln!("");
-    rprintln!("PotHead::process() Performance");
-    rprintln!("-----------------------------");
-    rprintln!("");
-    rprintln!("Scenario              Cycles      µs");
-    rprintln!("==================  ========  ======");
 
-    Timer::init();
-    let measurement = Measurement::new();
-
-    // Run benchmarks
-    run_benchmark(&measurement, "Baseline", bench_baseline);
-
-    run_benchmark(&measurement, "With Log Curve", bench_with_log_curve);
-
-    run_benchmark(&measurement, "Full Featured", bench_full_featured);
-
-    run_benchmark(&measurement, "u16→u16", bench_u16_to_u16);
-
-    rprintln!("");
-    rprintln!("Benchmark complete.");
+    harness::run(TIMER_BASE, cpu_freq_hz);
 
     loop {
         cortex_m::asm::wfi();
-    }
-}
-
-#[inline(never)]
-fn run_benchmark<F>(measurement: &Measurement, name: &str, f: F)
-where
-    F: FnMut(),
-{
-    let result = measurement.measure(f);
-
-    rprintln!(
-        "{:<18}  {:>8}  {:>6.2}",
-        name,
-        result.avg_cycles,
-        result.avg_micros
-    );
-}
-
-// Benchmark functions with #[inline(never)] to prevent optimization
-
-#[inline(never)]
-fn bench_baseline() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&BASELINE));
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
-}
-
-#[inline(never)]
-fn bench_with_log_curve() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&WITH_LOG_CURVE));
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
-}
-
-#[inline(never)]
-fn bench_full_featured() {
-    static mut POT: Option<PotHead<u16, f32>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            let mut pot = PotHead::new(&FULL_FEATURED);
-            // A new pot holds 0.0, which the measured readings never reach: without
-            // this one the pot waits for a grab forever and every call measures a held output.
-            pot.process(0);
-            *pot_ptr = Some(pot);
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
-}
-
-#[inline(never)]
-fn bench_u16_to_u16() {
-    static mut POT: Option<PotHead<u16, u16>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&U16_TO_U16));
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_U16, output);
-    }
-}
-
-// Black box outputs to prevent dead code elimination
-static mut OUTPUT_F32: Option<f32> = None;
-static mut OUTPUT_U16: Option<u16> = None;
-
-/// Cycles through three readings, so every call changes the output and runs the whole of `process()`, the denormalize included.
-/// A held output skips the denormalize.
-#[inline(always)]
-fn next_input() -> u16 {
-    static mut STEP: u8 = 0;
-
-    unsafe {
-        let step = core::ptr::read_volatile(&raw const STEP);
-        core::ptr::write_volatile(&raw mut STEP, if step == 2 { 0 } else { step + 1 });
-        1024 + 1024 * step as u16
     }
 }
