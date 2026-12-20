@@ -209,7 +209,7 @@ static mut OUTPUT_F32: Option<f32> = None;
 static mut OUTPUT_U16: Option<u16> = None;
 
 /// Cycles through three readings, so every call changes the output and runs the whole of `process()`, the denormalize included.
-/// A held output skips the denormalize.
+/// A reading that the change threshold holds stops before the curve.
 #[inline(always)]
 fn next_input() -> u16 {
     static mut STEP: u8 = 0;

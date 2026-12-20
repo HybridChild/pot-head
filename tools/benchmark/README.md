@@ -58,7 +58,7 @@ The scenarios, shared by both platforms in `scenarios.rs`:
 - **Warmup:** 100 iterations to stabilize CPU state
 - **Measurement:** 1000 iterations for statistical accuracy
 - **Optimization:** `-O3` with LTO enabled
-- **Input:** u16 cycling through 1024, 2048 and 3072, so every call changes the output and runs the whole of `process()`. A call whose output is held skips the denormalize and costs less.
+- **Input:** u16 cycling through 1024, 2048 and 3072, so every call changes the output and runs the whole of `process()`. A call in which the change threshold holds the output stops before the curve and costs less.
 - **Duration:** 8 seconds per benchmark run
 
 ## How It Works

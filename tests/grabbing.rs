@@ -313,6 +313,53 @@ fn grabs_pot_resting_in_snap_zone_at_the_held_output() {
     assert_near(output_after(&mut pot, 500), 0.5);
 }
 
+#[test]
+fn grabs_pot_resting_in_a_snap_zone_between_two_levels() {
+    // 0 dB is 60/66 of the range, which no level gives exactly
+    const ZERO_DB: f32 = 60.0 / 66.0;
+    static ZONES: [SnapZone; 1] = [SnapZone::new(ZERO_DB, 0.02)];
+    static RISING: Config<f32> =
+        Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0)).snap_zones(&ZONES);
+    static REVERSED: Config<f32> =
+        Config::new(Input::new(0, 4095), Output::f32(60.0, -6.0)).snap_zones(&ZONES);
+
+    for config in [&RISING, &REVERSED] {
+        let mut pot = PotHead::new(config);
+        pot.set_output(0.0);
+        assert_eq!(pot.output(), 0.0);
+
+        let output = output_after(&mut pot, 3723);
+        assert!(!pot.is_waiting_for_grab());
+        assert_ne!(output, 0.0, "the zone's target is not a level");
+        assert!(output.abs() <= 66.0 / 65536.0);
+    }
+}
+
+#[test]
+fn release_lets_a_knob_that_has_not_moved_grab() {
+    for config in [&CONFIG, &CONFIG_THRESHOLD] {
+        let mut pot = PotHead::new(config);
+        pot.process(500);
+        pot.release();
+
+        assert_eq!(pot.process(500), None);
+        assert!(!pot.is_waiting_for_grab());
+        assert_near(output_after(&mut pot, 600), 0.6);
+    }
+}
+
+#[test]
+fn set_output_grabs_on_the_first_crossing_after_a_held_reading() {
+    // The reading after `set_output` is the one before it, and still tells which side the knob is on
+    let mut pot = PotHead::new(&CONFIG);
+    pot.process(200);
+    pot.set_output(0.5);
+    assert_eq!(pot.process(200), None);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 800), 0.8);
+    assert!(!pot.is_waiting_for_grab());
+}
+
 /// Leave a pot at `stored` per mille, resume it with the knob at the first of `waiting`, and check that it grabs only at `grabbing`.
 #[track_caller]
 fn assert_resumed_pot_waits(
