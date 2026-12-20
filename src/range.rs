@@ -3,25 +3,26 @@
 //! Each range is built by a `const fn` that validates it and precomputes what the conversion needs. A generic `const fn` can store a `TOut` but not compare or convert one, so an output range is built by a `const fn` on its concrete type, such as `Output::f32`, and converted through a sealed trait at run time.
 
 use crate::fixed::ONE;
-use crate::snap_zones::sealed::Snap;
 
 pub(crate) mod sealed {
     use super::Output;
 
-    /// Maps Q15 into an output value, and compares output values for grabbing.
+    /// Maps Q15 into an output value, and compares output values for snap zones and grabbing.
     pub trait Scale: Copy + PartialOrd {
         /// What the output range precomputes for the conversion.
         type Factors: Copy + core::fmt::Debug;
         fn denormalize(n: u16, output: &Output<Self>) -> Self;
         /// The nearest value in the output range, and the range's `min` for NaN.
         fn clamp_to_range(self, output: &Output<Self>) -> Self;
+        /// Whether `self` is in `target ± margin`, for a `margin` of 0 or more.
+        fn is_within(self, margin: Self, target: Self) -> bool;
         /// Whether a knob that gives `self` rests on the held output `held`, and so grabs it.
         fn rests_on(self, held: Self, output: &Output<Self>) -> bool;
     }
 }
 
 /// A type a pot outputs: `u8`, `u16`, `u32`, `i8`, `i16`, `i32` or `f32`. Sealed.
-pub trait OutputType: sealed::Scale + Snap {}
+pub trait OutputType: sealed::Scale {}
 
 /// The reading range of a pot, such as `Input::new(0, 4095)` for a 12-bit ADC.
 ///
@@ -158,6 +159,12 @@ impl sealed::Scale for f32 {
         }
     }
 
+    /// Compares bit patterns, which order as the values do when neither is negative or NaN. Without an FPU this saves a soft-float call per zone. The `abs` on `margin` turns -0.0, whose bit pattern is above every positive one, into 0.0.
+    #[inline]
+    fn is_within(self, margin: Self, target: Self) -> bool {
+        (self - target).abs().to_bits() <= margin.abs().to_bits()
+    }
+
     /// Allows half a level, because a held value such as 0.7 on a range of 0.0 to 1.0 can lie between two levels, and a knob resting there never gives it exactly.
     #[inline]
     fn rests_on(self, held: Self, output: &Output<Self>) -> bool {
@@ -198,6 +205,12 @@ macro_rules! integer_output_type {
                 } else {
                     self.clamp(output.max, output.min)
                 }
+            }
+
+            // Saturates, so a zone does not wrap at the ends of the type.
+            #[inline]
+            fn is_within(self, margin: Self, target: Self) -> bool {
+                self >= target.saturating_sub(margin) && self <= target.saturating_add(margin)
             }
 
             #[inline]
