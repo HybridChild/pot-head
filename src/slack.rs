@@ -2,12 +2,17 @@
 
 use crate::fixed::ONE;
 
-/// Where `input` takes the knob's position from `position`: the nearest value at most `half_slack` from `input`, or `input` itself at an end of the range. The position trails the knob like a gear with play: it stays while the knob moves within the slack, and moves along once the play is taken up. With a slack of 0 it is always `input`.
+/// Where `input` takes the knob's position from `position`: `input` itself at an end of the range, `position` while that is an end and `input` is within the whole slack of it, and otherwise the nearest value at most `half_slack` from `input`. The position trails the knob like a gear with play: it stays while the knob moves within the slack, and moves along once the play is taken up. With a slack of 0 it is always `input`.
 ///
-/// Without the exception for the ends, the position would stop `half_slack` short of them. Noise at an end is still held, since leaving it takes a change above `half_slack`.
+/// Without the exception for the ends, the position would stop `half_slack` short of them. A reading at an end puts the position at the edge of the noise rather than inside it, so leaving an end takes the whole slack: half of it would let a knob that rests just short of the end chatter on and off it.
 pub(crate) fn follow(half_slack: u16, input: u16, position: u16) -> u16 {
     if input == 0 || input == ONE {
         return input;
+    }
+    // Cannot overflow: `half_slack` is at most 0.5.
+    let slack = 2 * half_slack;
+    if (position == 0 && input <= slack) || (position == ONE && input >= ONE - slack) {
+        return position;
     }
     // Cannot overflow: `input` is below 1.0 and `half_slack` at most 0.5.
     position
@@ -79,10 +84,20 @@ mod tests {
     }
 
     #[test]
+    fn leaving_an_end_takes_the_whole_slack() {
+        assert_eq!(follow(q(8), ONE - q(16), ONE), ONE);
+        assert_eq!(follow(q(8), ONE - q(16) - 1, ONE), ONE - q(8) - 1);
+
+        assert_eq!(follow(q(8), q(16), 0), 0);
+        assert_eq!(follow(q(8), q(16) + 1, 0), q(8) + 1);
+    }
+
+    #[test]
     fn the_widest_slack_does_not_overflow() {
         assert_eq!(follow(ONE / 2, ONE - 1, ONE), ONE);
-        assert_eq!(follow(ONE / 2, ONE - 1, 0), ONE / 2 - 1);
-        assert_eq!(follow(ONE / 2, 1, ONE), ONE / 2 + 1);
+        assert_eq!(follow(ONE / 2, 1, 0), 0);
+        assert_eq!(follow(ONE / 2, ONE - 1, 1), ONE / 2 - 1);
+        assert_eq!(follow(ONE / 2, 1, ONE - 1), ONE / 2 + 1);
     }
 
     #[test]

@@ -148,7 +148,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 /// A pot's runtime state.
 #[derive(Debug, Clone)]
 struct State<TOut> {
-    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it, and so does the first one after a release if it is more than half the slack away. Every other reading moves it as [`slack::follow`] does.
+    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it, and so does the first one after a release if [`slack::follow`] would move it. Every other reading moves it as `slack::follow` does.
     position: u16,
 
     /// The last output, which the next output is compared with. While the pot waits for a grab it is also the held output.

@@ -41,11 +41,13 @@ Every reading passes through the same stages in the same order, and a stage that
 
 **Never let the position jump to the reading when the knob leaves the band.** The output would then move in steps of half the slack: the same turn would reach 99 of the 128 MIDI values, and a grab would move the parameter by 0.5% of the range on average.
 
-**The ends of the range always pass the slack.** The position would otherwise stop half the slack short of them: a MIDI pot with a slack of 0.02 would stick at 126. Noise at an end is still held, because leaving it takes a change above half the slack. The price is that noise can carry a knob that rests just short of an end onto it, which can [grab a parameter](FEATURES.md#noise-near-the-ends-of-the-range).
+**The ends of the range always pass the slack.** The position would otherwise stop half the slack short of them: a MIDI pot with a slack of 0.02 would stick at 126. The price is that noise can carry a knob that rests just short of an end onto it, which can [grab a parameter](FEATURES.md#noise-near-the-ends-of-the-range).
+
+**Leaving an end takes the whole slack.** A reading at an end puts the position on it, at the edge of the noise rather than inside it. Leaving at half the slack would hold only noise half as wide as the slack there: with a slack of 0.02 and noise as wide, an `f32` pot resting 0.6% short of an end would report on 30% of its readings. The price is that a knob turned back from an end leaves the output there for the whole slack rather than half of it, and that the output then moves by half the slack in one step, as it does on arriving. A snap zone within the slack of an end therefore has to cover the end.
 
 **A pot's first reading always passes the slack.** There is no earlier position to measure from. Measuring from the bottom of the range would place a knob at 4% at 0 under a slack of 10%: a new pot would report 0, and a knob turning up from 4% would grab a stored 2% without crossing it.
 
-**The first reading after a release passes the slack if the knob has moved.** Within half the slack of the position the knob counts as unmoved, because otherwise noise alone could let it grab the parameter again. Further away it has been elsewhere, and trailing it could record the wrong side of the held output: with a slack of 10%, a knob that has moved from 30% to 54% would be placed at 49%, and turning it up would grab a held 50% without crossing it.
+**The first reading after a release passes the slack if the knob has moved.** Where the slack holds the position the knob counts as unmoved, because otherwise noise alone could let it grab the parameter again. Beyond that it has been elsewhere, and trailing it could record the wrong side of the held output: with a slack of 10%, a knob that has moved from 30% to 54% would be placed at 49%, and turning it up would grab a held 50% without crossing it.
 
 **Snap zones come after denormalize.** A snap zone's target is the exact value the output takes, such as 0 dB, so nothing after it computes a new value: grabbing holds it or passes it.
 
