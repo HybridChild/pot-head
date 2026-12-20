@@ -68,19 +68,20 @@ fn f32_output_reports_each_change() {
 }
 
 #[test]
-fn grabbing_reports_the_held_output_once_and_then_the_knob() {
+fn grabbing_reports_nothing_until_the_knob_moves_the_output() {
     static CONFIG: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 1000));
     let mut pot = PotHead::new(&CONFIG);
 
+    // `set_output` changes the output at once, so `process()` does not report it again.
     pot.set_output(700);
-    assert_eq!(pot.process(300), Some(700));
+    assert_eq!(pot.output(), 700);
+    assert_eq!(pot.process(300), None);
     assert_eq!(
         pot.process(400),
         None,
         "the knob moves while the value is held"
     );
 
-    // `set_output` changes the output at once, so `process()` does not report it again.
     pot.set_output(800);
     assert_eq!(pot.output(), 800);
     assert_eq!(pot.process(400), None);
@@ -141,7 +142,7 @@ fn set_output_is_exact_for_an_f32() {
     assert_eq!(pot.output(), 0.7);
 
     // Held exactly while the knob moves elsewhere
-    assert_eq!(pot.process(200), Some(0.7));
+    assert_eq!(pot.process(200), None);
     assert_eq!(pot.process(300), None);
     assert_eq!(pot.output(), 0.7);
 }
@@ -165,10 +166,14 @@ fn f32_output_never_reports_the_same_value_twice() {
 }
 
 #[test]
-fn first_call_reports_a_knob_that_has_not_moved() {
+fn first_reading_passes_the_change_threshold() {
     static CONFIG: Config<u16> =
         Config::new(Input::new(0, 1000), Output::u16(0, 1000)).change_threshold(0.05);
     let mut pot = PotHead::new(&CONFIG);
-    assert_eq!(pot.process(20), Some(0), "held by the change threshold");
+    assert_eq!(pot.process(20), Some(20));
     assert_eq!(pot.process(20), None);
+
+    // The threshold measures from that reading, not from the bottom of the range.
+    assert_eq!(pot.process(60), None);
+    assert_eq!(pot.process(80), Some(80));
 }

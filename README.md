@@ -95,7 +95,7 @@ On a 32-bit target:
 
 | | Size |
 |---|------|
-| `PotHead` in RAM, per pot | 12 bytes, whatever its output type |
+| `PotHead` in RAM, per pot | 12 bytes, or 8 with a `u8` or `i8` output |
 | `Config` in flash, shared by any number of pots | 28 to 36 bytes, depending on its output type |
 
 **Code in flash**, for a pot with an `f32` output and every stage in use:

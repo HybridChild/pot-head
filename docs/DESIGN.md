@@ -23,8 +23,8 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 **`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and the change threshold and grabbing exist to hold the value still. The pot already keeps its last output, which is what it holds while it waits for a grab, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
 
 - Outputs are compared as `TOut`, because neighbouring fixed-point levels can round to the same value, and a MIDI pot should not report a change its value does not show.
-- The first call always reports, so the application learns the starting value even when it equals the initial state.
-- A call in which the change threshold holds the knob's position stops there, because the same position gives the same output. An `f32` pot that holds still therefore costs no soft-float. The exceptions are the first call, which always reports, and the first call after a release, in which the knob can grab the parameter without moving.
+- A new pot's first reading always reports, so the application learns the starting value even when it equals the initial state. After `set_output` there is nothing to learn, so a pot that starts from a stored value reports only a change from it.
+- A call in which the change threshold holds the knob's position stops there, because the same position gives the same output. An `f32` pot that holds still therefore costs no soft-float. The exceptions are a pot's first reading, which has no position to compare with, and the first call after a release, in which the knob can grab the parameter without moving.
 
 ## The pipeline
 
@@ -44,6 +44,8 @@ A stage that is not configured passes its value through unchanged. The order is 
 **Never apply the change threshold after the curve.** The logarithmic curve multiplies noise by 3.2 at the top of the range and by 0.16 at the bottom. A threshold there would have to cover the noise at the top, and at the bottom the knob would then have to travel some 20 times the noise before the output moved.
 
 **The ends of the range always pass the change threshold.** A slow turn moves the held value in steps just above the threshold, and the last step rarely lands on the end, so without the exception it would stop up to a threshold short: a MIDI pot would stick at 126. The exception does not let noise through, because leaving the end still takes a change above the threshold.
+
+**A pot's first reading always passes the change threshold.** There is no earlier position to measure from, and measuring from the bottom of the range would place a knob at 4% at 0 under a 5% threshold. A new pot would then report 0, and a pot given a stored value of 2% would take the knob to be below it, so that turning the knob up from 4% would grab the parameter without crossing its value. Once there is a position, a release keeps the position and the threshold, because otherwise noise alone could let a knob that has not moved grab the parameter again.
 
 **Snap zones come after the curve.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so nothing after it computes a new value: denormalize converts it, and grabbing holds or passes it.
 
@@ -101,7 +103,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's value and whether the knob has grabbed it, and only the active pot is processed. Switching is `release()` on the outgoing pot, with nothing to look up. Which parameter is active belongs to the application.
 
-**A new pot follows the knob.** A lone knob then works from its first reading, wherever it starts. Only `release()` and `set_output()` make a pot wait, because they are the two moments when the knob and the parameter can part, so grabbing needs no setting. The price is that the library cannot tell an idle pot from an active one: the application calls `set_output` on each idle pot at startup, or its parameter jumps to the knob when the pot first becomes active.
+**A new pot follows the knob.** A lone knob then works from its first reading, wherever it starts. Only `release()` and `set_output()` make a pot wait, because they are the two moments when the knob and the parameter can part, so grabbing needs no setting. On a pot with neither a reading nor a `set_output` value there is nothing to part from, so `release()` leaves it new rather than pin it to the bottom of the range. The price is that the library cannot tell an idle pot from an active one: the application calls `set_output` on each idle pot at startup, or its parameter jumps to the knob when the pot first becomes active.
 
 **Resting on the held output means showing the same output.** Comparing levels would leave a MIDI pot waiting while the knob and the parameter both show 64, because some 256 levels round to 64 and the held output is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end has nothing beyond it to cross from. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
 

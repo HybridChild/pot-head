@@ -175,9 +175,9 @@ fn bench_full_featured() {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
             let mut pot = PotHead::new(&FULL_FEATURED);
-            // The release keeps the compiler from dropping the grabbing code. It leaves the pot holding 0.0,
+            // Setting the output keeps the compiler from dropping the grabbing code. It leaves the pot holding 0.0,
             // which the measured readings never reach, so this reading grabs it: otherwise every call would measure a held output.
-            pot.release();
+            pot.set_output(0.0);
             pot.process(0);
             *pot_ptr = Some(pot);
         }

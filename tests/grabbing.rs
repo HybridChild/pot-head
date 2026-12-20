@@ -31,15 +31,25 @@ fn new_pot_follows_the_knob_from_its_first_reading() {
 }
 
 #[test]
-fn released_new_pot_holds_the_bottom_of_the_range() {
+fn released_new_pot_follows_the_knob() {
     let mut pot = PotHead::new(&CONFIG);
     pot.release();
-
-    assert_eq!(pot.process(700), Some(0.0));
-    assert!(pot.is_waiting_for_grab());
-    assert_eq!(output_after(&mut pot, 0), 0.0);
     assert!(!pot.is_waiting_for_grab());
-    assert_near(output_after(&mut pot, 300), 0.3);
+
+    assert!(pot.process(700).is_some());
+    assert_near(pot.output(), 0.7);
+    assert!(!pot.is_waiting_for_grab());
+}
+
+#[test]
+fn release_keeps_a_value_set_before_the_first_reading() {
+    let mut pot = PotHead::new(&CONFIG);
+    pot.set_output(0.7);
+    pot.release();
+
+    assert_eq!(pot.process(300), None);
+    assert!(pot.is_waiting_for_grab());
+    assert_eq!(pot.output(), 0.7);
 }
 
 #[test]
@@ -408,6 +418,65 @@ fn set_output_on_an_idle_pot_is_enough_to_resume_it() {
     assert_near(output_after(&mut pot, 800), 0.5);
     assert!(pot.is_waiting_for_grab());
     assert_near(output_after(&mut pot, 400), 0.4);
+    assert!(!pot.is_waiting_for_grab());
+}
+
+#[test]
+fn first_reading_after_set_output_passes_the_change_threshold() {
+    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+    pot.set_output(0.02);
+
+    // 4% is within the threshold of the bottom of the range, and above the held output
+    assert_eq!(pot.process(40), None);
+    assert_near(pot.physical_position(), 0.04);
+    assert!(pot.is_waiting_for_grab());
+
+    // Moving away from the held output does not cross it
+    assert_eq!(pot.process(500), None);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 10), 0.01);
+    assert!(!pot.is_waiting_for_grab());
+}
+
+#[test]
+fn calls_before_the_first_reading_leave_it_the_first() {
+    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+    pot.set_output(0.5);
+    pot.release();
+    pot.set_output(0.02);
+    pot.release();
+
+    assert_eq!(pot.process(40), None);
+    assert_near(pot.physical_position(), 0.04);
+    assert!(pot.is_waiting_for_grab());
+}
+
+#[test]
+fn a_knob_just_short_of_either_end_waits_for_a_value_stored_there() {
+    for (stored, short, end) in [(0.0, 5, 0), (1.0, 995, 1000)] {
+        let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+        pot.set_output(stored);
+
+        assert_eq!(pot.process(short), None);
+        assert!(pot.is_waiting_for_grab(), "grabbed {stored} at {short}");
+        assert_eq!(pot.process(end), None);
+        assert!(!pot.is_waiting_for_grab());
+    }
+}
+
+#[test]
+fn set_output_after_a_reading_keeps_the_change_threshold() {
+    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+    pot.process(500);
+    pot.set_output(0.52);
+
+    // Noise past the held output is not a crossing
+    for reading in [530, 480, 540] {
+        assert_eq!(pot.process(reading), None);
+        assert_near(pot.physical_position(), 0.5);
+        assert!(pot.is_waiting_for_grab(), "grabbed at {reading}");
+    }
+    assert_near(output_after(&mut pot, 560), 0.56);
     assert!(!pot.is_waiting_for_grab());
 }
 
