@@ -30,7 +30,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// Returns `Some` whenever the output changed, and for a new pot's first reading whatever its output. Outputs are compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the change threshold or grabbing holds the output; [`output`](Self::output) reads it then.
     ///
-    /// `reading` is in the units of the `Input` range, in any type that converts to `i32` without loss, such as `u16`. A reading outside the range is clamped. Never fails, allocates nothing, and costs one check per snap zone. An `f32` output costs floating point only on a call in which the knob moved past the change threshold, on the pot's first one and on the first one after a release: one conversion to `f32`, a subtraction per snap zone checked, and a comparison with the last output.
+    /// `reading` is in the units of the `Input` range, in any type that converts to `i32` without loss, such as `u16`. A reading outside the range is clamped. Never fails, allocates nothing, and costs one check per snap zone, plus the [floating-point work of an `f32` output](https://github.com/HybridChild/pot-head/blob/main/docs/FEATURES.md#input-and-output-types).
     pub fn process(&mut self, reading: impl Into<i32>) -> Option<TOut> {
         let normalized = self.config.input.normalize(reading.into());
 
@@ -124,9 +124,9 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// `value` is clamped to the `Output` range, and `output()` returns it exactly. NaN sets the `min` the range was built with.
     ///
-    /// The pot holds `value` until the knob grabs it, by crossing it from either side or resting on it. An `f32` output rests on `value` within 1/65536 of the range, so `process()` can report a change that small when the knob grabs it.
+    /// The pot holds `value` until the knob grabs it, by crossing it from either side or resting on it.
     ///
-    /// This is all a preset load needs, on the active pot and on idle ones. Where one knob controls several parameters, call it on each idle pot at startup too, with the parameter's initial value: a new pot follows the knob, so its parameter would jump there when the pot becomes active. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
+    /// This is all a preset load needs, on the active pot and on idle ones. Where one knob controls several parameters, call it on each idle pot at startup too, with the parameter's initial value. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
     pub fn set_output(&mut self, value: TOut) {
         self.state.output = value.clamp_to_range(&self.config.output);
         self.state.grab = if self.state.has_reading() {
@@ -140,7 +140,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from, or by `set_output` at startup. The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
     ///
-    /// A new pot, with neither a reading nor a `set_output` value, has no value to hold: this leaves it new, and it follows the knob from its first reading.
+    /// A new pot, with neither a reading nor a `set_output` value, has no value to hold, so this does nothing.
     pub fn release(&mut self) {
         if self.state.has_reading() {
             self.state.grab = Grab::Released;
