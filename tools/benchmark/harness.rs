@@ -22,6 +22,7 @@ pub fn run(timer_base: u32, cpu_hz: u32) {
     run_benchmark(&measurement, "Baseline", bench_baseline);
     run_benchmark(&measurement, "With Log Curve", bench_with_log_curve);
     run_benchmark(&measurement, "Full Featured", bench_full_featured);
+    run_benchmark(&measurement, "Waiting for Grab", bench_waiting_for_grab);
     run_benchmark(&measurement, "u16→u16", bench_u16_to_u16);
 
     rprintln!("");
@@ -165,13 +166,19 @@ bench!(bench_full_featured, OUTPUT_F32: f32, {
     pot.process(0);
     pot
 });
+bench!(bench_waiting_for_grab, OUTPUT_F32: f32, {
+    let mut pot = PotHead::new(&FULL_FEATURED);
+    // The measured readings all stay below 1.0, so the knob never grabs it.
+    pot.set_output(1.0);
+    pot
+});
 bench!(bench_u16_to_u16, OUTPUT_U16: u16, PotHead::new(&U16_TO_U16));
 
 // Black box outputs to prevent dead code elimination
 static mut OUTPUT_F32: Option<f32> = None;
 static mut OUTPUT_U16: Option<u16> = None;
 
-/// Cycles through three readings, so every call changes the output and runs the whole of `process()`, the denormalize included.
+/// Cycles through three readings, so every call moves the knob past the change threshold and runs the whole of `process()`, the denormalize included.
 /// A reading that the change threshold holds stops before the curve.
 #[inline(always)]
 fn next_input() -> u16 {

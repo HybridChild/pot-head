@@ -103,7 +103,7 @@ On a 32-bit target:
 | Target | Size |
 |--------|------|
 | Cortex-M0+ (no FPU) | 2.1KB |
-| Cortex-M4F (with FPU) | 706B |
+| Cortex-M4F (with FPU) | 710B |
 
 The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
 
@@ -117,16 +117,18 @@ The difference between the targets is the soft-float routines that an `f32` outp
 
 | Platform | Configuration | Time | Cycles |
 |----------|--------------|------|--------|
-| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 3.89µs | 486 |
-| | With logarithmic curve | 4.03µs | 503 |
-| | Full featured | 7.35µs | 918 |
-| | Baseline, integer output | 1.34µs | 167 |
+| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 3.86µs | 482 |
+| | With logarithmic curve | 3.98µs | 497 |
+| | Full featured | 7.36µs | 920 |
+| | Full featured, waiting for a grab | 8.07µs | 1008 |
+| | Baseline, integer output | 1.37µs | 170 |
 | **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.91µs | 136 |
-| | With logarithmic curve | 1.02µs | 153 |
-| | Full featured | 1.26µs | 188 |
-| | Baseline, integer output | 0.83µs | 124 |
+| | With logarithmic curve | 1.01µs | 151 |
+| | Full featured | 1.22µs | 183 |
+| | Full featured, waiting for a grab | 1.33µs | 199 |
+| | Baseline, integer output | 0.82µs | 123 |
 
-The output is `f32` unless the row says otherwise, and it changes on every call. A call in which the change threshold holds the output costs less, because it stops before the curve.
+The output is `f32` unless the row says otherwise, and it changes on every call except while the pot waits for a grab. A call in which the change threshold holds the output costs less, because it stops before the curve.
 
 *See [`reports/rp2040_benchmarks.md`](reports/rp2040_benchmarks.md) and [`reports/rp2350_benchmarks.md`](reports/rp2350_benchmarks.md) for complete benchmark data.*
 
