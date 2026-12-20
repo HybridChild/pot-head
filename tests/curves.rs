@@ -1,4 +1,4 @@
-//! The builder applies the configured curve. The curve's shape and accuracy are unit-tested in `src/curves.rs`.
+//! An `Output` applies its curve. The curve's shape and accuracy are unit-tested in `src/curves.rs`.
 
 mod common;
 use common::{assert_near, output_after};
@@ -17,7 +17,7 @@ fn a_new_config_is_linear() {
 #[test]
 fn logarithmic_applies_the_audio_taper() {
     static CONFIG: Config<f32> =
-        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).logarithmic();
+        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0).logarithmic());
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -28,9 +28,9 @@ fn logarithmic_applies_the_audio_taper() {
 #[test]
 fn a_reversed_pot_keeps_the_taper() {
     static RISING: Config<f32> =
-        Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0)).logarithmic();
+        Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0).logarithmic());
     static REVERSED: Config<f32> =
-        Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0)).logarithmic();
+        Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0).logarithmic());
 
     let mut rising = PotHead::new(&RISING);
     let mut reversed = PotHead::new(&REVERSED);

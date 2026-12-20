@@ -6,15 +6,14 @@ use crate::range::OutputType;
 ///
 /// `SnapZone::new(0.0, 1.0)` on an output in dB is 0 dB ± 1 dB. On an integer output the zone contains the values the output takes after rounding, so 64 ± 1 covers 63, 64 and 65.
 ///
-/// With a [`Config::change_threshold`](crate::Config::change_threshold), a margin wider than the same fraction of the output range, or 3.2 times that with the logarithmic curve, always snaps a knob resting on `target`. A narrower one can be missed.
+/// With an [`Input::slack`](crate::Input::slack), a margin wider than half that fraction of the output range, or 1.6 times that fraction with the logarithmic curve, always snaps a knob resting on `target`. A narrower one can be missed.
 ///
-/// `Config::snap_zones` checks each zone against the output range, so a target outside it does not compile:
+/// `Output::snap_zones` checks each zone against its range, so a target outside it does not compile:
 ///
 /// ```compile_fail,E0080
-/// use pot_head::{Config, Input, Output, SnapZone};
+/// use pot_head::{Output, SnapZone};
 ///
-/// static BAD: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
-///     .snap_zones(&[SnapZone::new(7.0, 1.0)]);
+/// static BAD: Output<f32> = Output::f32(-60.0, 6.0).snap_zones(&[SnapZone::new(7.0, 1.0)]);
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct SnapZone<TOut> {

@@ -4,7 +4,7 @@ Terminal-based demonstration of **pot-head** features.
 
 ## Overview
 
-Simulates multiple potentiometers with different configurations, allowing you to explore the library's features interactively. Demonstrates response curves, the change threshold, snap zones, and grabbing in real-time, behind one noise filter on the simulated knob.
+Simulates multiple potentiometers with different configurations, allowing you to explore the library's features interactively. Demonstrates slack, response curves, snap zones, and grabbing in real-time, behind one noise filter on the simulated knob.
 
 ## Running
 
@@ -28,7 +28,7 @@ Each potentiometer showcases different pot-head configurations:
 
 - **Response curves** - Linear and logarithmic
 - **Reversed pot** - A logarithmic pot wired backwards, which keeps its taper
-- **Change threshold** - Holds the output still until the knob moves by more than 5% of its travel
+- **Slack** - Holds the output still while the knob stays within a band 10% of its travel wide
 - **Snap zones** - A volume from -60 dB to 6 dB that snaps to 0 dB ± 2 dB and to both ends
 - **Grabbing** - Holds the output until the knob reaches it
 
@@ -40,11 +40,11 @@ The noise filter is not part of **pot-head**. It is an exponential moving averag
 - **Cyan marker** - Processed output position
 - **Magenta marker** - Held output, while the pot waits for a grab
 - **Orange marker** - Physical input position
-- **Dotted markers** - The change threshold on either side of the knob
+- **Dotted markers** - Half the slack on either side of the knob
 - **Blue zones** - Snap zones
 - **Value display** - Shows output value with configured precision
 - **Waiting for grab** - The knob has yet to reach the held output. The selected pot also shows where the knob is, in output units
-- **Updates** - How many times `process()` reported a changed output. With noise turned up, a pot without a change threshold counts up on every frame and one with it holds still
+- **Updates** - How many times `process()` reported a changed output. With noise turned up, a pot without slack counts up on every frame and one with it holds still
 
 ## Implementation
 

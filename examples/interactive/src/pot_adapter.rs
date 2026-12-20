@@ -18,7 +18,7 @@ pub struct PotAdapter<TOut: 'static + OutputType> {
     input_max: u16,
     output_min: TOut,
     output_max: TOut,
-    change_threshold: Option<f32>,
+    slack: Option<f32>,
     zones: &'static [ZoneSpec<TOut>],
     /// Whether the knob has to grab the parameter again after a switch.
     grabbing: bool,
@@ -46,7 +46,7 @@ where
             input_max,
             output_min,
             output_max,
-            change_threshold: spec.change_threshold,
+            slack: spec.slack,
             zones: spec.zones,
             grabbing: spec.stored_output.is_some(),
         }
@@ -73,9 +73,9 @@ where
         let output_max_f = output_max.as_();
         let output_f = self.pot.output().as_();
 
-        let threshold_info = match self.change_threshold {
+        let slack_info = match self.slack {
             None => "None".to_string(),
-            Some(threshold) => format!("{:.1}%", threshold * 100.0),
+            Some(slack) => format!("{:.1}%", slack * 100.0),
         };
 
         // Use the actual input value that was last provided
@@ -92,14 +92,14 @@ where
         let bar_position = |value: f32| (value - output_min_f) / (output_max_f - output_min_f);
         let output_position = bar_position(output_f);
 
-        // Calculate threshold positions for visualization
-        let threshold_positions = match self.change_threshold {
+        // Calculate slack positions for visualization
+        let slack_positions = match self.slack {
             None => vec![],
-            Some(threshold) => {
+            Some(slack) => {
                 // Show how far from the knob the held output can be before it moves
-                let lower_threshold = (input_normalized - threshold).max(0.0);
-                let upper_threshold = (input_normalized + threshold).min(1.0);
-                vec![lower_threshold, upper_threshold]
+                let lower = (input_normalized - slack / 2.0).max(0.0);
+                let upper = (input_normalized + slack / 2.0).min(1.0);
+                vec![lower, upper]
             }
         };
 
@@ -118,7 +118,7 @@ where
 
         RenderInfo {
             label: self.label.to_string(),
-            threshold_info,
+            slack_info,
             input_value: self.last_input.to_string(),
             input_range: (self.input_min.to_string(), self.input_max.to_string()),
             output_value: format!("{:.prec$}", output_f, prec = self.precision),
@@ -134,7 +134,7 @@ where
             ),
             updates: self.updates,
             output_position,
-            threshold_positions,
+            slack_positions,
             snap_zones,
         }
     }

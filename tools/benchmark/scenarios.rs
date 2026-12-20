@@ -5,7 +5,7 @@ pub static BASELINE: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(
 
 // Scenario 2: With logarithmic curve
 pub static WITH_LOG_CURVE: Config<f32> =
-    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0)).logarithmic();
+    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0).logarithmic());
 
 // Scenarios 3 and 4: Every stage on, measured after the knob has grabbed the parameter and while the pot waits for a grab
 static FULL_FEATURED_ZONES: [SnapZone<f32>; 3] = [
@@ -14,10 +14,12 @@ static FULL_FEATURED_ZONES: [SnapZone<f32>; 3] = [
     SnapZone::new(1.0, 0.04),
 ];
 
-pub static FULL_FEATURED: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
-    .logarithmic()
-    .change_threshold(0.01)
-    .snap_zones(&FULL_FEATURED_ZONES);
+pub static FULL_FEATURED: Config<f32> = Config::new(
+    Input::new(0, 4095).slack(0.02),
+    Output::f32(0.0, 1.0)
+        .logarithmic()
+        .snap_zones(&FULL_FEATURED_ZONES),
+);
 
 // Scenario 5: Type comparison (u16→u16 vs u16→f32)
 pub static U16_TO_U16: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000));

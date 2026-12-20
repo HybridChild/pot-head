@@ -74,51 +74,47 @@ fn reversed_input_range_is_allowed() {
 }
 
 #[test]
-#[should_panic(expected = "change threshold must be in 0.0..=1.0")]
-fn change_threshold_above_one() {
-    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0)).change_threshold(1.5);
+#[should_panic(expected = "slack must be in 0.0..=1.0")]
+fn slack_above_one() {
+    Input::new(0, 4095).slack(1.5);
 }
 
 #[test]
 #[should_panic(expected = "snap zone target must be in the output range")]
 fn snap_zone_target_above_the_range() {
-    Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
+    Output::f32(-60.0, 6.0)
         .snap_zones(const { &[SnapZone::new(0.0, 1.0), SnapZone::new(6.1, 1.0)] });
 }
 
 #[test]
 #[should_panic(expected = "snap zone target must be in the output range")]
 fn snap_zone_target_below_the_range() {
-    Config::new(Input::new(0, 4095), Output::i16(-100, 100))
-        .snap_zones(const { &[SnapZone::new(-101, 1)] });
+    Output::i16(-100, 100).snap_zones(const { &[SnapZone::new(-101, 1)] });
 }
 
 #[test]
 #[should_panic(expected = "snap zone target must be in the output range")]
 fn snap_zone_target_nan() {
-    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
-        .snap_zones(const { &[SnapZone::new(f32::NAN, 0.1)] });
+    Output::f32(0.0, 1.0).snap_zones(const { &[SnapZone::new(f32::NAN, 0.1)] });
 }
 
 #[test]
 #[should_panic(expected = "snap zone margin must be 0 or more")]
 fn snap_zone_margin_negative() {
-    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
-        .snap_zones(const { &[SnapZone::new(0.5, -0.1)] });
+    Output::f32(0.0, 1.0).snap_zones(const { &[SnapZone::new(0.5, -0.1)] });
 }
 
 #[test]
 #[should_panic(expected = "snap zone margin must be 0 or more")]
 fn snap_zone_margin_nan() {
-    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
-        .snap_zones(const { &[SnapZone::new(0.5, f32::NAN)] });
+    Output::f32(0.0, 1.0).snap_zones(const { &[SnapZone::new(0.5, f32::NAN)] });
 }
 
 #[test]
 fn snap_zone_targets_at_both_ends_are_allowed() {
-    Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
+    Output::f32(-60.0, 6.0)
         .snap_zones(const { &[SnapZone::new(-60.0, 1.0), SnapZone::new(6.0, 1.0)] });
-    Config::new(Input::new(0, 4095), Output::i32(i32::MIN, i32::MAX))
+    Output::i32(i32::MIN, i32::MAX)
         .snap_zones(const { &[SnapZone::new(i32::MIN, 1), SnapZone::new(i32::MAX, 1)] });
 }
 

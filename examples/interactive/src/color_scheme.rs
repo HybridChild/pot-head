@@ -7,7 +7,7 @@ pub struct ColorScheme {
     /// The processed indicator while the pot holds its output and waits for a grab.
     pub held_indicator_color: Color,
     pub physical_indicator_color: Color,
-    pub threshold_color: Color,
+    pub slack_color: Color,
     pub snap_zone_color: Color,
 }
 
@@ -18,7 +18,7 @@ impl ColorScheme {
             processed_indicator_color: self.processed_indicator_color,
             held_indicator_color: self.held_indicator_color,
             physical_indicator_color: self.physical_indicator_color,
-            threshold_color: dim_color(self.threshold_color),
+            slack_color: dim_color(self.slack_color),
             snap_zone_color: dim_color(self.snap_zone_color),
         }
     }

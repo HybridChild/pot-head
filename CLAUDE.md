@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values, with an optional response curve, change threshold, snap zones and grabbing. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
+**pot-head** is a `no_std` Rust library that turns raw potentiometer ADC readings into clean output values, with optional slack, response curve, snap zones and grabbing. It is a pure transformation with a bounded cost per call, for embedded targets with and without an FPU.
 
 ## Where Things Are Explained
 
@@ -23,8 +23,8 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
 - The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
 - The pipeline order is fixed, as DESIGN.md draws it. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only normalize sees the reading and only denormalize converts that fraction to a `TOut`. Snap zones and grabbing come after denormalize and work in output units. Only an `f32` output uses floating point, in denormalize, snap zones, grabbing and the check for a changed output.
-- The change threshold is in that normalized space. Snap-zone targets and margins are `TOut`s, like the held output, and a target comes out exactly as configured.
-- The configuration is built by `const fn`s that convert the change threshold to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
+- The slack is in that normalized space. Snap-zone targets and margins are `TOut`s, like the held output, and a target comes out exactly as configured.
+- The configuration is built by `const fn`s that convert the slack to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
 - `process()` allocates nothing, and its cost is bounded by the number of snap zones in the configuration.
 - The crate does not smooth the signal, and `process()` takes no timestamp. A noise filter belongs to the ADC channel, before `process()`.
 
@@ -32,9 +32,10 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 
 FEATURES.md is the reference. The mistakes most easily made:
 
-- Snap zones are in output units, and the change threshold is a fraction of knob travel. `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.6%.
-- A `Config` is built with `Config::new(Input::new(..), Output::f32(..))` and chained methods, never a struct literal; every stage is off until its method is called.
-- The change threshold and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact value uses `tests/common`'s `assert_near`. A snap target, a value from `set_output` and both ends of the range are exact.
+- `slack` is the full width of a band of knob travel, so the output moves when the knob is more than half of it away.
+- `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.6%.
+- A `Config` is built with `Config::new(Input::new(..), Output::f32(..))`, with `slack` chained on the `Input` and `logarithmic` and `snap_zones` on the `Output`, never a struct literal; every stage is off until its method is called.
+- The slack and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact value uses `tests/common`'s `assert_near`. A snap target, a value from `set_output` and both ends of the range are exact.
 - `process()` returns `Some` only when the output changed, so `unwrap()` on it is a bug; `output()` reads the value on any call. A test about a value rather than its reporting uses `tests/common`'s `output_after`.
 - Snap zones are checked in order and the first match wins. Overlaps are allowed. A zone outputs its target.
 - Filter noisy readings before `process()`, with one filter per knob and not one per pot, updated on every reading. Never filter the output.
@@ -77,6 +78,7 @@ The examples under `examples/` and the tools under `tools/` are separate crates.
 
 - "pot" for one potentiometer and the `PotHead` processing it
 - "normalized" for the 0.0–1.0 value inside the pipeline
+- "slack" for the setting, as the full width of the band, and for the stage; "half the slack" for the distance the stage compares with
 - "physical position" for where the knob is, before snap zones and grabbing; "held output" for the value a pot keeps while it waits for a grab
 - "grabbing" for the feature; "grab" for the moment the knob takes control of the parameter; "release" for making the knob let go of a parameter, so it has to grab it again
 - "pot-head" for the project

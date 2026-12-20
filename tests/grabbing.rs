@@ -6,16 +6,20 @@ use pot_head::{Config, Input, Output, OutputType, PotHead, SnapZone};
 
 static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0));
 
-static CONFIG_SNAPPED: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0)).snap_zones(&[SnapZone::new(0.5, 0.05)]);
+static CONFIG_SNAPPED: Config<f32> = Config::new(
+    Input::new(0, 1000),
+    Output::f32(0.0, 1.0).snap_zones(&[SnapZone::new(0.5, 0.05)]),
+);
 
-static CONFIG_BOTTOM_SNAP: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0)).snap_zones(&[SnapZone::new(0.0, 0.02)]);
+static CONFIG_BOTTOM_SNAP: Config<f32> = Config::new(
+    Input::new(0, 1000),
+    Output::f32(0.0, 1.0).snap_zones(&[SnapZone::new(0.0, 0.02)]),
+);
 
 static CONFIG_WIDE: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 200.0));
 
-static CONFIG_THRESHOLD: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0)).change_threshold(0.05);
+static CONFIG_SLACK: Config<f32> =
+    Config::new(Input::new(0, 1000).slack(0.1), Output::f32(0.0, 1.0));
 
 #[test]
 fn new_pot_follows_the_knob_from_its_first_reading() {
@@ -345,10 +349,14 @@ fn a_knob_resting_in_a_snap_zone_at_the_held_output_grabs_when_it_leaves() {
 fn a_snap_zone_between_two_levels_puts_the_knob_on_the_held_output() {
     // No level gives 0 dB exactly on these ranges, and the zone does
     static ZONES: [SnapZone<f32>; 1] = [SnapZone::new(0.0, 1.0)];
-    static RISING: Config<f32> =
-        Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0)).snap_zones(&ZONES);
-    static REVERSED: Config<f32> =
-        Config::new(Input::new(4095, 0), Output::f32(-6.0, 60.0)).snap_zones(&ZONES);
+    static RISING: Config<f32> = Config::new(
+        Input::new(0, 4095),
+        Output::f32(-60.0, 6.0).snap_zones(&ZONES),
+    );
+    static REVERSED: Config<f32> = Config::new(
+        Input::new(4095, 0),
+        Output::f32(-6.0, 60.0).snap_zones(&ZONES),
+    );
 
     for config in [&RISING, &REVERSED] {
         let mut pot = PotHead::new(config);
@@ -366,7 +374,7 @@ fn a_snap_zone_between_two_levels_puts_the_knob_on_the_held_output() {
 
 #[test]
 fn a_knob_that_has_not_moved_since_the_release_grabs_when_it_moves() {
-    for config in [&CONFIG, &CONFIG_THRESHOLD] {
+    for config in [&CONFIG, &CONFIG_SLACK] {
         let mut pot = PotHead::new(config);
         pot.process(500);
         pot.release();
@@ -453,7 +461,7 @@ fn set_output_where_the_knob_rests_keeps_its_side_of_the_next_value() {
 
 #[test]
 fn writing_the_output_back_after_each_reading_keeps_the_knob_in_control() {
-    for config in [&CONFIG, &CONFIG_SNAPPED, &CONFIG_THRESHOLD] {
+    for config in [&CONFIG, &CONFIG_SNAPPED, &CONFIG_SLACK] {
         let mut pot = PotHead::new(config);
         let mut follower = PotHead::new(config);
         for reading in (0..=1000).chain((0..1000).rev()).step_by(7) {
@@ -504,7 +512,7 @@ fn grabs_on_a_crossing_when_set_output_comes_before_every_reading() {
 
     let up = [100, 230, 360, 490, 620].map(|reading| (0.5, reading));
     let down = [900, 770, 640, 510, 380].map(|reading| (0.5, reading));
-    for config in [&CONFIG, &CONFIG_THRESHOLD] {
+    for config in [&CONFIG, &CONFIG_SLACK] {
         assert_grabs_at_the_last(config, &up);
         assert_grabs_at_the_last(config, &down);
     }
@@ -572,21 +580,21 @@ fn assert_resumed_pot_waits(
 
 #[test]
 fn resumed_pot_waits_below_its_value() {
-    for config in [&CONFIG, &CONFIG_THRESHOLD] {
+    for config in [&CONFIG, &CONFIG_SLACK] {
         assert_resumed_pot_waits(config, 700, &[200, 200, 400, 640], 760);
     }
 }
 
 #[test]
 fn resumed_pot_waits_above_its_value() {
-    for config in [&CONFIG, &CONFIG_THRESHOLD] {
+    for config in [&CONFIG, &CONFIG_SLACK] {
         assert_resumed_pot_waits(config, 300, &[800, 800, 600, 360], 240);
     }
 }
 
 #[test]
 fn set_output_on_an_idle_pot_is_enough_to_resume_it() {
-    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+    let mut pot = PotHead::new(&CONFIG_SLACK);
     pot.process(300);
     assert!(!pot.is_waiting_for_grab());
     pot.release();
@@ -600,11 +608,11 @@ fn set_output_on_an_idle_pot_is_enough_to_resume_it() {
 }
 
 #[test]
-fn first_reading_after_set_output_passes_the_change_threshold() {
-    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+fn first_reading_after_set_output_passes_the_slack() {
+    let mut pot = PotHead::new(&CONFIG_SLACK);
     pot.set_output(0.02);
 
-    // 4% is within the threshold of the bottom of the range, and above the held output
+    // 4% is within half the slack of the bottom of the range, and above the held output
     assert_eq!(pot.process(40), None);
     assert_near(pot.physical_position(), 0.04);
     assert!(pot.is_waiting_for_grab());
@@ -618,7 +626,7 @@ fn first_reading_after_set_output_passes_the_change_threshold() {
 
 #[test]
 fn calls_before_the_first_reading_leave_it_the_first() {
-    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+    let mut pot = PotHead::new(&CONFIG_SLACK);
     pot.set_output(0.5);
     pot.release();
     pot.set_output(0.02);
@@ -632,7 +640,7 @@ fn calls_before_the_first_reading_leave_it_the_first() {
 #[test]
 fn a_knob_just_short_of_either_end_waits_for_a_value_stored_there() {
     for (stored, short, end) in [(0.0, 5, 0), (1.0, 995, 1000)] {
-        let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+        let mut pot = PotHead::new(&CONFIG_SLACK);
         pot.set_output(stored);
 
         assert_eq!(pot.process(short), None);
@@ -643,8 +651,8 @@ fn a_knob_just_short_of_either_end_waits_for_a_value_stored_there() {
 }
 
 #[test]
-fn set_output_after_a_reading_keeps_the_change_threshold() {
-    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+fn set_output_after_a_reading_keeps_the_slack() {
+    let mut pot = PotHead::new(&CONFIG_SLACK);
     pot.process(500);
     pot.set_output(0.52);
 
@@ -659,8 +667,8 @@ fn set_output_after_a_reading_keeps_the_change_threshold() {
 }
 
 #[test]
-fn physical_position_moves_only_past_the_change_threshold() {
-    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
+fn physical_position_moves_only_past_the_slack() {
+    let mut pot = PotHead::new(&CONFIG_SLACK);
     pot.set_output(0.7);
 
     pot.process(300);
@@ -681,9 +689,10 @@ fn physical_position_moves_only_past_the_change_threshold() {
 
 #[test]
 fn physical_position_is_after_the_curve() {
-    static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
-        .logarithmic()
-        .change_threshold(0.05);
+    static CONFIG: Config<f32> = Config::new(
+        Input::new(0, 1000).slack(0.1),
+        Output::f32(0.0, 1.0).logarithmic(),
+    );
     let mut pot = PotHead::new(&CONFIG);
     pot.set_output(0.7);
 

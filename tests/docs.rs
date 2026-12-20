@@ -57,13 +57,7 @@ fn every_rust_block_compiles() {
         let blocks = rust_blocks(&fs::read_to_string(root.join(file)).unwrap());
         assert!(!blocks.is_empty(), "no rust blocks in {file}");
         for (line, block) in blocks {
-            // A block that starts with a method call shows one step of building a `Config`.
-            let start = if block.starts_with('.') {
-                "Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))\n"
-            } else {
-                ""
-            };
-            source += &format!("\nfn {name}_line_{line}() {{{VARIABLES}{start}{block}\n;}}\n");
+            source += &format!("\nfn {name}_line_{line}() {{{VARIABLES}{block}\n;}}\n");
         }
     }
 

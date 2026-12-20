@@ -6,15 +6,15 @@ How to use each feature of **pot-head**. For an interactive demo application, se
 
 ## Building a Configuration
 
-A `Config` is built by chaining `const fn`s in a `static`. `Config::new` takes the reading range and the output range and leaves every stage off; each method turns one stage on and checks its own settings.
+A `Config` is the pair of an `Input`, which describes the knob, and an `Output`, which describes the parameter. Both are built by `const fn`s in a `static` and start with every stage off; each method turns one stage on and checks its own settings.
 
 ```rust
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
-static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
-    .logarithmic()
-    .change_threshold(0.005)
-    .snap_zones(&[SnapZone::new(1.0, 0.02)]);
+static VOLUME: Config<f32> = Config::new(
+    Input::new(0, 4095).slack(0.01),
+    Output::f32(0.0, 1.0).logarithmic().snap_zones(&[SnapZone::new(1.0, 0.02)]),
+);
 
 let mut pot = PotHead::new(&VOLUME);
 if let Some(level) = pot.process(adc_value) {
@@ -22,11 +22,11 @@ if let Some(level) = pot.process(adc_value) {
 }
 ```
 
-| Method | Stage |
-|--------|-------|
-| `logarithmic()` | Logarithmic response curve |
-| `change_threshold(threshold)` | Minimum knob movement that moves the output |
-| `snap_zones(zones)` | Exact values the output snaps to |
+| Method | Stage | Unit |
+|--------|-------|------|
+| `Input::slack(slack)` | Knob movement that leaves the output still | Fraction of knob travel |
+| `Output::logarithmic()` | Logarithmic response curve | |
+| `Output::snap_zones(zones)` | Exact values the output snaps to | Output units |
 
 [Grabbing](#grabbing) has no method here: calling `release()` or `set_output()` on the pot starts it.
 
@@ -35,13 +35,21 @@ if let Some(level) = pot.process(adc_value) {
 **pot-head** keeps the configuration in flash and only the runtime state in RAM. Any number of pots can share one configuration:
 
 ```rust
-static CHANNEL: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
-    .change_threshold(0.01);
+static CHANNEL: Config<f32> = Config::new(Input::new(0, 4095).slack(0.02), Output::f32(0.0, 1.0));
 
 let mut pots = [const { PotHead::new(&CHANNEL) }; 8];
 ```
 
 `PotHead::new` is a `const fn` and cannot fail, so a pot can live in a `static` too. `PotHead` is `Clone` but not `Copy`, so an array of pots needs the `const` block, and a pot in one is used in place or through a `&mut`.
+
+Parameters controlled by the same knob can share its `Input`:
+
+```rust
+const KNOB: Input = Input::new(0, 4095).slack(0.02);
+
+static GAIN: Config<f32> = Config::new(KNOB, Output::f32(0.0, 1.0).logarithmic());
+static PAN: Config<u8> = Config::new(KNOB, Output::u8(0, 127));
+```
 
 A configuration built at run time outside a `static` must still be borrowed for `'static`, for example from a cell initialized once at startup.
 
@@ -61,8 +69,8 @@ error[E0080]: evaluation panicked: min must be below max
 |------|------------|
 | `min ≠ max`, and the two at most 65535 apart | `Input::new` |
 | `min < max`; for `f32`, both ends and their difference finite | `Output::*` |
-| `threshold` in 0.0–1.0 | `change_threshold` |
-| `target` in the `Output` range, `margin` 0 or more | `snap_zones` |
+| `slack` in 0.0–1.0 | `Input::slack` |
+| `target` in the `Output` range, `margin` 0 or more | `Output::snap_zones` |
 
 ## Input and Output Types
 
@@ -86,7 +94,7 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - An `Input` with `min` above `max` reverses the pot, as in `Input::new(4095, 0)` for one whose readings fall as the knob turns up. The response curve keeps its shape. An `Output` range always rises.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs floating point only on a call in which the knob moved past the change threshold, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output. `set_output` costs about the same on a pot that has processed a reading since its last release.
+- An `f32` output costs floating point only on a call in which the knob moved past the slack, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output. `set_output` costs about the same on a pot that has processed a reading since its last release.
 
 ## Reading the Output
 
@@ -99,14 +107,14 @@ if let Some(level) = pot.process(adc_value) {
 ```
 
 - A new pot's first reading always returns `Some`, even when the output is the bottom of the range.
-- The change threshold and a pot waiting for a grab hold the output, and a held output returns `None`.
+- The slack and a pot waiting for a grab hold the output, and a held output returns `None`.
 - Outputs are compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps.
 - A value passed to `set_output` is the output at once: `output()` returns it, clamped to the `Output` range, and `process()` does not report it.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
 
 ## Fixed-Point Pipeline
 
-Between normalize and denormalize the value is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels. The change threshold is given as an `f32` fraction and converted to that form when the `static` is built, so `0.07` means the nearest of those levels.
+Between normalize and denormalize the value is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels. The slack is given as an `f32` fraction and converted to that form when the `static` is built, with half of it rounded to the nearest of those levels.
 
 - Readings round to the nearest level, so a 12-bit ADC keeps every step and a 16-bit ADC loses its lowest bit.
 - A snap zone's target and a value passed to `set_output` are in output units and never converted, so `output()` returns them exactly.
@@ -125,7 +133,7 @@ Transform normalized input through different response characteristics.
 Audio taper, for an output that is a linear quantity but is perceived logarithmically, such as a gain from 0.0 to 1.0:
 
 ```rust
-.logarithmic()
+Output::f32(0.0, 1.0).logarithmic()
 ```
 
 Half travel gives a gain of 0.18, which is −15 dB.
@@ -140,7 +148,7 @@ The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table built at 
 
 1. Use the ADC's hardware oversampling where it has it.
 2. Otherwise filter each ADC channel, with one filter per knob and not one per parameter. Update it on every reading, whichever pot is active, so it always holds the knob's current position.
-3. Set `change_threshold` above what noise remains, peak to peak, as a fraction of the `Input` range. The same threshold works with either response curve.
+3. Set the [slack](#slack) above twice what noise remains, peak to peak. The same slack works with either response curve.
 4. Never filter the output: a filter turns each held step back into a ramp.
 
 An exponential moving average needs no floating point:
@@ -177,19 +185,19 @@ loop {
 - It settles on exactly the reading for every 12-bit value, so a filtered pot still reaches both ends of its range.
 - It returns ADC counts, so it adds no resolution beyond the ADC's own.
 
-## Change Threshold
+## Slack
 
-Hold the output still until the knob moves by more than a set amount:
+Hold the output still while the knob moves by less than a set amount:
 
 ```rust
-.change_threshold(0.05)
+Input::new(0, 4095).slack(0.1)
 ```
 
-The threshold is a fraction of knob travel, meaning of the `Input` range, and applies before the curve: the output moves only when the knob is more than the threshold away from where it last moved the output. Through the logarithmic curve the same threshold therefore gives fine output steps at the bottom and coarse ones at the top: 0.01 is about 0.16% of the output range at the bottom and 3% at the top. It is off by default, and a threshold of 0.0 passes every change through.
+The slack is the width of a band centered on where the knob last moved the output, as a fraction of the `Input` range. The output moves again when the knob leaves the band, which is when it is more than half the slack away. The slack applies before the curve, so through the logarithmic one the same slack gives fine output steps at the bottom and coarse ones at the top: with a slack of 0.02, about 0.16% of the output range at the bottom and 3% at the top. It is off by default, and a slack of 0.0 passes every change through.
 
 A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it.
 
-The two ends of the range always pass too, so a slow turn reaches the exact `min` and `max` of the `Output` without snap zones there. The reading has to reach the end of the `Input` range, so for a knob that stops short of it, narrow that range or add a snap zone. Leaving an end takes a change above the threshold like any other, so noise at an end is held.
+The two ends of the range always pass too, so a slow turn reaches the exact `min` and `max` of the `Output` without snap zones there. The reading has to reach the end of the `Input` range, so for a knob that stops short of it, narrow that range or add a snap zone. Leaving an end takes a change above half the slack like any other, so noise at an end is held.
 
 To use a pot as a switch, compare `output()` with two levels, one to turn on and a lower one to turn off, further apart than the noise so that it does not chatter:
 
@@ -200,17 +208,21 @@ on = if on { pot.output() > 0.4 } else { pot.output() >= 0.6 };
 
 ## Snap Zones
 
-A zone covers `target ± margin` and outputs exactly `target` anywhere inside it. Both are in output units, not fractions of knob travel as the change threshold is:
+A zone covers `target ± margin` and outputs exactly `target` anywhere inside it:
 
 ```rust
-static VOLUME_DB: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
-    .snap_zones(&[
+static VOLUME_DB: Config<f32> = Config::new(
+    Input::new(0, 4095),
+    Output::f32(-60.0, 6.0).snap_zones(&[
         SnapZone::new(0.0, 1.0),    // -1 to 1 dB outputs 0 dB
         SnapZone::new(-60.0, 2.0),  // Up to -58 dB outputs -60 dB
-    ]);
+    ]),
+);
 
-static PAN: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127))
-    .snap_zones(&[SnapZone::new(64, 2)]);  // 62 to 66 outputs 64
+static PAN: Config<u8> = Config::new(
+    Input::new(0, 4095),
+    Output::u8(0, 127).snap_zones(&[SnapZone::new(64, 2)]),  // 62 to 66 outputs 64
+);
 ```
 
 - Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
@@ -219,21 +231,21 @@ static PAN: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127))
 - Changing the `Output` range leaves a zone at its value, but changes how much of the knob's travel it covers.
 - On an integer output a zone sees the rounded value.
 
-### Zone Width and the Change Threshold
+### Zone Width and the Slack
 
-With a change threshold, make each zone wide enough that a knob resting on the target always snaps. The threshold can hold the output from a position up to one threshold away from the knob, and if that position is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
+With a slack, make each zone wide enough that a knob resting on the target always snaps. The output can be held from a position up to half the slack away from the knob, and if that position is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
 
-The change threshold is a fraction and the margin is in output units, so multiply by the span of the `Output` range, `max - min`:
+Multiply by the span of the `Output` range, `max - min`, to get the margin in output units:
 
 | Curve | Zone `margin`, more than |
 |-------|--------------------------|
-| Linear | 1 × the change threshold × the span |
-| Logarithmic | 3.2 × the change threshold × the span |
+| Linear | 0.5 × the slack × the span |
+| Logarithmic | 1.6 × the slack × the span |
 
-- A change threshold of 0.01 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a logarithmic pot from 0.0 to 1.0 it takes margins above 0.032.
+- A slack of 0.02 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a logarithmic pot from 0.0 to 1.0 it takes margins above 0.032.
 - Leave some room above the minimum: rounding to the pipeline's levels can put the held position 1/32768 of the range further away.
-- The logarithmic factor is the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 1.8 halfway up the output range and 0.5 a tenth of the way up.
-- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the change threshold. For a knob that stops short of the end, add the shortfall to the change threshold before multiplying: one that stops 0.005 short with a change threshold of 0.01 needs 0.015 × the span on a linear pot and 0.048 × the span on a logarithmic one.
+- The logarithmic factor is half the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 0.9 halfway up the output range and 0.25 a tenth of the way up.
+- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack before multiplying: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.048 × the span on a logarithmic one.
 
 ## Grabbing
 

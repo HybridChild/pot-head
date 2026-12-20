@@ -6,10 +6,12 @@ use pot_head::*;
 
 // Static ROM configuration
 // Exercises all major code paths to prevent dead code elimination. Neither the bottom of the output range nor the snap zone's target is 0.0, which would let LLVM drop a soft-float add or subtract.
-static CONFIG: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
-    .logarithmic()
-    .change_threshold(0.01)
-    .snap_zones(&[SnapZone::new(-27.0, 1.32)]);
+static CONFIG: Config<f32> = Config::new(
+    Input::new(0, 4095).slack(0.02),
+    Output::f32(-60.0, 6.0)
+        .logarithmic()
+        .snap_zones(&[SnapZone::new(-27.0, 1.32)]),
+);
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
