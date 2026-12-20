@@ -69,10 +69,9 @@ static REVERSED_POT_CONFIG: Config<f32> = Config::new(
     Output::f32(REVERSED.0, REVERSED.1),
 );
 
-const DECIBELS: (f32, f32) = (-60.0, 0.0);
 static LOG_POT_CONFIG: Config<f32> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32),
-    Output::f32(DECIBELS.0, DECIBELS.1),
+    Output::f32(UNIT.0, UNIT.1),
 )
 .logarithmic();
 
@@ -130,7 +129,7 @@ pub const LOG_POT: PotSpec<f32> = PotSpec {
     label: "Log Pot (Audio Taper)",
     config: &LOG_POT_CONFIG,
     input_range: INPUT,
-    output_range: DECIBELS,
+    output_range: UNIT,
     change_threshold: None,
     zones: &[],
     color_scheme: DEFAULT_COLOR_SCHEME,

@@ -66,14 +66,14 @@ use pot_head::{Config, Input, Output, PotHead, SnapZone};
 // Define static configuration (stored in flash); a broken setting is a compile error
 static VOLUME_CONFIG: Config<f32> = Config::new(
     Input::new(0, 4095),       // 12-bit ADC
-    Output::f32(-60.0, 0.0),   // -60dB to 0dB (silence to unity gain)
+    Output::f32(0.0, 1.0),     // Gain, from silence to unity
 )
 .logarithmic()
 .change_threshold(0.01)        // 1% of knob travel
-// Snap zones act on the normalized 0.0-1.0 curve output, not on the dB value
+// Snap zones act on the normalized 0.0-1.0 curve output, not on knob travel
 .snap_zones(&[
-    SnapZone::new(0.0, 0.02),  // 0.00-0.02 snaps to -60dB
-    SnapZone::new(1.0, 0.02),  // 0.98-1.00 snaps to 0dB
+    SnapZone::new(0.0, 0.002), // 0.000-0.002 snaps to silence
+    SnapZone::new(1.0, 0.02),  // 0.98-1.00 snaps to unity gain
 ])
 .grabbing();
 
@@ -84,8 +84,8 @@ let mut volume_pot = PotHead::new(&VOLUME_CONFIG);
 loop {
     let adc_value: u16 = read_adc(); // Your hardware-specific ADC read
     // `Some` only when the output changed
-    if let Some(volume_db) = volume_pot.process(adc_value) {
-        set_audio_volume(volume_db); // Your application logic
+    if let Some(gain) = volume_pot.process(adc_value) {
+        set_audio_gain(gain); // Your application logic
     }
 }
 ```
