@@ -158,11 +158,11 @@ fn release_holds_the_output() {
     assert_near(pot.output(), 0.4); // Held at the last position
     assert_near(pot.physical_position(), 0.4);
 
-    // Pot still rests on 40%, which grabs it without moving the output
+    // Pot still rests on 40%, and grabs when it moves
     assert_near(output_after(&mut pot, 400), 0.4);
-
-    assert!(!pot.is_waiting_for_grab());
+    assert!(pot.is_waiting_for_grab());
     assert_near(output_after(&mut pot, 600), 0.6);
+    assert!(!pot.is_waiting_for_grab());
 }
 
 #[test]
@@ -242,13 +242,18 @@ fn getters_use_output_space() {
 }
 
 #[test]
-fn grabs_pot_resting_at_the_bottom_of_the_range() {
-    let mut pot = PotHead::new(&CONFIG);
-    pot.set_output(0.0);
+fn a_knob_resting_at_an_end_of_the_range_grabs_when_it_leaves() {
+    for (value, end, off) in [(0.0, 0, 1), (1.0, 1000, 999)] {
+        let mut pot = PotHead::new(&CONFIG);
+        pot.set_output(value);
 
-    assert_eq!(output_after(&mut pot, 0), 0.0);
-    assert!(!pot.is_waiting_for_grab());
-    assert_eq!(output_after(&mut pot, 0), 0.0);
+        for _ in 0..2 {
+            assert_eq!(pot.process(end), None);
+            assert!(pot.is_waiting_for_grab());
+        }
+        assert!(pot.process(off).is_some());
+        assert!(!pot.is_waiting_for_grab());
+    }
 }
 
 #[test]
@@ -263,17 +268,20 @@ fn grabs_pot_swept_up_from_the_bottom_of_the_range() {
 }
 
 #[test]
-fn grabs_pot_resting_at_set_output() {
-    let mut pot = PotHead::new(&CONFIG);
+fn a_knob_that_starts_on_the_value_grabs_when_it_moves_either_way() {
+    for (reading, output) in [(600, 0.6), (400, 0.4)] {
+        let mut pot = PotHead::new(&CONFIG);
+        pot.set_output(0.5);
 
-    pot.set_output(0.5);
-    assert_near(output_after(&mut pot, 500), 0.5);
-    assert!(!pot.is_waiting_for_grab());
-    assert_near(output_after(&mut pot, 600), 0.6);
+        assert_eq!(pot.process(500), None);
+        assert!(pot.is_waiting_for_grab());
+        assert_near(output_after(&mut pot, reading), output);
+        assert!(!pot.is_waiting_for_grab());
+    }
 }
 
 #[test]
-fn grabs_pot_at_any_reading_that_shows_the_held_output() {
+fn any_reading_that_shows_the_held_output_is_on_it() {
     static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
 
     for reading in 0..=4095 {
@@ -281,8 +289,13 @@ fn grabs_pot_at_any_reading_that_shows_the_held_output() {
         let mut pot = PotHead::new(&MIDI);
         pot.set_output(shown);
 
-        assert_eq!(output_after(&mut pot, reading), shown);
-        assert!(!pot.is_waiting_for_grab(), "not grabbed at {reading}");
+        assert_eq!(pot.process(reading), None);
+        assert!(pot.is_waiting_for_grab(), "grabbed at {reading}");
+
+        // The end of the range further away shows another value
+        let end = if reading < 2048 { 4095 } else { 0 };
+        assert!(pot.process(end).is_some(), "not grabbed from {reading}");
+        assert!(!pot.is_waiting_for_grab());
     }
 }
 
@@ -309,23 +322,27 @@ fn grabs_pot_whose_readings_stop_short_of_the_end() {
 
     // This ADC never reads below 8
     assert_eq!(output_after(&mut pot, 8), 0);
-    assert!(!pot.is_waiting_for_grab());
+    assert!(pot.is_waiting_for_grab());
     assert_eq!(output_after(&mut pot, 2048), 64);
+    assert!(!pot.is_waiting_for_grab());
 }
 
 #[test]
-fn grabs_pot_resting_in_snap_zone_at_the_held_output() {
+fn a_knob_resting_in_a_snap_zone_at_the_held_output_grabs_when_it_leaves() {
     let mut pot = PotHead::new(&CONFIG_BOTTOM_SNAP);
     pot.set_output(0.0);
 
-    // 1% snaps to 0.0, the held output
-    assert_eq!(output_after(&mut pot, 10), 0.0);
-    assert!(!pot.is_waiting_for_grab());
+    // 1% and 1.5% snap to 0.0, the held output
+    for reading in [10, 15] {
+        assert_eq!(output_after(&mut pot, reading), 0.0);
+        assert!(pot.is_waiting_for_grab());
+    }
     assert_near(output_after(&mut pot, 500), 0.5);
+    assert!(!pot.is_waiting_for_grab());
 }
 
 #[test]
-fn grabs_pot_resting_in_a_snap_zone_between_two_levels() {
+fn a_snap_zone_between_two_levels_puts_the_knob_on_the_held_output() {
     // No level gives 0 dB exactly on these ranges, and the zone does
     static ZONES: [SnapZone<f32>; 1] = [SnapZone::new(0.0, 1.0)];
     static RISING: Config<f32> =
@@ -339,21 +356,25 @@ fn grabs_pot_resting_in_a_snap_zone_between_two_levels() {
 
         assert_eq!(pot.process(3700), None, "the held output is the target");
         assert_ne!(pot.physical_position(), 0.0);
-        assert!(!pot.is_waiting_for_grab());
+        assert!(pot.is_waiting_for_grab());
         assert_eq!(pot.output(), 0.0);
+
+        assert!(pot.process(2048).is_some());
+        assert!(!pot.is_waiting_for_grab());
     }
 }
 
 #[test]
-fn release_lets_a_knob_that_has_not_moved_grab() {
+fn a_knob_that_has_not_moved_since_the_release_grabs_when_it_moves() {
     for config in [&CONFIG, &CONFIG_THRESHOLD] {
         let mut pot = PotHead::new(config);
         pot.process(500);
         pot.release();
 
         assert_eq!(pot.process(500), None);
-        assert!(!pot.is_waiting_for_grab());
+        assert!(pot.is_waiting_for_grab());
         assert_near(output_after(&mut pot, 600), 0.6);
+        assert!(!pot.is_waiting_for_grab());
     }
 }
 
@@ -384,7 +405,7 @@ fn set_output_on_a_grabbed_pot_grabs_on_the_next_reading_that_crosses() {
 }
 
 #[test]
-fn set_output_where_the_knob_rests_lets_it_grab_without_moving() {
+fn set_output_where_the_knob_rests_lets_it_grab_when_it_moves() {
     let mut pot = PotHead::new(&CONFIG);
     pot.process(700);
 
@@ -392,7 +413,55 @@ fn set_output_where_the_knob_rests_lets_it_grab_without_moving() {
     pot.set_output(pot.output());
     assert!(pot.is_waiting_for_grab());
     assert_eq!(pot.process(700), None);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 710), 0.71);
     assert!(!pot.is_waiting_for_grab());
+}
+
+#[test]
+fn a_value_that_sweeps_past_an_untouched_knob_is_not_grabbed() {
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
+
+    let up: [u8; 31] = core::array::from_fn(|i| 50 + i as u8);
+    let down: [u8; 31] = core::array::from_fn(|i| 80 - i as u8);
+    for sweep in [up, down] {
+        let mut pot = PotHead::new(&MIDI);
+        pot.process(2060);
+        assert_eq!(pot.output(), 64);
+
+        for value in sweep {
+            pot.set_output(value);
+            assert_eq!(pot.process(2060), None);
+            assert!(pot.is_waiting_for_grab(), "grabbed at {value}");
+            assert_eq!(pot.output(), value);
+        }
+    }
+}
+
+#[test]
+fn set_output_where_the_knob_rests_keeps_its_side_of_the_next_value() {
+    for (value, crossing) in [(0.7, 800), (0.3, 200)] {
+        let mut pot = PotHead::new(&CONFIG);
+        pot.process(500);
+        pot.set_output(0.5);
+        pot.set_output(value);
+
+        assert_near(output_after(&mut pot, crossing), crossing as f32 / 1000.0);
+        assert!(!pot.is_waiting_for_grab());
+    }
+}
+
+#[test]
+fn writing_the_output_back_after_each_reading_keeps_the_knob_in_control() {
+    for config in [&CONFIG, &CONFIG_SNAPPED, &CONFIG_THRESHOLD] {
+        let mut pot = PotHead::new(config);
+        let mut follower = PotHead::new(config);
+        for reading in (0..=1000).chain((0..1000).rev()).step_by(7) {
+            assert_eq!(pot.process(reading), follower.process(reading));
+            assert_eq!(pot.output(), follower.output(), "at {reading}");
+            pot.set_output(pot.output());
+        }
+    }
 }
 
 #[test]

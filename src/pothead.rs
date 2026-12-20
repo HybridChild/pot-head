@@ -45,14 +45,25 @@ impl<TOut: OutputType> PotHead<TOut> {
         {
             self.state.position = normalized;
         } else if self.state.grab != Grab::Released {
-            // The same position gives the same output, unless a call since the last reading lets the knob grab where it rests.
+            // The same position gives the same output and the same side of a held one. After a release the side is unknown, so this reading has to record it.
             return None;
         }
 
-        let output = self.apply_grabbing(self.snapped_position());
+        let knob = self.snapped_position();
+        self.state.grab = match self.state.grab {
+            Grab::New | Grab::Grabbed => Grab::Grabbed,
+            last => {
+                let side = Grab::side(knob, self.state.output);
+                if side == last || matches!(last, Grab::Preset | Grab::Released) {
+                    self.state.grab = side;
+                    return None;
+                }
+                Grab::Grabbed
+            }
+        };
 
-        let previous = core::mem::replace(&mut self.state.output, output);
-        (new || output != previous).then_some(output)
+        let previous = core::mem::replace(&mut self.state.output, knob);
+        (new || knob != previous).then_some(knob)
     }
 
     /// The pot's current output: what the last [`process`](Self::process) call produced, whether or not it reported a change.
@@ -76,32 +87,6 @@ impl<TOut: OutputType> PotHead<TOut> {
             .map_or(value, |zone| zone.target)
     }
 
-    /// While the knob has yet to grab the parameter, holds the last output. Returns `value` from the call in which it grabs the parameter, which on a new pot is the first.
-    fn apply_grabbing(&mut self, value: TOut) -> TOut {
-        if matches!(self.state.grab, Grab::New | Grab::Grabbed) {
-            self.state.grab = Grab::Grabbed;
-            return value;
-        }
-
-        let held_output = self.state.output;
-        // Resting on the value grabs too: a pot that starts on it may never cross it.
-        let resting = value == held_output;
-        let below = value < held_output;
-        self.state.grab = match self.state.grab {
-            _ if resting => Grab::Grabbed,
-            Grab::Below if !below => Grab::Grabbed,
-            Grab::Above if below => Grab::Grabbed,
-            _ if below => Grab::Below,
-            _ => Grab::Above,
-        };
-
-        if self.state.grab == Grab::Grabbed {
-            value
-        } else {
-            held_output
-        }
-    }
-
     /// Where the knob is, in the same output space as [`output`](Self::output): the value after the change threshold and the curve, before snap zones and grabbing.
     ///
     /// For a display that shows the knob beside the held output while the pot waits for a grab.
@@ -123,7 +108,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// `value` is clamped to the `Output` range, and `output()` returns it exactly. NaN sets the `min` the range was built with.
     ///
-    /// The pot holds `value` until the knob grabs it, by crossing it from either side or resting on it. The last reading tells which side of `value` the knob is on, so the next one can already cross it, also when automation calls this before every `process()`.
+    /// The pot holds `value` until the knob grabs it, by reaching or crossing it from either side, or by moving off it if the knob is on it already. The last reading tells where the knob is relative to `value`, so the next one can already grab it, also when automation calls this before every `process()`.
     ///
     /// This is all a preset load needs, on the active pot and on idle ones. An idle pot's last reading is out of date, so it must have been [released](Self::release) when the knob was switched away from it: otherwise its parameter can jump to the knob. Where one knob controls several parameters, call this on each idle pot at startup too, with the parameter's initial value. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
     ///
@@ -134,24 +119,17 @@ impl<TOut: OutputType> PotHead<TOut> {
         self.state.grab = match self.state.grab {
             Grab::New | Grab::Preset => Grab::Preset,
             Grab::Released => Grab::Released,
-            Grab::Below | Grab::Above | Grab::Grabbed => {
-                let knob = self.snapped_position();
-                if knob == value {
-                    Grab::Released
-                } else if knob < value {
-                    Grab::Below
-                } else {
-                    Grab::Above
-                }
+            Grab::Below | Grab::On | Grab::Above | Grab::Grabbed => {
+                Grab::side(self.snapped_position(), value)
             }
         };
     }
 
-    /// Release the parameter from the knob, so the knob must reach its value again to grab it.
+    /// Release the parameter from the knob, so the knob must reach its value again, or move off it, to grab it.
     ///
     /// Always call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from, or by `set_output` at startup. The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
     ///
-    /// It also makes the pot forget where the knob is relative to that value, because the knob moves on while it controls another parameter. The pot's next reading tells it again.
+    /// It also makes the pot forget where the knob is relative to that value, because the knob moves on while it controls another parameter. The pot's next reading tells it again, and does not grab.
     ///
     /// A new pot, with neither a reading nor a `set_output` value, has no value to hold, so this does nothing.
     pub fn release(&mut self) {
@@ -190,19 +168,36 @@ impl<TOut: OutputType> State<TOut> {
     }
 }
 
-/// Whether the knob has grabbed the parameter. While it has not, this records the side of the held output the knob is on, which is enough to detect a crossing because only `set_output` changes the held output, and it records the side anew.
+/// Whether the knob has grabbed the parameter. While it has not, this records where the knob is relative to the held output: below it, on it or above it. The knob grabs when a reading puts it on another side than the last one did. One side is enough to remember, because only `set_output` changes the held output, and it records the side anew.
+///
+/// Never nest the sides, as in `Waiting(Ordering)`: matching it takes about 180 bytes more flash on thumbv6m.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Grab {
     /// No reading and no `set_output` yet, so there is no value to hold: the first reading grabs.
     New,
-    /// An output from `set_output` but no reading yet, so the knob's position is unknown as well as its side.
+    /// An output from `set_output` but no reading yet, so the knob's position is unknown as well as its side. The next reading records both.
     Preset,
-    /// The knob's side is unknown, because there is no reading since the release, or it has none, because `set_output` was given the value the knob rests on. The next reading can grab without moving.
+    /// No reading since the release, so the knob's side is unknown. The next reading records it.
     Released,
     /// The last reading gave a value below the held output.
     Below,
+    /// The last reading gave the held output itself.
+    On,
     /// The last reading gave a value above the held output.
     Above,
     /// The knob controls the parameter.
     Grabbed,
+}
+
+impl Grab {
+    /// The side of the held output that a knob giving `knob` is on.
+    fn side<TOut: OutputType>(knob: TOut, held: TOut) -> Self {
+        if knob == held {
+            Self::On
+        } else if knob < held {
+            Self::Below
+        } else {
+            Self::Above
+        }
+    }
 }

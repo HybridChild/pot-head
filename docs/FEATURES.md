@@ -237,7 +237,7 @@ The change threshold is a fraction and the margin is in output units, so multipl
 
 ## Grabbing
 
-Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. After `set_output()` or `release()`, the pot holds its output until the knob grabs it, by crossing that value from either side or resting on it. Other products call this pickup or soft takeover.
+Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. After `set_output()` or `release()`, the pot holds its output until the knob grabs it, by reaching or crossing that value from either side, or by moving off it if the knob is on it already. Other products call this pickup or soft takeover.
 
 ```rust
 pot.set_output(0.7);  // Hold 70% until the knob reaches it
@@ -251,12 +251,12 @@ Scenario B: Held = 30%, Physical = 80% (above)
 User moves pot downward → grabs at 30% ✓
 
 Scenario C: Held = 0%, Physical = 0% (on it)
-Grabs on the first reading ✓
+User moves pot upward → grabs as it leaves 0% ✓
 ```
 
 A new pot follows the knob from its first reading, until `release()` or `set_output()` is called. Before that reading it has no value to hold, so `release()` has no effect on it. To start from a stored value instead, call `set_output` with it before the first `process()`.
 
-The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to be equal, as they are for a snap zone's target, either end of the range and a value the knob itself gave. Any other value, such as 0.7, usually lies between two of the pipeline's levels, and the knob grabs it by crossing it. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
+The knob is on the held output when both give the same output. With an integer output, any reading that shows the value is on it. With an `f32` output the two have to be equal, as they are for a snap zone's target, either end of the range and a value the knob itself gave. Any other value, such as 0.7, usually lies between two of the pipeline's levels, and the knob grabs it by crossing it. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
 
 ### Switching Active Parameters
 
@@ -302,11 +302,13 @@ for (pot, &value) in pots.iter_mut().zip(preset.iter()) {
 }
 ```
 
-`set_output` keeps track of which side of the value the knob is on, so automation can call it before every `process()`, and the knob still grabs the parameter when it crosses the value. Stop the automation when `is_waiting_for_grab()` returns `false` after a `process()`, because the next `set_output` takes the parameter from the knob again. `process()` returning `Some` is not enough to go by: a knob that grabs the parameter by resting on its value does not change the output.
+`set_output` keeps track of whether the knob is below the value, on it or above it, so automation can call it before every `process()`, and the knob still grabs the parameter when it crosses the value. A value that sweeps past a knob nobody touches is not grabbed. Stop the automation when `is_waiting_for_grab()` returns `false` after a `process()`, because the next `set_output` takes the parameter from the knob again. `process()` returning `Some` is not enough to go by: a knob that arrives exactly on the value grabs the parameter without changing the output.
+
+An application that writes the pot's own output back with `set_output` has to do it before the next `process()`. The knob is then on the value and grabs it again as it turns on. An echo that arrives later holds an old value, and the knob has to come back to it.
 
 ### UI Support
 
-Query the physical position while the pot waits for a grab, for a dual-state display. Both values are in output units, like `process()` returns and `set_output` takes:
+Query the physical position while the pot waits for a grab, for a dual-state display. `is_waiting_for_grab()` stays `true` while the knob rests on the held output, until it moves. Both values are in output units, like `process()` returns and `set_output` takes:
 
 ```rust
 pot.process(raw_adc);
