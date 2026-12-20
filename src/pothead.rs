@@ -120,11 +120,11 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// `value` is clamped to the `Output` range, and `output()` returns it exactly. NaN sets its `min`.
     ///
-    /// The pot holds `value` until the knob grabs it, by reaching or crossing it from either side, or by moving off it if the knob is on it already. The last reading tells where the knob is relative to `value`, so the next one can already grab it, also when automation calls this before every `process()`.
-    ///
-    /// This is all a preset load needs, on the active pot and on idle ones. An idle pot's last reading is out of date, so it must have been [released](Self::release) when the knob was switched away from it: otherwise its parameter can jump to the knob. Where one knob controls several parameters, call this on each idle pot at startup too, with the parameter's initial value. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
+    /// The pot holds `value` until the knob grabs it, by reaching or crossing it from either side, or by moving off it if the knob is on it already. The last reading tells where the knob is relative to `value`, so the next one can already grab it, also when automation calls this before every `process()`. On a released pot, or one with no reading, the next reading tells it instead, and does not grab.
     ///
     /// On a pot that has processed a reading since its last release, this runs the curve, the conversion to `TOut` and the snap zones once, with the floating-point work of an `f32` output.
+    ///
+    /// [FEATURES.md](https://github.com/HybridChild/pot-head/blob/main/docs/FEATURES.md#switching-active-parameters) shows where to call it when one knob controls several parameters.
     pub fn set_output(&mut self, value: TOut) {
         let value = self.config.output.clamp(value);
         self.output = value;
@@ -139,11 +139,13 @@ impl<TOut: OutputType> PotHead<TOut> {
 
     /// Release the parameter from the knob, so the knob must reach its value again, or move off it, to grab it.
     ///
-    /// Always call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from, or by `set_output` at startup. The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
+    /// The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
     ///
     /// It also makes the pot forget where the knob is relative to that value, because the knob moves on while it controls another parameter. The pot's next reading tells it again, and does not grab.
     ///
     /// A new pot, with neither a reading nor a `set_output` value, has no value to hold, so this does nothing.
+    ///
+    /// [FEATURES.md](https://github.com/HybridChild/pot-head/blob/main/docs/FEATURES.md#switching-active-parameters) shows where to call it when one knob controls several parameters.
     pub fn release(&mut self) {
         if self.grab.has_reading() {
             self.grab = Grab::Released;
