@@ -67,17 +67,14 @@ impl<TOut: OutputType> PotHead<TOut> {
         }
 
         let knob = self.snapped_position();
-        self.grab = match self.grab {
-            Grab::New | Grab::Grabbed => Grab::Grabbed,
-            last => {
-                let side = Grab::side(knob, self.output);
-                if side == last || matches!(last, Grab::Preset | Grab::Released) {
-                    self.grab = side;
-                    return None;
-                }
-                Grab::Grabbed
+        if self.is_waiting_for_grab() {
+            let side = Grab::side(knob, self.output);
+            if side == self.grab || matches!(self.grab, Grab::Preset | Grab::Released) {
+                self.grab = side;
+                return None;
             }
-        };
+        }
+        self.grab = Grab::Grabbed;
 
         let previous = core::mem::replace(&mut self.output, knob);
         (new || knob != previous).then_some(knob)
