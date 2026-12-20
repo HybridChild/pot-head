@@ -7,13 +7,15 @@ use crate::fixed::ONE;
 use crate::snap_zones::SnapZone;
 
 pub(crate) mod sealed {
-    use super::Output;
+    use super::{Output, OutputType};
 
     /// Maps Q15 into an output value, and compares output values with snap zones.
     pub trait Scale: 'static + Copy + PartialOrd {
         /// What the output range precomputes for the conversion.
         type Step: Copy + core::fmt::Debug;
-        fn denormalize(n: u16, output: &Output<Self>) -> Self;
+        fn denormalize(n: u16, output: &Output<Self>) -> Self
+        where
+            Self: OutputType;
         /// Whether `self` is in `target ± margin`, for a `margin` of 0 or more.
         fn is_within(self, margin: Self, target: Self) -> bool;
     }
@@ -32,7 +34,7 @@ pub trait OutputType: sealed::Scale {}
 /// static BAD: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(127, 0));
 /// ```
 #[derive(Clone, Copy, Debug)]
-pub struct Output<T: sealed::Scale> {
+pub struct Output<T: OutputType> {
     /// The output at the bottom of the knob's travel, which is also a new pot's output.
     pub(crate) min: T,
     max: T,
