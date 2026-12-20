@@ -9,7 +9,6 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTDOCFLAGS: "-D warnings"
 
 jobs:
   docs:
@@ -22,4 +21,4 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Build docs and check for broken intra-doc links
-        run: cargo doc --no-deps
+        run: scripts/ci-local docs
