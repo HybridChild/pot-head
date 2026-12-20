@@ -161,9 +161,11 @@ bench!(bench_with_log_curve, OUTPUT_F32: f32, PotHead::new(&WITH_LOG_CURVE));
 bench!(bench_full_featured, OUTPUT_F32: f32, {
     let mut pot = PotHead::new(&FULL_FEATURED);
     // Setting the output keeps the compiler from dropping the grabbing code. It leaves the pot holding 0.0,
-    // which the measured readings never reach, so this reading grabs it: otherwise every call would measure a held output.
+    // which the measured readings never reach, so the knob grabs it here: the first reading puts it on 0.0 and the
+    // second moves it off. Otherwise the measurement would include the grab.
     pot.set_output(0.0);
     pot.process(0);
+    pot.process(4095);
     pot
 });
 bench!(bench_waiting_for_grab, OUTPUT_F32: f32, {

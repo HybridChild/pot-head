@@ -39,7 +39,7 @@ FEATURES.md is the reference. The mistakes most easily made:
 - Snap zones are checked in order and the first match wins. Overlaps are allowed. A zone outputs its target.
 - Filter noisy readings before `process()`, with one filter per knob and not one per pot, updated on every reading. Never filter the output.
 - When one physical pot switches between parameters, always call `release()` on the outgoing pot; the incoming one needs no call. Without `release()`, a later `set_output` on the outgoing pot goes by an old knob position, and the parameter can jump to the knob. At startup, call `set_output` with the initial value on each idle pot, because a new pot follows the knob. After a preset load, `set_output` is enough by itself, on the active pot and on released idle ones.
-- Automation can call `set_output` before every `process()`. It has to stop when `is_waiting_for_grab()` returns `false` after a `process()`, not when `process()` returns `Some`: a grab by resting on the value changes no output.
+- Automation can call `set_output` before every `process()`. It has to stop when `is_waiting_for_grab()` returns `false` after a `process()`, not when `process()` returns `Some`: a knob that arrives exactly on the value grabs it without changing the output.
 
 ## Performance Guidance
 

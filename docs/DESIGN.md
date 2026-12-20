@@ -24,7 +24,7 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 
 - Outputs are compared as `TOut`, because neighbouring fixed-point levels can round to the same value, and a MIDI pot should not report a change its value does not show.
 - A new pot's first reading always reports, so the application learns the starting value even when it equals the initial state. After `set_output` there is nothing to learn, so a pot that starts from a stored value reports only a change from it.
-- A call in which the change threshold holds the knob's position stops there, because the same position gives the same output. An `f32` pot that holds still therefore costs no soft-float. The exceptions are a pot's first reading, which has no position to compare with, and the first call after a release, in which the knob can grab the parameter without moving.
+- A call in which the change threshold holds the knob's position stops there, because the same position gives the same output. An `f32` pot that holds still therefore costs no soft-float. The exceptions are a pot's first reading, which has no position to compare with, and the first call after a release, in which the pot records where the knob is relative to the held output.
 
 ## The pipeline
 
@@ -109,7 +109,11 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **A new pot follows the knob.** A lone knob then works from its first reading, wherever it starts. Only `release()` and `set_output()` make a pot wait, because they are the two moments when the knob and the parameter can part, so grabbing needs no setting. On a pot with neither a reading nor a `set_output` value there is nothing to part from, so `release()` leaves it new rather than pin it to the bottom of the range. The price is that the library cannot tell an idle pot from an active one: the application calls `set_output` on each idle pot at startup, or its parameter jumps to the knob when the pot first becomes active.
 
-**Resting on the held output means showing the same output.** Comparing levels would leave a MIDI pot waiting while the knob and the parameter both show 64, because some 256 levels round to 64 and the held output is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end has nothing beyond it to cross from. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
+**The knob grabs when it changes sides.** It is below the held output, on it or above it, and it grabs when a reading puts it on another side than the last one did. Being on the value is a side of its own, so a knob that starts there grabs by moving off it in either direction, also at an end of the range, where there is nothing beyond the value to cross from.
+
+**Never let a knob grab without moving.** Automation that sweeps past a knob nobody touches would stop where the two meet. The price is that a pot still waits while the knob rests on its value, such as after switching to another parameter and back without touching the knob.
+
+**Being on the held output means showing the same output.** Comparing levels would leave a MIDI pot waiting after the knob has turned to where both show 64, because some 256 levels round to 64 and the held output is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end could neither reach the value nor cross it. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
 
 **An `f32` output is compared exactly too.** The values a knob can rest on come out exactly: a snap target, an end of the range and a value the knob itself gave. Any other value, such as a typed 0.7, usually lies between two levels, and the knob grabs it by crossing it, one reading further at most when every reading moves the position. A tolerance would save that one reading and cost every waiting `f32` pot more soft-float.
 
@@ -119,7 +123,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 Grabbing comes closest to failing the rule. It is the last stage and works in output units, so an application could run it on the pot's output. What it would lose is the single report of a change: the pot would report every move of a knob that has not grabbed the parameter, and the application would have to keep the parameter's value and compare again to learn whether that changed. Inside, `process()` reports one combined change, that of the parameter itself. So it stays inside.
 
-Snap zones work in output units too, but grabbing depends on them. An application that snapped the pot's output would leave the pot comparing the knob with the held output unsnapped, so a knob resting in a zone whose target is the held output would not grab it. The pot would also report every move inside a zone. So they stay inside.
+Snap zones work in output units too, but grabbing depends on them. An application that snapped the pot's output would leave the pot comparing the knob with the held output unsnapped, so a knob that enters a zone whose target is the held output would not grab it. The pot would also report every move inside a zone. So they stay inside.
 
 The change threshold comes next, since an application could easily write one. Before the pot it would measure the same knob travel, but it would not know the ends of the `Input` range, so unless the application repeated that range and the exception for its ends, the output would stop up to a threshold short of them. After the pot it would measure change in the output, curve included, and hold the output short of a snap target. So it stays inside.
 
