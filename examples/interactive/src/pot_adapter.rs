@@ -141,6 +141,12 @@ where
                 format!("{:.prec$}", display_min.as_(), prec = self.precision),
                 format!("{:.prec$}", display_max.as_(), prec = self.precision),
             ),
+            waiting_for_grab: self.pot.is_waiting_for_grab(),
+            physical_value: format!(
+                "{:.prec$}",
+                self.pot.physical_position().as_(),
+                prec = self.precision
+            ),
             updates: self.updates,
             output_position,
             threshold_positions,

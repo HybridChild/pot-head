@@ -14,6 +14,11 @@ pub const DEFAULT_COLOR_SCHEME: ColorScheme = ColorScheme {
         g: 200,
         b: 255,
     },
+    held_indicator_color: Color::Rgb {
+        r: 255,
+        g: 80,
+        b: 255,
+    },
     physical_indicator_color: Color::Rgb {
         r: 255,
         g: 165,

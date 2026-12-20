@@ -13,10 +13,11 @@ use std::io::{Result, Write, stdout};
 // Bar properties
 pub const BAR_WIDTH: usize = 64;
 
-/// Draws one pot's bar. Both positions are normalized to 0.0–1.0.
+/// Draws one pot's bar. Both positions are normalized to 0.0–1.0. The processed indicator changes color while the pot waits for a grab.
 pub fn render_bar(
     processed_position: f32,
     physical_position: f32,
+    waiting_for_grab: bool,
     width: usize,
     colors: &ColorScheme,
     threshold_positions: &[f32],
@@ -46,6 +47,12 @@ pub fn render_bar(
             Color::Rgb { r, g, b } => format!("\x1b[38;2;{};{};{}m", r, g, b),
             _ => "\x1b[38;2;255;255;255m".to_string(),
         }
+    };
+
+    let processed_color = if waiting_for_grab {
+        colors.held_indicator_color
+    } else {
+        colors.processed_indicator_color
     };
 
     // Start bar
@@ -79,15 +86,15 @@ pub fn render_bar(
             bar.push('|');
             bar.push_str(&set_color(colors.bar_color));
         } else if is_processed_left {
-            bar.push_str(&set_color(colors.processed_indicator_color));
+            bar.push_str(&set_color(processed_color));
             bar.push('<');
             bar.push_str(&set_color(colors.bar_color));
         } else if is_processed_center {
-            bar.push_str(&set_color(colors.processed_indicator_color));
+            bar.push_str(&set_color(processed_color));
             bar.push('◯');
             bar.push_str(&set_color(colors.bar_color));
         } else if is_processed_right {
-            bar.push_str(&set_color(colors.processed_indicator_color));
+            bar.push_str(&set_color(processed_color));
             bar.push('>');
             bar.push_str(&set_color(colors.bar_color));
         } else if is_threshold {
@@ -228,12 +235,23 @@ pub fn render(state: &mut AppState) -> Result<()> {
         )?;
         line += 1;
 
+        // An idle pot gets no readings, so its physical position is not where the knob is now
+        let grab_info = match (info.waiting_for_grab, is_selected) {
+            (false, _) => String::new(),
+            (true, true) => format!("  Waiting for grab, knob at {}", info.physical_value),
+            (true, false) => "  Waiting for grab".to_string(),
+        };
+
         queue!(
             stdout,
             MoveTo(0, line),
             Print(format!(
-                "     Output [{} - {}]: {}  (Updates: {})",
-                info.output_range.0, info.output_range.1, info.output_value, info.updates,
+                "     Output [{} - {}]: {}  (Updates: {}){}",
+                info.output_range.0,
+                info.output_range.1,
+                info.output_value,
+                info.updates,
+                grab_info,
             )),
         )?;
         line += 1;
@@ -253,6 +271,7 @@ pub fn render(state: &mut AppState) -> Result<()> {
                 render_bar(
                     info.output_position, // Processed position (normalized output)
                     physical_position,    // Physical position (normalized input with noise)
+                    info.waiting_for_grab,
                     BAR_WIDTH,
                     &colors,
                     &info.threshold_positions,
@@ -294,7 +313,11 @@ pub fn render(state: &mut AppState) -> Result<()> {
         SetForegroundColor(DEFAULT_COLOR_SCHEME.snap_zone_color),
         Print("-"),
         SetForegroundColor(Color::Blue),
-        Print(" Snap               ║"),
+        Print(" Snap  "),
+        SetForegroundColor(DEFAULT_COLOR_SCHEME.held_indicator_color),
+        Print("<◯>"),
+        SetForegroundColor(Color::Blue),
+        Print(" Held     ║"),
     )?;
     line += 1;
 
