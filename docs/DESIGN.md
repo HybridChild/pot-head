@@ -22,7 +22,7 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 
 **`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and the change threshold and grabbing exist to hold the value still. The pot already keeps its last output, which is what it holds while it waits for a grab, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
 
-- An integer output is compared as `TOut`, because neighbouring fixed-point levels can round to the same integer, and a MIDI pot should not report a change its value does not show. An `f32` output is compared as levels, which takes no floating point. The price is that a range that is narrow but far from zero, such as 1000.0 to 1001.0, can report the same value twice, since neighbouring levels there round to the same `f32`.
+- An integer output is compared as `TOut`, because neighbouring fixed-point levels can round to the same integer, and a MIDI pot should not report a change its value does not show. An `f32` output is compared as levels, which takes no floating point. The price is that some ranges can report the same value twice, as [FEATURES.md](FEATURES.md#reading-the-output) describes.
 - The first call always reports, so the application learns the starting value even when it equals the initial state.
 - A held call stops before the denormalize, so an `f32` pot that holds still costs no soft-float. A changed call denormalizes an `f32` output once.
 

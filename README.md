@@ -34,18 +34,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 
 ### Processing Pipeline
 
-Input processing follows a fixed order:
-
-```
-Reading (integer)
-  → Normalize to a fixed-point fraction (0.0-1.0)
-  → Change Threshold
-  → Response Curve
-  → Snap Zones
-  → Grabbing
-  → Denormalize to TOut
-  → Output (TOut)
-```
+Every reading passes through the same stages in a fixed order. [DESIGN.md](docs/DESIGN.md#the-pipeline) shows the order and the reason for each position.
 
 ---
 
