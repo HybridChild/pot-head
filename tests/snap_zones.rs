@@ -104,16 +104,43 @@ fn a_zone_wider_than_half_the_slack_is_never_missed() {
         Input::new(0, 4095).slack(0.04),
         Output::f32(0.0, 1.0)
             .logarithmic()
-            .snap_zones(&[SnapZone::new(0.9, 0.055)]),
+            .snap_zones(&[SnapZone::new(0.89, 0.055)]),
     );
 
-    // The reading at which the pot gives the target: 0 dB is at 90.91% of travel, and 0.9 at 96.11%.
-    for (config, resting, target) in [(&LINEAR, 3723, 0.0), (&LOGARITHMIC, 3936, 0.9)] {
+    // The reading at which the pot gives the target: 0 dB is at 90.91% of travel, and 0.89 at 95.70%, just beyond the slack of the top.
+    for (config, resting, target) in [(&LINEAR, 3723, 0.0), (&LOGARITHMIC, 3919, 0.89)] {
         // Starting everywhere covers every position the slack can hold while the knob rests.
         for start in 0..=4095 {
             let mut pot = PotHead::new(config);
             pot.process(start);
             assert_eq!(output_after(&mut pot, resting), target);
         }
+    }
+}
+
+#[test]
+fn a_zone_within_the_slack_of_an_end_has_to_cover_it() {
+    static SHORT: Config<f32> = Config::new(
+        Input::new(0, 4095).slack(0.04),
+        Output::f32(0.0, 1.0)
+            .logarithmic()
+            .snap_zones(&[SnapZone::new(0.9, 0.055)]),
+    );
+    static COVERING: Config<f32> = Config::new(
+        Input::new(0, 4095).slack(0.04),
+        Output::f32(0.0, 1.0)
+            .logarithmic()
+            .snap_zones(&[SnapZone::new(0.9, 0.11)]),
+    );
+
+    // 0.9 is at 96.11% of travel, within the slack of the top, so a knob turned back from the top leaves the output there.
+    let mut pot = PotHead::new(&SHORT);
+    pot.process(4095);
+    assert_eq!(output_after(&mut pot, 3936), 1.0);
+
+    for start in 0..=4095 {
+        let mut pot = PotHead::new(&COVERING);
+        pot.process(start);
+        assert_eq!(output_after(&mut pot, 3936), 0.9);
     }
 }

@@ -148,6 +148,41 @@ fn noise_at_an_end_is_held() {
 }
 
 #[test]
+fn a_slack_as_wide_as_the_noise_holds_a_knob_resting_just_short_of_an_end() {
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000).slack(0.02), Output::u16(0, 1000));
+
+    // The knob rests 6 short of an end, so the noise reaches past it.
+    for (low, high, end) in [(984, 1004, 1000), (-4, 16, 0)] {
+        for start in [0, 500, 1000] {
+            let mut pot = PotHead::new(&CONFIG);
+            pot.process(start);
+
+            pot.process(low);
+            pot.process(high);
+            for reading in (low..=high).chain((low..=high).rev()) {
+                assert_eq!(pot.process(reading), None, "at {reading} from {start}");
+            }
+            assert_eq!(pot.output(), end);
+        }
+    }
+}
+
+#[test]
+fn turning_back_from_an_end_takes_the_whole_slack() {
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000).slack(0.02), Output::u16(0, 1000));
+
+    // The output then moves by half the slack in one step, as on arriving at the end.
+    let mut pot = PotHead::new(&CONFIG);
+    pot.process(1000);
+    assert_eq!(pot.process(980), None);
+    assert_eq!(pot.process(979), Some(989));
+
+    pot.process(0);
+    assert_eq!(pot.process(20), None);
+    assert_eq!(pot.process(21), Some(11));
+}
+
+#[test]
 fn the_slack_measures_knob_travel_through_a_curve() {
     static CONFIG: Config<f32> = Config::new(
         Input::new(0, 1000).slack(0.1),

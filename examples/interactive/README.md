@@ -40,7 +40,7 @@ The noise filter is not part of **pot-head**. It is an exponential moving averag
 - **Cyan marker** - Processed output position
 - **Magenta marker** - Held output, while the pot waits for a grab
 - **Orange marker** - Physical input position
-- **Dotted markers** - Half the slack on either side of the knob
+- **Dotted markers** - Where the slack can hold the output: half the slack on either side of the knob, or out to an end within the whole slack of it
 - **Blue zones** - Snap zones
 - **Value display** - Shows output value with configured precision
 - **Waiting for grab** - The knob has yet to reach the held output. The selected pot also shows where the knob is, in output units

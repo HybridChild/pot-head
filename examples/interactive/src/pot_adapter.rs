@@ -96,9 +96,17 @@ where
         let slack_positions = match self.slack {
             None => vec![],
             Some(slack) => {
-                // The output stays between these, trailing the knob by at most half the slack
-                let lower = (input_normalized - slack / 2.0).max(0.0);
-                let upper = (input_normalized + slack / 2.0).min(1.0);
+                // The output stays between these: within half the slack of the knob, or at an end within the whole slack of it
+                let lower = if input_normalized <= slack {
+                    0.0
+                } else {
+                    input_normalized - slack / 2.0
+                };
+                let upper = if input_normalized >= 1.0 - slack {
+                    1.0
+                } else {
+                    input_normalized + slack / 2.0
+                };
                 vec![lower, upper]
             }
         };

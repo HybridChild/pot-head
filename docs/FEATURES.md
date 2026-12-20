@@ -200,9 +200,9 @@ The slack is how far the knob can turn back before the output follows, as a frac
 - A turning `f32` pot reports on nearly every reading: about 4,050 times on a slow sweep of a 12-bit range with a slack of 0.02. An application that sends a message per report should limit how often it sends, or use an integer output as coarse as the message.
 - The slack applies before the curve, so through the logarithmic one the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.17% of the output range at the bottom and 2.6% at the top.
 
-A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it. The first reading after a `release()` passes too, if it is more than half the slack from where the pot last placed the knob.
+A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it. The first reading after a `release()` passes too, if it is far enough from where the pot last placed the knob for the slack to let it move: more than half the slack, or more than the whole slack from an end.
 
-The two ends of the range always pass too, so a turn reaches the exact `min` and `max` of the `Output` without snap zones there, and the output takes the last half of the slack in one step. The reading has to reach the end of the `Input` range: for a knob that stops short of it, the output stops half the slack further short, so narrow that range or add a snap zone. Leaving an end takes a change above half the slack like any other, so noise at an end is held.
+The two ends of the range always pass too, so a turn reaches the exact `min` and `max` of the `Output` without snap zones there, and the output takes the last half of the slack in one step. The reading has to reach the end of the `Input` range: for a knob that stops short of it, the output stops half the slack further short, so narrow that range or add a snap zone. Leaving an end takes the whole slack, after which the output moves by half the slack in one step. Noise can put the output at an end from a knob that rests just short of it, and the whole slack then holds it there against noise as wide as the slack. The price is that a knob turned back from an end leaves the output there for the whole slack rather than half of it.
 
 To use a pot as a switch, compare `output()` with two levels, one to turn on and a lower one to turn off, further apart than the noise so that it does not chatter:
 
@@ -238,7 +238,7 @@ static PAN: Config<u8> = Config::new(
 
 ### Zone Width and the Slack
 
-With a slack, make each zone wide enough that a knob resting on the target always snaps. The output can rest up to half the slack of knob travel away from the knob, and if that is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
+With a slack, make each zone wide enough that a knob resting on the target always snaps. The output can rest up to half the slack of knob travel away from the knob, or at an end up to the whole slack away, and if that is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
 
 Multiply by the span of the `Output` range, `max - min`, to get the margin in output units:
 
@@ -251,6 +251,7 @@ Multiply by the span of the `Output` range, `max - min`, to get the margin in ou
 - Leave some room above the minimum: rounding to the pipeline's levels can put the held position 1/32768 of the range further away.
 - The logarithmic factor is half the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 0.9 halfway up the output range and 0.3 a tenth of the way up.
 - A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack before multiplying: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.041 × the span on a logarithmic one.
+- A target within the slack of an end, in knob travel, needs a zone that covers that end, because a knob turned back from the end leaves the output there. With a slack of 0.02 on a logarithmic pot from 0.0 to 1.0, that is any target above 0.947.
 
 ## Grabbing
 

@@ -50,7 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A knob that crosses the value between one reading and the next grabs the parameter also when `set_output()` was called between them. `set_virtual_value()` forgot which side of the value the knob was on, so with automation that called it before every reading, the knob could pass the value without grabbing it. This makes `release()` mandatory on the outgoing pot when a knob switches between parameters, also when `set_output()` is called on that pot later.
 - A pot's first reading passes the slack. A knob that started within the change threshold of the bottom of its range used to be taken to be at the bottom.
-- The slack lets the output reach both ends of its range. A slow turn used to stop up to the change threshold short, such as at 126 of a 0–127 range, unless a snap zone covered the end.
+- The slack lets the output reach both ends of its range. A slow turn used to stop up to the change threshold short, such as at 126 of a 0–127 range, unless a snap zone covered the end. Leaving an end takes the whole slack, so a slack as wide as the noise also holds a knob that rests just short of an end.
 - A knob that starts on the held output grabs the parameter when it moves. With `GrabMode::PassThrough`, a new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
 - An `f32` output at the top of its range is exactly `max`. Rounding used to leave some ranges just short of it or just past it, such as -3.8000002 for -10.0 to -3.8.
 
