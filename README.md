@@ -59,7 +59,7 @@ static VOLUME_CONFIG: Config<f32> = Config::new(
 )
 .logarithmic()
 .change_threshold(0.005)       // 0.5% of knob travel
-// Snap zones act on the normalized 0.0-1.0 curve output, not on knob travel
+// Each zone is a target and a margin in output units, here gain
 .snap_zones(&[
     SnapZone::new(0.0, 0.002), // 0.000-0.002 snaps to silence
     SnapZone::new(1.0, 0.02),  // 0.98-1.00 snaps to unity gain

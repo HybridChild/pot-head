@@ -62,7 +62,7 @@ error[E0080]: evaluation panicked: input_min must be below input_max
 | `min < max`, and `max - min` at most 65535 | `Input::new` |
 | `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
 | `threshold` in 0.0–1.0 | `change_threshold` |
-| `target` and `threshold` in 0.0–1.0 | `SnapZone::new` |
+| `target` in the `Output` range, `margin` 0 or more | `snap_zones` |
 
 ## Input and Output Types
 
@@ -86,7 +86,7 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - `Output::*(min, max)` with `min` above `max` reverses the pot.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, and no floating point on a call in which it did not. While the pot waits for a grab, such a move also costs the comparisons with the held output.
+- An `f32` output costs one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, plus a subtraction for each snap zone checked, and no floating point on a call in which it did not. While the pot waits for a grab, such a move also costs the comparisons with the held output.
 
 ## Reading the Output
 
@@ -106,11 +106,11 @@ if let Some(level) = pot.process(adc_value) {
 
 ## Fixed-Point Pipeline
 
-Between normalize and denormalize the value is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels. Settings are given as `f32` fractions and converted to that form when the `static` is built, so `0.7` means the nearest of those levels.
+Between normalize and denormalize the value is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels. The change threshold is given as an `f32` fraction and converted to that form when the `static` is built, so `0.07` means the nearest of those levels.
 
 - Readings round to the nearest level, so a 12-bit ADC keeps every step and a 16-bit ADC loses its lowest bit.
-- A value passed to `set_output` does not pass through the pipeline, so `output()` returns it exactly.
-- A test comparing an `f32` output with an exact value should allow 1/32768 of the output range.
+- A snap zone's target and a value passed to `set_output` are in output units and never converted, so `output()` returns them exactly.
+- A test comparing any other `f32` output with an exact value should allow 1/32768 of the output range.
 
 ## Response Curves
 
@@ -200,30 +200,40 @@ on = if on { pot.output() > 0.4 } else { pot.output() >= 0.6 };
 
 ## Snap Zones
 
-A zone covers `target ± threshold` and outputs exactly `target` anywhere inside it. It acts on the value after the curve, so both are fractions of the output range, not of knob travel as the change threshold is. A `target` or `threshold` outside 0.0–1.0 does not compile.
+A zone covers `target ± margin` and outputs exactly `target` anywhere inside it. Both are in output units, not fractions of knob travel as the change threshold is:
 
 ```rust
-.snap_zones(&[
-    SnapZone::new(0.0, 0.05),  // Snap to 0% (±5%)
-    SnapZone::new(0.5, 0.1),   // Snap to 50% (±10%)
-    SnapZone::new(1.0, 0.05),  // Snap to 100% (±5%)
-])
+static VOLUME_DB: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
+    .snap_zones(&[
+        SnapZone::new(0.0, 1.0),    // -1 to 1 dB outputs 0 dB
+        SnapZone::new(-60.0, 2.0),  // Up to -58 dB outputs -60 dB
+    ]);
+
+static PAN: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127))
+    .snap_zones(&[SnapZone::new(64, 2)]);  // 62 to 66 outputs 64
 ```
 
-Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
+- Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
+- A `target` outside the `Output` range or a negative `margin` does not compile. A zone can reach past the end of the range.
+- A zone acts after the curve. Through the logarithmic one, a zone 0.02 wide at the bottom of a 0.0–1.0 range is about the first 10% of knob travel, and one at the top about the last 0.6%.
+- Changing the `Output` range leaves a zone at its value, but changes how much of the knob's travel it covers.
+- On an integer output a zone sees the rounded value, so it costs no floating point. On an `f32` output each zone checked costs one floating-point subtraction when the knob has moved.
 
 ### Zone Width and the Change Threshold
 
 With a change threshold, make each zone wide enough that a knob resting on the target always snaps. The threshold can hold the output from a position up to one threshold away from the knob, and if that position is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
 
-| Curve | Zone `threshold`, at least |
-|-------|----------------------------|
-| Linear | 1 × the change threshold |
-| Logarithmic | 3.2 × the change threshold |
+The change threshold is a fraction and the margin is in output units, so multiply by the span of the `Output` range, `max - min`:
 
-- A change threshold of 0.01 therefore takes zones of at least 0.01 on a linear pot and 0.032 on a logarithmic one.
-- The logarithmic factor is the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 1.8 at 0.5 and 0.5 at 0.1.
-- A zone at 0.0 or 1.0 can be narrower if the readings reach that end of the `Input` range, because the ends always pass the change threshold. For a knob that stops short of the end, add the shortfall to the change threshold before multiplying: one that stops 0.005 short with a change threshold of 0.01 needs 0.015 on a linear pot and 0.048 on a logarithmic one.
+| Curve | Zone `margin`, more than |
+|-------|--------------------------|
+| Linear | 1 × the change threshold × the span |
+| Logarithmic | 3.2 × the change threshold × the span |
+
+- A change threshold of 0.01 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a logarithmic pot from 0.0 to 1.0 it takes margins above 0.032.
+- Leave some room above the minimum: rounding to the pipeline's levels can put the held position 1/32768 of the range further away.
+- The logarithmic factor is the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 1.8 halfway up the output range and 0.5 a tenth of the way up.
+- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the change threshold. For a knob that stops short of the end, add the shortfall to the change threshold before multiplying: one that stops 0.005 short with a change threshold of 0.01 needs 0.015 × the span on a linear pot and 0.048 × the span on a logarithmic one.
 
 ## Grabbing
 

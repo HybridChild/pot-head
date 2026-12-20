@@ -36,8 +36,8 @@ pub const DEFAULT_COLOR_SCHEME: ColorScheme = ColorScheme {
     }, // Light blue for snap zones
 };
 
-/// A snap zone as drawn: the same `target` and `threshold` passed to `SnapZone::new`.
-pub type ZoneSpec = (f32, f32);
+/// A snap zone as drawn: the same `target` and `margin` passed to `SnapZone::new`, in output units.
+pub type ZoneSpec<TOut> = (TOut, TOut);
 
 /// Specification for creating a pot with all its display properties. A `Config` keeps its settings private, so each spec repeats the constants its config is built from.
 pub struct PotSpec<TOut: 'static + OutputType> {
@@ -46,7 +46,7 @@ pub struct PotSpec<TOut: 'static + OutputType> {
     pub input_range: (u16, u16),
     pub output_range: (TOut, TOut),
     pub change_threshold: Option<f32>,
-    pub zones: &'static [ZoneSpec],
+    pub zones: &'static [ZoneSpec<TOut>],
     /// The parameter's value at startup, for a pot that holds its output until the knob grabs it. `None` for a pot that follows the knob whenever it is selected.
     pub stored_output: Option<TOut>,
     pub color_scheme: ColorScheme,
@@ -89,16 +89,17 @@ static THRESHOLD_POT_CONFIG: Config<f32> = Config::new(
 )
 .change_threshold(THRESHOLD);
 
-// Snap to 0%, 50% and 100%, each ±10%
-const SNAP_ZONES: [ZoneSpec; 3] = [(0.0, 0.1), (0.5, 0.1), (1.0, 0.1)];
-static SNAP_POT_ZONES: [SnapZone; 3] = [
+// A volume in dB that snaps to 0 dB, and to both ends of the range
+const VOLUME_DB: (f32, f32) = (-60.0, 6.0);
+const SNAP_ZONES: [ZoneSpec<f32>; 3] = [(-60.0, 3.0), (0.0, 2.0), (6.0, 1.0)];
+static SNAP_POT_ZONES: [SnapZone<f32>; 3] = [
     SnapZone::new(SNAP_ZONES[0].0, SNAP_ZONES[0].1),
     SnapZone::new(SNAP_ZONES[1].0, SNAP_ZONES[1].1),
     SnapZone::new(SNAP_ZONES[2].0, SNAP_ZONES[2].1),
 ];
 static SNAP_POT_CONFIG: Config<f32> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32),
-    Output::f32(UNIT.0, UNIT.1),
+    Output::f32(VOLUME_DB.0, VOLUME_DB.1),
 )
 .snap_zones(&SNAP_POT_ZONES);
 
@@ -158,15 +159,15 @@ pub const THRESHOLD_POT: PotSpec<f32> = PotSpec {
 };
 
 pub const SNAP_POT: PotSpec<f32> = PotSpec {
-    label: "Snap Zones Pot",
+    label: "Snap Zones Pot (dB)",
     config: &SNAP_POT_CONFIG,
     input_range: INPUT,
-    output_range: UNIT,
+    output_range: VOLUME_DB,
     change_threshold: None,
     zones: &SNAP_ZONES,
     stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
-    precision: 3,
+    precision: 2,
 };
 
 pub const GRABBING_POT: PotSpec<i32> = PotSpec {

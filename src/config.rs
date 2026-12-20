@@ -5,7 +5,7 @@ use crate::snap_zones::SnapZone;
 
 /// A pot's configuration, built at compile time and shared by every `PotHead` that borrows it.
 ///
-/// `Config::new` takes the reading and output ranges and leaves every stage off; each builder method turns one on. Every method is a `const fn` that panics on a broken rule, so a configuration built in a `static` is checked by the compiler and a `PotHead` cannot be given a bad one. Settings in normalized units are converted to fixed point here, once.
+/// `Config::new` takes the reading and output ranges and leaves every stage off; each builder method turns one on. Every method is a `const fn` that panics on a broken rule, so a configuration built in a `static` is checked by the compiler and a `PotHead` cannot be given a bad one. The change threshold is converted to fixed point here, once.
 ///
 /// ```
 /// use pot_head::{Config, Input, Output, PotHead, SnapZone};
@@ -27,13 +27,13 @@ use crate::snap_zones::SnapZone;
 /// static BAD: Config<f32> = Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0));
 /// ```
 #[derive(Debug, Clone, Copy)]
-pub struct Config<TOut: OutputType> {
+pub struct Config<TOut: 'static + OutputType> {
     pub(crate) input: Input,
     pub(crate) output: Output<TOut>,
     pub(crate) curve: Curve,
     /// In Q15; 0 when the stage is off.
     pub(crate) change_threshold: u16,
-    pub(crate) snap_zones: &'static [SnapZone],
+    pub(crate) snap_zones: &'static [SnapZone<TOut>],
 }
 
 impl<TOut: OutputType> Config<TOut> {
@@ -71,10 +71,33 @@ impl<TOut: OutputType> Config<TOut> {
         self.change_threshold = from_fraction(threshold);
         self
     }
-
-    /// Output a zone's target for a value inside it, after the change threshold and the curve. Zones are checked in order and the first one containing the value applies, so zones may overlap.
-    pub const fn snap_zones(mut self, zones: &'static [SnapZone]) -> Self {
-        self.snap_zones = zones;
-        self
-    }
 }
+
+// A generic `const fn` cannot compare a `TOut`, so each output type has its own.
+macro_rules! snap_zones_method {
+    ($($t:ident),*) => {$(
+        impl Config<$t> {
+            /// Output a zone's target for a value inside it, in output units, after the change threshold and the curve. Zones are checked in order and the first one containing the value applies, so zones may overlap.
+            ///
+            /// Panics unless every target is in the `Output` range and every margin is 0 or more.
+            pub const fn snap_zones(mut self, zones: &'static [SnapZone<$t>]) -> Self {
+                let (min, max) = (self.output.min(), self.output.max());
+                let (low, high) = if min < max { (min, max) } else { (max, min) };
+                let mut i = 0;
+                while i < zones.len() {
+                    let SnapZone { target, margin } = zones[i];
+                    assert!(
+                        low <= target && target <= high,
+                        "snap zone target must be in the output range"
+                    );
+                    assert!(margin >= 0 as $t, "snap zone margin must be 0 or more");
+                    i += 1;
+                }
+                self.snap_zones = zones;
+                self
+            }
+        }
+    )*};
+}
+
+snap_zones_method!(u8, u16, u32, i8, i16, i32, f32);
