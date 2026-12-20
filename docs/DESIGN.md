@@ -123,6 +123,8 @@ Snap zones work in output units too, but grabbing depends on them. An applicatio
 
 The change threshold comes next, since an application could easily write one. Before the pot it would measure the same knob travel, but it would not know the ends of the `Input` range, so unless the application repeated that range and the exception for its ends, the output would stop up to a threshold short of them. After the pot it would measure change in the output, curve included, and hold the output short of a snap target. So it stays inside.
 
+The curve depends only on where the knob is, so an application could apply it on either side of the call. On the output it would come after snap zones and grabbing, which need the curved value: a zone's target and the held output are values of the parameter, and the pot would compare them with a position the curve had yet to turn into one. On the reading it would come before the change threshold, which would then have to cover the noise the curve multiplies. So it stays inside.
+
 What the rule leaves out belongs to the application:
 
 - **Reading hardware.** The application reads the ADC and passes the reading in.
