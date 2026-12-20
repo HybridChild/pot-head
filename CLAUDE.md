@@ -21,7 +21,7 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 
 - `no_std` with no heap, no `unsafe` and no dependencies. Every stage is always compiled in, and any new dependency gets its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
-- The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime `State`.
+- The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime state.
 - The pipeline order is fixed, as DESIGN.md draws it. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only normalize sees the reading and only denormalize converts that fraction to a `TOut`. Snap zones and grabbing come after denormalize and work in output units. Only an `f32` output uses floating point, in denormalize, snap zones, grabbing and the check for a changed output.
 - The slack is in that normalized space. Snap-zone targets and margins are `TOut`s, like the held output, and a target comes out exactly as configured.
 - The configuration is built by `const fn`s that convert the slack to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
