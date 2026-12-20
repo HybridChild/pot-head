@@ -7,13 +7,11 @@ use crate::fixed::ONE;
 pub(crate) mod sealed {
     use super::Output;
 
-    /// Maps Q15 into an output value, and compares output values with the output range and with snap zones.
+    /// Maps Q15 into an output value, and compares output values with snap zones.
     pub trait Scale: Copy + PartialOrd {
         /// What the output range precomputes for the conversion.
         type Factors: Copy + core::fmt::Debug;
         fn denormalize(n: u16, output: &Output<Self>) -> Self;
-        /// The nearest value in the output range, and the range's `min` for NaN.
-        fn clamp_to_range(self, output: &Output<Self>) -> Self;
         /// Whether `self` is in `target ± margin`, for a `margin` of 0 or more.
         fn is_within(self, margin: Self, target: Self) -> bool;
     }
@@ -24,7 +22,7 @@ pub trait OutputType: sealed::Scale {}
 
 /// The reading range of a pot, such as `Input::new(0, 4095)` for a 12-bit ADC.
 ///
-/// A reading outside the range is clamped to it.
+/// `min` is the reading at the bottom of the knob's travel and `max` the one at the top. A `min` above `max` reverses the pot, as in `Input::new(4095, 0)` for one whose readings fall as the knob turns up. A reading outside the range is clamped to it.
 #[derive(Clone, Copy, Debug)]
 pub struct Input {
     min: i32,
@@ -34,7 +32,7 @@ pub struct Input {
 }
 
 impl Input {
-    /// A reading range. Panics unless `min < max` and `max - min` is at most 65535.
+    /// A reading range. Panics if `min` and `max` are equal or more than 65535 apart.
     ///
     /// ```compile_fail,E0080
     /// use pot_head::{Config, Input, Output};
@@ -42,7 +40,7 @@ impl Input {
     /// static BAD: Config<f32> = Config::new(Input::new(0, 65536), Output::f32(0.0, 1.0));
     /// ```
     pub const fn new(min: i32, max: i32) -> Self {
-        assert!(min < max, "input_min must be below input_max");
+        assert!(min != max, "input_min must not equal input_max");
         let span = max.abs_diff(min);
         // A wider span would overflow the u32 product in `normalize`.
         assert!(
@@ -59,14 +57,13 @@ impl Input {
     /// Maps a reading into Q15.
     #[inline]
     pub(crate) fn normalize(&self, reading: i32) -> u16 {
-        let clamped = if reading < self.min {
-            self.min
-        } else if reading > self.max {
-            self.max
+        let (low, high) = if self.min < self.max {
+            (self.min, self.max)
         } else {
-            reading
+            (self.max, self.min)
         };
-        let offset = (clamped - self.min) as u32;
+        // How far the reading is from `min`, which on a reversed range counts down.
+        let offset = reading.max(low).min(high).abs_diff(self.min);
         // `mul` is off by at most 1/2, so the product is at most 2^31 + span / 2 and the result is within span / 2^17 of a step of the exact one before rounding. For a 16-bit span that is under half a step, so `max` gives exactly 1.0.
         ((offset * self.mul + (1 << 15)) >> 16) as u16
     }
@@ -74,12 +71,12 @@ impl Input {
 
 /// The output range of a pot, built by the constructor named after its type, such as `Output::f32(0.0, 100.0)`.
 ///
-/// `min` is the output at the bottom of the reading range and `max` at the top. A `min` above `max` reverses the pot. Equal ends do not compile:
+/// `min` is the output at the bottom of the knob's travel and `max` at the top. To reverse a pot, reverse its [`Input`]. A `min` that is not below `max` does not compile:
 ///
 /// ```compile_fail,E0080
 /// use pot_head::{Config, Input, Output};
 ///
-/// static BAD: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(7, 7));
+/// static BAD: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(127, 0));
 /// ```
 #[derive(Clone, Copy, Debug)]
 pub struct Output<T: sealed::Scale> {
@@ -89,19 +86,32 @@ pub struct Output<T: sealed::Scale> {
 }
 
 impl<T: sealed::Scale> Output<T> {
-    /// The output at the bottom of the reading range.
+    /// The output at the bottom of the knob's travel.
     pub(crate) const fn min(&self) -> T {
         self.min
     }
 
-    /// The output at the top of the reading range.
+    /// The output at the top of the knob's travel.
     pub(crate) const fn max(&self) -> T {
         self.max
+    }
+
+    /// The nearest value in the range, and `min` for NaN.
+    ///
+    /// Never compare with `>=` here: a second kind of comparison links another soft-float routine, about 100 bytes of flash on thumbv6m.
+    pub(crate) fn clamp(&self, value: T) -> T {
+        if value > self.max {
+            self.max
+        } else if value > self.min {
+            value
+        } else {
+            self.min
+        }
     }
 }
 
 impl Output<f32> {
-    /// An `f32` output range. Panics unless both ends are finite and differ.
+    /// An `f32` output range. Panics unless `min < max` and both ends and their difference are finite.
     ///
     /// ```compile_fail,E0080
     /// use pot_head::{Config, Input, Output};
@@ -115,7 +125,7 @@ impl Output<f32> {
             min.is_finite() && max.is_finite(),
             "output_min and output_max must be finite"
         );
-        assert!(min != max, "output_min must not equal output_max");
+        assert!(min < max, "output_min must be below output_max");
         let span = max - min;
         assert!(span.is_finite(), "output_max - output_min must be finite");
         Self {
@@ -127,7 +137,7 @@ impl Output<f32> {
 }
 
 impl sealed::Scale for f32 {
-    /// The span divided by 1.0 in Q15: the size of one level, negative on a reversed range.
+    /// The span divided by 1.0 in Q15: the size of one level.
     type Factors = f32;
 
     #[inline]
@@ -137,24 +147,6 @@ impl sealed::Scale for f32 {
             return output.max;
         }
         n as f32 * output.factors + output.min
-    }
-
-    fn clamp_to_range(self, output: &Output<Self>) -> Self {
-        if self.is_nan() {
-            return output.min;
-        }
-        let (low, high) = if output.min < output.max {
-            (output.min, output.max)
-        } else {
-            (output.max, output.min)
-        };
-        if self < low {
-            low
-        } else if self > high {
-            high
-        } else {
-            self
-        }
     }
 
     /// Compares bit patterns, which order as the values do when neither is negative or NaN. Without an FPU this saves a soft-float call per zone. The `abs` on `margin` turns -0.0, whose bit pattern is above every positive one, into 0.0.
@@ -169,9 +161,9 @@ impl OutputType for f32 {}
 macro_rules! integer_output_type {
     ($t:ident, $wide:ty) => {
         impl Output<$t> {
-            #[doc = concat!("A `", stringify!($t), "` output range. Panics if `min == max`.")]
+            #[doc = concat!("A `", stringify!($t), "` output range. Panics unless `min < max`.")]
             pub const fn $t(min: $t, max: $t) -> Self {
-                assert!(min != max, "output_min must not equal output_max");
+                assert!(min < max, "output_min must be below output_max");
                 Self {
                     min,
                     max,
@@ -189,14 +181,6 @@ macro_rules! integer_output_type {
                 let span = output.max as $wide - min;
                 // Rounds to nearest; n = 1.0 gives exactly `max`.
                 (min + ((n as $wide * span + (ONE / 2) as $wide) >> 15)) as $t
-            }
-
-            fn clamp_to_range(self, output: &Output<Self>) -> Self {
-                if output.min < output.max {
-                    self.clamp(output.min, output.max)
-                } else {
-                    self.clamp(output.max, output.min)
-                }
             }
 
             // Saturates, so a zone does not wrap at the ends of the type.
@@ -297,32 +281,57 @@ mod tests {
     }
 
     #[test]
+    fn a_reversed_input_mirrors_the_rising_one() {
+        for (min, max) in [
+            (0, 1),
+            (0, 4095),
+            (0, 65535),
+            (-100, 155),
+            (i32::MAX - 9, i32::MAX),
+        ] {
+            let rising = Input::new(min, max);
+            let reversed = Input::new(max, min);
+            for offset in 0..=(max - min) {
+                assert_eq!(
+                    reversed.normalize(max - offset),
+                    rising.normalize(min + offset),
+                    "{offset} from the start of {max}..={min}"
+                );
+            }
+            assert_eq!(reversed.normalize(i32::MAX), 0);
+            assert_eq!(reversed.normalize(i32::MIN), ONE);
+        }
+    }
+
+    #[test]
     fn f32_output_maps_levels_linearly() {
         let output = Output::f32(-60.0, 0.0);
         assert_eq!(f32::denormalize(0, &output), -60.0);
         assert_eq!(f32::denormalize(ONE, &output), 0.0);
         assert_eq!(f32::denormalize(ONE / 2, &output), -30.0);
-
-        let reversed = Output::f32(1.0, 0.0);
-        assert_eq!(f32::denormalize(ONE / 4, &reversed), 0.75);
     }
 
     #[test]
-    fn f32_clamps_to_rising_and_reversed_ranges() {
-        for output in [Output::f32(-60.0, 6.0), Output::f32(6.0, -60.0)] {
-            assert_eq!((-0.1f32).clamp_to_range(&output), -0.1);
-            assert_eq!((-60.1f32).clamp_to_range(&output), -60.0);
-            assert_eq!(6.1f32.clamp_to_range(&output), 6.0);
-            assert_eq!(f32::NEG_INFINITY.clamp_to_range(&output), -60.0);
-            assert_eq!(f32::INFINITY.clamp_to_range(&output), 6.0);
-            assert_eq!(f32::NAN.clamp_to_range(&output), output.min);
-        }
+    fn clamps_outputs_to_the_range() {
+        let output = Output::f32(-60.0, 6.0);
+        assert_eq!(output.clamp(-0.1), -0.1);
+        assert_eq!(output.clamp(-60.1), -60.0);
+        assert_eq!(output.clamp(6.1), 6.0);
+        assert_eq!(output.clamp(f32::NEG_INFINITY), -60.0);
+        assert_eq!(output.clamp(f32::INFINITY), 6.0);
+        assert_eq!(output.clamp(f32::NAN), -60.0);
+
+        let output = Output::i16(-1000, 1000);
+        assert_eq!(output.clamp(-1001), -1000);
+        assert_eq!(output.clamp(-1000), -1000);
+        assert_eq!(output.clamp(999), 999);
+        assert_eq!(output.clamp(1001), 1000);
     }
 
     #[test]
     fn f32_output_reaches_both_ends_exactly() {
-        // Rising and falling ranges where `min + (max - min)` rounds to just short of `max` and to just past it.
-        for (min, max) in [(-10.0, -3.8), (-10.0, -3.7), (10.0, 3.8), (10.0, 3.7)] {
+        // Ranges where `min + (max - min)` rounds to just past `max` and to just short of it.
+        for (min, max) in [(-10.0, -3.8), (-10.0, -3.7)] {
             let output = Output::f32(min, max);
             assert_ne!(min + (max - min), max, "{min}..={max}");
             assert_eq!(f32::denormalize(0, &output), min, "{min}..={max}");
@@ -342,27 +351,21 @@ mod tests {
     }
 
     #[test]
-    fn reversed_integer_output() {
-        let output = Output::i16(1000, -1000);
-        assert_eq!(i16::denormalize(0, &output), 1000);
-        assert_eq!(i16::denormalize(ONE, &output), -1000);
+    fn signed_integer_output() {
+        let output = Output::i16(-1000, 1000);
+        assert_eq!(i16::denormalize(0, &output), -1000);
+        assert_eq!(i16::denormalize(ONE, &output), 1000);
         assert_eq!(i16::denormalize(ONE / 2, &output), 0);
-        assert_eq!(1001i16.clamp_to_range(&output), 1000);
-        assert_eq!((-1001i16).clamp_to_range(&output), -1000);
-        assert_eq!(999i16.clamp_to_range(&output), 999);
     }
 
     #[test]
     fn full_16_bit_output_spans_do_not_overflow() {
-        for (min, max) in [(0, u16::MAX), (u16::MAX, 0)] {
-            let output = Output::u16(min, max);
-            assert_eq!(u16::denormalize(0, &output), min);
-            assert_eq!(u16::denormalize(ONE, &output), max);
-        }
-        for (min, max) in [(i16::MIN, i16::MAX), (i16::MAX, i16::MIN)] {
-            let output = Output::i16(min, max);
-            assert_eq!(i16::denormalize(0, &output), min);
-            assert_eq!(i16::denormalize(ONE, &output), max);
-        }
+        let output = Output::u16(0, u16::MAX);
+        assert_eq!(u16::denormalize(0, &output), 0);
+        assert_eq!(u16::denormalize(ONE, &output), u16::MAX);
+
+        let output = Output::i16(i16::MIN, i16::MAX);
+        assert_eq!(i16::denormalize(0, &output), i16::MIN);
+        assert_eq!(i16::denormalize(ONE, &output), i16::MAX);
     }
 }

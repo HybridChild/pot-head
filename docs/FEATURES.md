@@ -50,17 +50,17 @@ A configuration built at run time outside a `static` must still be borrowed for 
 Each constructor and builder method checks its own settings and panics on a broken rule. In a `static` that panic is a compile error, and in a configuration built at run time an ordinary one, so a pot cannot be given a bad configuration:
 
 ```text
-error[E0080]: evaluation panicked: input_min must be below input_max
-   --> src/main.rs:3:39
+error[E0080]: evaluation panicked: output_min must be below output_max
+   --> src/main.rs:3:60
     |
-  3 | static BAD: Config<f32> = Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0));
-    |                                       ^^^^^^^^^^^^^^^^^^ evaluation of `BAD` failed inside this call
+  3 | static BAD: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(1.0, 0.0));
+    |                                                            ^^^^^^^^^^^^^^^^^^^^^ evaluation of `BAD` failed inside this call
 ```
 
 | Rule | Checked by |
 |------|------------|
-| `min < max`, and `max - min` at most 65535 | `Input::new` |
-| `min ≠ max`; for `f32`, both ends and their difference finite | `Output::*` |
+| `min ≠ max`, and the two at most 65535 apart | `Input::new` |
+| `min < max`; for `f32`, both ends and their difference finite | `Output::*` |
 | `threshold` in 0.0–1.0 | `change_threshold` |
 | `target` in the `Output` range, `margin` 0 or more | `snap_zones` |
 
@@ -84,7 +84,7 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 - The readings and the `Input` range have to be in the same units, which the compiler does not check. A reading outside the range is clamped to it.
 - If the HAL returns a `u32` reading, cast it with `as i32`.
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
-- `Output::*(min, max)` with `min` above `max` reverses the pot.
+- An `Input` with `min` above `max` reverses the pot, as in `Input::new(4095, 0)` for one whose readings fall as the knob turns up. The response curve keeps its shape. An `Output` range always rises.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
 - An `f32` output costs floating point only on a call in which the knob moved past the change threshold, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output. `set_output` costs about the same on a pot that has processed a reading since its last release.
 

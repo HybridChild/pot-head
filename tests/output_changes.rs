@@ -11,9 +11,11 @@ fn first_call_reports_even_the_initial_output() {
 
 #[test]
 fn output_before_the_first_call_is_the_range_min() {
-    static INVERTED: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(1000, 0));
-    let pot = PotHead::new(&INVERTED);
-    assert_eq!(pot.output(), 1000);
+    static RISING: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(100, 900));
+    static REVERSED: Config<u16> = Config::new(Input::new(1000, 0), Output::u16(100, 900));
+    for config in [&RISING, &REVERSED] {
+        assert_eq!(PotHead::new(config).output(), 100);
+    }
 }
 
 #[test]
@@ -94,27 +96,28 @@ fn grabbing_reports_nothing_until_the_knob_moves_the_output() {
 
 #[test]
 fn set_output_clamps_to_the_range() {
-    static RISING: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(100, 900));
-    let mut pot = PotHead::new(&RISING);
+    static INTEGER: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(100, 900));
+    let mut pot = PotHead::new(&INTEGER);
     pot.set_output(50);
     assert_eq!(pot.output(), 100);
     pot.set_output(1000);
     assert_eq!(pot.output(), 900);
 
-    static REVERSED: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(1.0, -1.0));
-    let mut pot = PotHead::new(&REVERSED);
+    static FLOAT: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(-1.0, 1.0));
+    let mut pot = PotHead::new(&FLOAT);
     pot.set_output(2.0);
     assert_eq!(pot.output(), 1.0);
     pot.set_output(-2.0);
     assert_eq!(pot.output(), -1.0);
+    pot.set_output(0.5);
     pot.set_output(f32::NAN);
-    assert_eq!(pot.output(), 1.0);
+    assert_eq!(pot.output(), -1.0);
 }
 
 #[test]
 fn set_output_is_exact_on_every_integer_range() {
     static FULL: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, u16::MAX));
-    static REVERSED: Config<i16> = Config::new(Input::new(0, 1000), Output::i16(10000, -10000));
+    static SIGNED: Config<i16> = Config::new(Input::new(0, 1000), Output::i16(-10000, 10000));
     static WIDE: Config<i32> = Config::new(Input::new(0, 1000), Output::i32(i32::MIN, i32::MAX));
 
     let mut pot = PotHead::new(&FULL);
@@ -122,7 +125,7 @@ fn set_output_is_exact_on_every_integer_range() {
         pot.set_output(value);
         assert_eq!(pot.output(), value);
     }
-    let mut pot = PotHead::new(&REVERSED);
+    let mut pot = PotHead::new(&SIGNED);
     for value in -10000..=10000 {
         pot.set_output(value);
         assert_eq!(pot.output(), value);

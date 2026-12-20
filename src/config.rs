@@ -24,7 +24,7 @@ use crate::snap_zones::SnapZone;
 /// ```compile_fail,E0080
 /// use pot_head::{Config, Input, Output};
 ///
-/// static BAD: Config<f32> = Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0));
+/// static BAD: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(1.0, 0.0));
 /// ```
 #[derive(Debug, Clone, Copy)]
 pub struct Config<TOut: 'static + OutputType> {
@@ -82,12 +82,11 @@ macro_rules! snap_zones_method {
             /// Panics unless every target is in the `Output` range and every margin is 0 or more.
             pub const fn snap_zones(mut self, zones: &'static [SnapZone<$t>]) -> Self {
                 let (min, max) = (self.output.min(), self.output.max());
-                let (low, high) = if min < max { (min, max) } else { (max, min) };
                 let mut i = 0;
                 while i < zones.len() {
                     let SnapZone { target, margin } = zones[i];
                     assert!(
-                        low <= target && target <= high,
+                        min <= target && target <= max,
                         "snap zone target must be in the output range"
                     );
                     assert!(margin >= 0 as $t, "snap zone margin must be 0 or more");

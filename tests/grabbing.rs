@@ -348,7 +348,7 @@ fn a_snap_zone_between_two_levels_puts_the_knob_on_the_held_output() {
     static RISING: Config<f32> =
         Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0)).snap_zones(&ZONES);
     static REVERSED: Config<f32> =
-        Config::new(Input::new(0, 4095), Output::f32(60.0, -6.0)).snap_zones(&ZONES);
+        Config::new(Input::new(4095, 0), Output::f32(-6.0, 60.0)).snap_zones(&ZONES);
 
     for config in [&RISING, &REVERSED] {
         let mut pot = PotHead::new(config);
