@@ -11,17 +11,11 @@ pub(crate) mod sealed {
     pub trait Scale: Copy + PartialOrd {
         /// What the output range precomputes for the conversion.
         type Factors: Copy + core::fmt::Debug;
-        fn denormalize(n: u16, output: &Output<Self>) -> Self
-        where
-            Self: super::OutputType;
+        fn denormalize(n: u16, output: &Output<Self>) -> Self;
         /// The nearest value in the output range, and the range's `min` for NaN.
-        fn clamp_to_range(self, output: &Output<Self>) -> Self
-        where
-            Self: super::OutputType;
+        fn clamp_to_range(self, output: &Output<Self>) -> Self;
         /// Whether a knob that gives `self` rests on the held output `held`, and so grabs it.
-        fn rests_on(self, held: Self, output: &Output<Self>) -> bool
-        where
-            Self: super::OutputType;
+        fn rests_on(self, held: Self, output: &Output<Self>) -> bool;
     }
 }
 
@@ -88,13 +82,13 @@ impl Input {
 /// static BAD: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(7, 7));
 /// ```
 #[derive(Clone, Copy, Debug)]
-pub struct Output<T: OutputType> {
+pub struct Output<T: sealed::Scale> {
     min: T,
     max: T,
     factors: <T as sealed::Scale>::Factors,
 }
 
-impl<T: OutputType> Output<T> {
+impl<T: sealed::Scale> Output<T> {
     /// The output at the bottom of the reading range.
     pub(crate) const fn min(&self) -> T {
         self.min
