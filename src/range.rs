@@ -7,7 +7,7 @@ use crate::fixed::ONE;
 pub(crate) mod sealed {
     use super::Output;
 
-    /// Maps Q15 into an output value, and compares output values for snap zones and grabbing.
+    /// Maps Q15 into an output value, and compares output values with the output range and with snap zones.
     pub trait Scale: Copy + PartialOrd {
         /// What the output range precomputes for the conversion.
         type Factors: Copy + core::fmt::Debug;
@@ -16,8 +16,6 @@ pub(crate) mod sealed {
         fn clamp_to_range(self, output: &Output<Self>) -> Self;
         /// Whether `self` is in `target ± margin`, for a `margin` of 0 or more.
         fn is_within(self, margin: Self, target: Self) -> bool;
-        /// Whether a knob that gives `self` rests on the held output `held`, and so grabs it.
-        fn rests_on(self, held: Self, output: &Output<Self>) -> bool;
     }
 }
 
@@ -164,12 +162,6 @@ impl sealed::Scale for f32 {
     fn is_within(self, margin: Self, target: Self) -> bool {
         (self - target).abs().to_bits() <= margin.abs().to_bits()
     }
-
-    /// Allows half a level, because a held value such as 0.7 on a range of 0.0 to 1.0 can lie between two levels, and a knob resting there never gives it exactly.
-    #[inline]
-    fn rests_on(self, held: Self, output: &Output<Self>) -> bool {
-        (self - held).abs() <= output.factors.abs() * 0.5
-    }
 }
 
 impl OutputType for f32 {}
@@ -211,11 +203,6 @@ macro_rules! integer_output_type {
             #[inline]
             fn is_within(self, margin: Self, target: Self) -> bool {
                 self >= target.saturating_sub(margin) && self <= target.saturating_add(margin)
-            }
-
-            #[inline]
-            fn rests_on(self, held: Self, _output: &Output<Self>) -> bool {
-                self == held
             }
         }
 
@@ -326,17 +313,6 @@ mod tests {
             assert_eq!(f32::NEG_INFINITY.clamp_to_range(&output), -60.0);
             assert_eq!(f32::INFINITY.clamp_to_range(&output), 6.0);
             assert_eq!(f32::NAN.clamp_to_range(&output), output.min);
-        }
-    }
-
-    #[test]
-    fn f32_rests_within_half_a_level() {
-        // One level is 1.0
-        for output in [Output::f32(0.0, 32768.0), Output::f32(32768.0, 0.0)] {
-            assert!(100.0f32.rests_on(100.5, &output));
-            assert!(100.0f32.rests_on(99.5, &output));
-            assert!(!100.0f32.rests_on(100.75, &output));
-            assert!(!100.0f32.rests_on(99.25, &output));
         }
     }
 

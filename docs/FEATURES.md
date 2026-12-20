@@ -256,7 +256,7 @@ Grabs on the first reading ✓
 
 A new pot follows the knob from its first reading, until `release()` or `set_output()` is called. Before that reading it has no value to hold, so `release()` has no effect on it. To start from a stored value instead, call `set_output` with it before the first `process()`.
 
-The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to be within half a level, 1/65536 of the range, so `process()` can report a change that small when the knob grabs the parameter. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
+The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to be equal, as they are for a snap zone's target, either end of the range and a value the knob itself gave. Any other value, such as 0.7, usually lies between two of the pipeline's levels, and the knob grabs it by crossing it. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
 
 ### Switching Active Parameters
 
