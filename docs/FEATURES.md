@@ -27,7 +27,8 @@ if let Some(level) = pot.process(adc_value) {
 | `logarithmic()` | Logarithmic response curve |
 | `change_threshold(threshold)` | Minimum knob movement that moves the output |
 | `snap_zones(zones)` | Exact values the output snaps to |
-| `grabbing()` | Grabbing |
+
+[Grabbing](#grabbing) has no method here: calling `release()` or `set_output()` on the pot starts it.
 
 ### Sharing a Configuration
 
@@ -224,10 +225,10 @@ With a change threshold, make each zone wide enough that a knob resting on the t
 
 ## Grabbing
 
-Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. The pot holds its output until the knob grabs it, by crossing that value from either side or resting on it. Other products call this pickup or soft takeover.
+Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. After `set_output()` or `release()`, the pot holds its output until the knob grabs it, by crossing that value from either side or resting on it. Other products call this pickup or soft takeover.
 
 ```rust
-.grabbing()
+pot.set_output(0.7);  // Hold 70% until the knob reaches it
 ```
 
 ```
@@ -241,11 +242,9 @@ Scenario C: Held = 0%, Physical = 0% (on it)
 Grabs on the first reading ✓
 ```
 
-A new pot holds the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_output` at startup with the parameter's initial value to hold that instead.
+A new pot follows the knob from its first reading, until `release()` or `set_output()` is called. To start from a stored value instead, call `set_output` with it before the first `process()`.
 
 The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to match to 1/32768 of the range, so a knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab a value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
-
-Without `grabbing()`, the knob controls the output at once, so the output may jump.
 
 ### Switching Active Parameters
 
@@ -257,6 +256,11 @@ let mut pots: [PotHead<f32>; NUM_BANDS] = /* ... */;
 let mut eq_gains = [0.0f32; NUM_BANDS];
 let mut active: usize = 0;
 
+// At startup: every band holds its gain until the knob grabs it
+for (pot, &gain) in pots.iter_mut().zip(eq_gains.iter()) {
+    pot.set_output(gain);
+}
+
 // In the main loop:
 let raw_adc: u16 = read_adc();
 if let Some(gain) = pots[active].process(raw_adc) {
@@ -264,6 +268,8 @@ if let Some(gain) = pots[active].process(raw_adc) {
     apply_eq_gain(active, gain);
 }
 ```
+
+The startup call matters for the idle instances. A new pot follows the knob, so without it a parameter jumps to the knob the first time its pot becomes active. Leave out the active instance if its parameter should start at the knob's position.
 
 To switch, call `release()` on the outgoing instance. The pot holds its output, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call.
 

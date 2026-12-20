@@ -9,8 +9,7 @@ use pot_head::*;
 static CONFIG: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
     .logarithmic()
     .change_threshold(0.01)
-    .snap_zones(&[SnapZone::new(0.5, 0.02)])
-    .grabbing();
+    .snap_zones(&[SnapZone::new(0.5, 0.02)]);
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
@@ -21,6 +20,8 @@ fn panic(_info: &PanicInfo) -> ! {
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
     let mut pot = PotHead::new(&CONFIG);
+    // A pot that is never released never waits for a grab, which would let LLVM drop the grabbing code.
+    pot.release();
 
     // Volatile input and output keep LLVM from folding the pipeline away, and the loop links both the first call and the comparison with the previous output.
     loop {

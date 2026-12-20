@@ -63,8 +63,7 @@ static VOLUME_CONFIG: Config<f32> = Config::new(
 .snap_zones(&[
     SnapZone::new(0.0, 0.002), // 0.000-0.002 snaps to silence
     SnapZone::new(1.0, 0.02),  // 0.98-1.00 snaps to unity gain
-])
-.grabbing();
+]);
 
 // Create potentiometer instance; `new` is const and cannot fail
 let mut volume_pot = PotHead::new(&VOLUME_CONFIG);

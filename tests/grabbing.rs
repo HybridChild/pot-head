@@ -3,35 +3,27 @@ use common::{assert_near, output_after};
 
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
-static CONFIG_WITHOUT_GRABBING: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0));
+static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0));
 
-static CONFIG_GRABBING: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0)).grabbing();
+static CONFIG_SNAPPED: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0)).snap_zones(&[SnapZone::new(0.5, 0.05)]);
 
-static CONFIG_GRABBING_SNAPPED: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
-        .snap_zones(&[SnapZone::new(0.5, 0.05)])
-        .grabbing();
+static CONFIG_BOTTOM_SNAP: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0)).snap_zones(&[SnapZone::new(0.0, 0.02)]);
 
-static CONFIG_GRABBING_BOTTOM_SNAP: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
-        .snap_zones(&[SnapZone::new(0.0, 0.02)])
-        .grabbing();
+static CONFIG_WIDE: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 200.0));
 
-static CONFIG_GRABBING_WIDE: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 200.0)).grabbing();
-
-static CONFIG_GRABBING_THRESHOLD: Config<f32> =
-    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
-        .change_threshold(0.05)
-        .grabbing();
+static CONFIG_THRESHOLD: Config<f32> =
+    Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0)).change_threshold(0.05);
 
 #[test]
-fn without_grabbing_the_output_follows_the_knob_at_once() {
-    let mut pot = PotHead::new(&CONFIG_WITHOUT_GRABBING);
+fn new_pot_follows_the_knob_from_its_first_reading() {
+    let mut pot = PotHead::new(&CONFIG);
+    assert!(!pot.is_waiting_for_grab());
 
-    assert_near(output_after(&mut pot, 500), 0.5);
+    // The knob starts at 70%, away from the 0.0 a new pot outputs
+    assert!(pot.process(700).is_some());
+    assert_near(pot.output(), 0.7);
     assert_near(output_after(&mut pot, 200), 0.2);
     assert_near(output_after(&mut pot, 800), 0.8);
 
@@ -39,8 +31,20 @@ fn without_grabbing_the_output_follows_the_knob_at_once() {
 }
 
 #[test]
+fn released_new_pot_holds_the_bottom_of_the_range() {
+    let mut pot = PotHead::new(&CONFIG);
+    pot.release();
+
+    assert_eq!(pot.process(700), Some(0.0));
+    assert!(pot.is_waiting_for_grab());
+    assert_eq!(output_after(&mut pot, 0), 0.0);
+    assert!(!pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 300), 0.3);
+}
+
+#[test]
 fn grabs_from_below() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
+    let mut pot = PotHead::new(&CONFIG);
 
     // Set the output to 70%
     pot.set_output(0.7);
@@ -62,7 +66,7 @@ fn grabs_from_below() {
 
 #[test]
 fn grabs_from_above() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
+    let mut pot = PotHead::new(&CONFIG);
 
     // Set the output to 30%
     pot.set_output(0.3);
@@ -84,7 +88,7 @@ fn grabs_from_above() {
 
 #[test]
 fn physical_position_tracking() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
+    let mut pot = PotHead::new(&CONFIG);
 
     // Set the output to 70%
     pot.set_output(0.7);
@@ -107,10 +111,9 @@ fn physical_position_tracking() {
 
 #[test]
 fn set_output_resets_grab() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
+    let mut pot = PotHead::new(&CONFIG);
 
-    // Grab pot at its initial 0% and move it to 50%
-    pot.process(0);
+    // A new pot follows the knob
     pot.process(500);
     assert!(!pot.is_waiting_for_grab());
 
@@ -127,10 +130,9 @@ fn set_output_resets_grab() {
 
 #[test]
 fn release_holds_the_output() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
+    let mut pot = PotHead::new(&CONFIG);
 
-    // Grab pot at its initial 0% and move it to 60%
-    pot.process(0);
+    // A new pot follows the knob
     pot.process(600);
     assert!(!pot.is_waiting_for_grab());
     assert_near(pot.output(), 0.6);
@@ -155,11 +157,10 @@ fn release_holds_the_output() {
 #[test]
 fn release_for_mode_switching() {
     // Simulate switching between volume and backlight control
-    let mut volume_pot = PotHead::new(&CONFIG_GRABBING);
-    let mut backlight_pot = PotHead::new(&CONFIG_GRABBING);
+    let mut volume_pot = PotHead::new(&CONFIG);
+    let mut backlight_pot = PotHead::new(&CONFIG);
 
-    // Volume mode: pot grabbed at its initial 0% and moved to 50%
-    volume_pot.process(0);
+    // Volume mode: the new pot follows the knob
     volume_pot.process(500);
     assert_near(volume_pot.output(), 0.5);
     assert!(!volume_pot.is_waiting_for_grab());
@@ -188,7 +189,7 @@ fn release_holds_the_snapped_output() {
     // release() must hold the snapped output, not the physical position:
     // the raw position inside the snap zone would make the held value drift (e.g. 0.48
     // instead of 0.5) when the user returns to this parameter.
-    let mut pot = PotHead::new(&CONFIG_GRABBING_SNAPPED);
+    let mut pot = PotHead::new(&CONFIG_SNAPPED);
 
     // Simulate a parameter already set to the snap target (0.5).
     pot.set_output(0.5);
@@ -215,7 +216,7 @@ fn release_holds_the_snapped_output() {
 
 #[test]
 fn getters_use_output_space() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING_WIDE);
+    let mut pot = PotHead::new(&CONFIG_WIDE);
 
     pot.set_output(150.0);
     pot.process(250);
@@ -230,18 +231,19 @@ fn getters_use_output_space() {
 }
 
 #[test]
-fn grabs_pot_resting_at_initial_output() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
+fn grabs_pot_resting_at_the_bottom_of_the_range() {
+    let mut pot = PotHead::new(&CONFIG);
+    pot.set_output(0.0);
 
-    // A new pot holds 0.0, where this pot rests
     assert_eq!(output_after(&mut pot, 0), 0.0);
     assert!(!pot.is_waiting_for_grab());
     assert_eq!(output_after(&mut pot, 0), 0.0);
 }
 
 #[test]
-fn grabs_pot_swept_up_from_initial_output() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
+fn grabs_pot_swept_up_from_the_bottom_of_the_range() {
+    let mut pot = PotHead::new(&CONFIG);
+    pot.set_output(0.0);
 
     pot.process(0);
     assert_near(output_after(&mut pot, 300), 0.3);
@@ -250,20 +252,8 @@ fn grabs_pot_swept_up_from_initial_output() {
 }
 
 #[test]
-fn holds_initial_output_below_the_knob() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
-
-    // A new pot holds 0.0, so a knob that starts at 70% has to come down to it
-    assert_eq!(output_after(&mut pot, 700), 0.0);
-    assert_eq!(output_after(&mut pot, 800), 0.0);
-    assert!(pot.is_waiting_for_grab());
-    assert_eq!(output_after(&mut pot, 0), 0.0);
-    assert!(!pot.is_waiting_for_grab());
-}
-
-#[test]
 fn grabs_pot_resting_at_set_output() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING);
+    let mut pot = PotHead::new(&CONFIG);
 
     pot.set_output(0.5);
     assert_near(output_after(&mut pot, 500), 0.5);
@@ -273,11 +263,10 @@ fn grabs_pot_resting_at_set_output() {
 
 #[test]
 fn grabs_pot_at_any_reading_that_shows_the_held_output() {
-    static PLAIN: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
-    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127)).grabbing();
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
 
     for reading in 0..=4095 {
-        let shown = output_after(&mut PotHead::new(&PLAIN), reading);
+        let shown = output_after(&mut PotHead::new(&MIDI), reading);
         let mut pot = PotHead::new(&MIDI);
         pot.set_output(shown);
 
@@ -288,7 +277,7 @@ fn grabs_pot_at_any_reading_that_shows_the_held_output() {
 
 #[test]
 fn waits_one_output_step_away_from_the_held_output() {
-    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127)).grabbing();
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
     let mut pot = PotHead::new(&MIDI);
     pot.set_output(64);
 
@@ -302,9 +291,10 @@ fn waits_one_output_step_away_from_the_held_output() {
 }
 
 #[test]
-fn grabs_new_pot_whose_readings_stop_short_of_the_end() {
-    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127)).grabbing();
+fn grabs_pot_whose_readings_stop_short_of_the_end() {
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095), Output::u8(0, 127));
     let mut pot = PotHead::new(&MIDI);
+    pot.set_output(0);
 
     // This ADC never reads below 8
     assert_eq!(output_after(&mut pot, 8), 0);
@@ -313,10 +303,11 @@ fn grabs_new_pot_whose_readings_stop_short_of_the_end() {
 }
 
 #[test]
-fn grabs_pot_resting_in_snap_zone_at_initial_output() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING_BOTTOM_SNAP);
+fn grabs_pot_resting_in_snap_zone_at_the_held_output() {
+    let mut pot = PotHead::new(&CONFIG_BOTTOM_SNAP);
+    pot.set_output(0.0);
 
-    // 1% snaps to 0.0, the initial output
+    // 1% snaps to 0.0, the held output
     assert_eq!(output_after(&mut pot, 10), 0.0);
     assert!(!pot.is_waiting_for_grab());
     assert_near(output_after(&mut pot, 500), 0.5);
@@ -347,22 +338,21 @@ fn assert_resumed_pot_waits(
 
 #[test]
 fn resumed_pot_waits_below_its_value() {
-    for config in [&CONFIG_GRABBING, &CONFIG_GRABBING_THRESHOLD] {
+    for config in [&CONFIG, &CONFIG_THRESHOLD] {
         assert_resumed_pot_waits(config, 700, &[200, 200, 400, 640], 760);
     }
 }
 
 #[test]
 fn resumed_pot_waits_above_its_value() {
-    for config in [&CONFIG_GRABBING, &CONFIG_GRABBING_THRESHOLD] {
+    for config in [&CONFIG, &CONFIG_THRESHOLD] {
         assert_resumed_pot_waits(config, 300, &[800, 800, 600, 360], 240);
     }
 }
 
 #[test]
 fn set_output_on_an_idle_pot_is_enough_to_resume_it() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING_THRESHOLD);
-    pot.process(0);
+    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
     pot.process(300);
     assert!(!pot.is_waiting_for_grab());
 
@@ -376,7 +366,7 @@ fn set_output_on_an_idle_pot_is_enough_to_resume_it() {
 
 #[test]
 fn physical_position_moves_only_past_the_change_threshold() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING_THRESHOLD);
+    let mut pot = PotHead::new(&CONFIG_THRESHOLD);
     pot.set_output(0.7);
 
     pot.process(300);
@@ -399,8 +389,7 @@ fn physical_position_moves_only_past_the_change_threshold() {
 fn physical_position_is_after_the_curve() {
     static CONFIG: Config<f32> = Config::new(Input::new(0, 1000), Output::f32(0.0, 1.0))
         .logarithmic()
-        .change_threshold(0.05)
-        .grabbing();
+        .change_threshold(0.05);
     let mut pot = PotHead::new(&CONFIG);
     pot.set_output(0.7);
 
@@ -417,8 +406,7 @@ fn physical_position_is_after_the_curve() {
 
 #[test]
 fn physical_position_ignores_snap_zones() {
-    let mut pot = PotHead::new(&CONFIG_GRABBING_SNAPPED);
-    pot.process(0);
+    let mut pot = PotHead::new(&CONFIG_SNAPPED);
     pot.process(400);
     assert!(!pot.is_waiting_for_grab());
 

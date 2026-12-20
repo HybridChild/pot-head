@@ -20,13 +20,18 @@ pub struct PotAdapter<TOut: 'static + OutputType> {
     output_max: TOut,
     change_threshold: Option<f32>,
     zones: &'static [ZoneSpec],
+    /// Whether the knob has to grab the parameter again after a switch.
+    grabbing: bool,
 }
 
 impl<TOut> PotAdapter<TOut>
 where
     TOut: OutputType + PartialOrd + AsPrimitive<f32> + Display,
 {
-    pub fn new(pot: PotHead<TOut>, spec: &PotSpec<TOut>) -> Self {
+    pub fn new(mut pot: PotHead<TOut>, spec: &PotSpec<TOut>) -> Self {
+        if let Some(value) = spec.stored_output {
+            pot.set_output(value);
+        }
         let (input_min, input_max) = spec.input_range;
         let (output_min, output_max) = spec.output_range;
 
@@ -43,6 +48,7 @@ where
             output_max,
             change_threshold: spec.change_threshold,
             zones: spec.zones,
+            grabbing: spec.stored_output.is_some(),
         }
     }
 }
@@ -151,6 +157,8 @@ where
     }
 
     fn release(&mut self) {
-        self.pot.release();
+        if self.grabbing {
+            self.pot.release();
+        }
     }
 }

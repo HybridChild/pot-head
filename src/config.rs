@@ -34,8 +34,6 @@ pub struct Config<TOut: OutputType> {
     /// In Q15; 0 when the stage is off.
     pub(crate) change_threshold: u16,
     pub(crate) snap_zones: &'static [SnapZone],
-    /// Whether the knob has to grab the parameter before it controls it.
-    pub(crate) grabbing: bool,
 }
 
 impl<TOut: OutputType> Config<TOut> {
@@ -47,7 +45,6 @@ impl<TOut: OutputType> Config<TOut> {
             curve: Curve::Linear,
             change_threshold: 0,
             snap_zones: &[],
-            grabbing: false,
         }
     }
 
@@ -78,14 +75,6 @@ impl<TOut: OutputType> Config<TOut> {
     /// Output a zone's target for a value inside it, after the change threshold and the curve. Zones are checked in order and the first one containing the value applies, so zones may overlap.
     pub const fn snap_zones(mut self, zones: &'static [SnapZone]) -> Self {
         self.snap_zones = zones;
-        self
-    }
-
-    /// Make the knob grab the parameter before it controls it: the pot holds its output until the knob crosses that value, from either side, or rests on it. Without this call the knob controls the output at once, so the output jumps when the two differ, such as after a preset change.
-    ///
-    /// A new pot holds the `min` its `Output` range was built with; [`PotHead::set_output`](crate::PotHead::set_output) sets another value.
-    pub const fn grabbing(mut self) -> Self {
-        self.grabbing = true;
         self
     }
 }
