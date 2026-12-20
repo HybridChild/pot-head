@@ -11,7 +11,7 @@ This document holds the reasons that span several declarations. A reason that go
 - [Normalized space](#normalized-space)
 - [Fixed point](#fixed-point)
 - [Configuration](#configuration)
-- [Grab mode](#grab-mode)
+- [Grabbing](#grabbing)
 - [Non-goals](#non-goals)
 
 ## What this is
@@ -20,7 +20,7 @@ The application reads its ADC and passes the reading to `process()`, which retur
 
 A `PotHead` is one pot. It holds a reference to its configuration and its runtime state, and nothing else.
 
-**`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and the change threshold and grab mode exist to hold the value still. The pot already keeps its last output, which is the virtual value grab mode holds, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
+**`process()` reports a change.** What a pot drives, such as a MIDI message, a parameter update or a redraw, acts when the value changes, and the change threshold and grabbing exist to hold the value still. The pot already keeps its last output, which is what it holds while it waits for a grab, so it returns `None` for a held output rather than make every application keep and compare a copy of its own; `output()` reads the value whenever it is needed.
 
 - An integer output is compared as `TOut`, because neighbouring fixed-point levels can round to the same integer, and a MIDI pot should not report a change its value does not show. An `f32` output is compared as levels, which takes no floating point. The price is that a range that is narrow but far from zero, such as 1000.0 to 1001.0, can report the same value twice, since neighbouring levels there round to the same `f32`.
 - The first call always reports, so the application learns the starting value even when it equals the initial state.
@@ -31,7 +31,7 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 Every reading passes through the same stages in the same order:
 
 ```text
-  TIn ──► normalize ──► curve ──► change threshold ──► snap zones ──► grab mode ──► denormalize ──► TOut
+  TIn ──► normalize ──► curve ──► change threshold ──► snap zones ──► grabbing ──► denormalize ──► TOut
                   └─────────────────── u16, 0 to 0x8000 (0.0 to 1.0) ──────────────────┘
 ```
 
@@ -43,15 +43,15 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **The ends of the range always pass the change threshold.** A slow turn moves the output in steps just above the threshold, and the last step rarely lands on the end, so without the exception the output would stop up to a threshold short: a MIDI pot would stick at 126. The exception does not let noise through, because leaving the end still takes a change above the threshold.
 
-**Snap zones come after the change threshold.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so the only stage after it is grab mode, which holds or passes the value but never changes it.
+**Snap zones come after the change threshold.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so the only stage after it is grabbing, which holds or passes the value but never changes it.
 
 **Never apply the change threshold after snap zones.** It would hold the output short of a target closer than the threshold, so a snap to 0.5 could stop at 0.49.
 
 **Never add a zone that holds the last output.** The output inside it would be whatever the last reading before the zone gave, so it would depend on how fast the knob turns: with such a zone at 50% ±5%, a knob that jumps from 90% to 50% would leave the output at 90%. A snap zone gives a center detent whose output depends only on where the knob is.
 
-**Grab mode comes last.** Grab mode compares the knob with the parameter's virtual value, which is an output value, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the virtual value grabs it there.
+**Grabbing comes last.** It compares the knob with the held output, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the held output grabs it there.
 
-**Never add a stage after grab mode.** While the pot waits for a grab, its output is the virtual value, and a later stage would change a value the knob does not yet control.
+**Never add a stage after grabbing.** While the pot waits for a grab it holds its output, and a later stage would change a value the knob does not yet control.
 
 ## Normalized space
 
@@ -73,7 +73,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **Settings are converted once, when the configuration is built.** The application writes `f32` fractions, and the `const fn`s that build the `static` turn them into fixed point, so `process()` never sees an `f32` setting.
 
-**Readings round to the nearest level.** A knob at 70% of its travel then normalizes to the same level as `set_virtual_value` of 70% of the output, so grab mode sees the two as equal. The reciprocal of the reading range is itself rounded, which can put a reading one level off. On a full-scale range of 8, 10, 12 or 14 bits it never does.
+**Readings round to the nearest level.** A knob at 70% of its travel then normalizes to the same level as `set_output` of 70% of the output, so grabbing sees the two as equal. The reciprocal of the reading range is itself rounded, which can put a reading one level off. On a full-scale range of 8, 10, 12 or 14 bits it never does.
 
 **Readings are at most 16 bits wide.** Normalizing is then one `u32` multiply and a shift. A 32-bit reading would need a second path in 64-bit arithmetic, for precision that the 32769 levels cannot hold.
 
@@ -89,13 +89,13 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TIn` or `TOut`, so each range is checked by a constructor named after its concrete type, `Input::u16(0, 4095)`, and `Config::new` only stores the two. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
 
-**Every stage is always compiled in.** The configuration alone decides which stages run, so one build of the crate serves every pot, and the API, the tests and the measurements have a single variant. The price is that a pot without grab mode still carries its state, 1 of the pot's 12 bytes.
+**Every stage is always compiled in.** The configuration alone decides which stages run, so one build of the crate serves every pot, and the API, the tests and the measurements have a single variant. The price is that a pot without grabbing still carries its state, 1 of the pot's 12 bytes.
 
-## Grab mode
+## Grabbing
 
-**A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's virtual value and whether the knob has grabbed it, and only the active pot is processed. Switching is `release()` on the outgoing pot, with nothing to look up. Which parameter is active belongs to the application.
+**A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's value and whether the knob has grabbed it, and only the active pot is processed. Switching is `release()` on the outgoing pot, with nothing to look up. Which parameter is active belongs to the application.
 
-**Resting on the virtual value means showing the same output.** Grab mode and change reporting share one check for whether two outputs are the same. Comparing levels would leave a MIDI pot waiting while the knob and the parameter both show 64, because some 256 levels round to 64 and the virtual value is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end has nothing beyond it to cross from. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
+**Resting on the held output means showing the same output.** Grabbing and change reporting share one check for whether two outputs are the same. Comparing levels would leave a MIDI pot waiting while the knob and the parameter both show 64, because some 256 levels round to 64 and the held output is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end has nothing beyond it to cross from. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
 
 ## Non-goals
 
@@ -105,5 +105,5 @@ What the rule leaves out belongs to the application:
 
 - **Reading hardware.** The application reads the ADC and passes the reading in.
 - **Filtering noise.** Noise belongs to the knob, while a pot belongs to a parameter: a filter inside the pot would give a knob shared by N parameters N filters, all but the active one stale. Normalizing is linear, so a filter works as well on the raw readings, and better at the two ends, where clamping the noise first would pull the average inward. [FEATURES.md](FEATURES.md#noisy-readings) has a recipe.
-- **Switching on a threshold.** An application that needs a switch compares `output()` with two levels, one to turn on and a lower one to turn off. A stage that did it would reduce the pot to two values, and the curve, snap zones and grab mode mean nothing for those.
+- **Switching on a threshold.** An application that needs a switch compares `output()` with two levels, one to turn on and a lower one to turn off. A stage that did it would reduce the pot to two values, and the curve, snap zones and grabbing mean nothing for those.
 - **Parameter management.** Which parameter a knob controls, presets and their storage belong to the application. A pot holds one parameter's grab state.

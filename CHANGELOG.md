@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, and `None` while the output is held. A held call skips the conversion to `TOut`.
-- A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)`, `.snap_zones(zones)` and `.pickup()`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
+- A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)`, `.snap_zones(zones)` and `.grabbing()`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
 - A `PotHead` takes 12 bytes of RAM on a 32-bit target, down from 40, or from 24 without the `grab-mode` feature.
 - The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
@@ -23,17 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
 - `SnapZone::new` panics on a target or threshold outside 0.0–1.0. It takes only those two, as in `SnapZone::new(0.5, 0.05)`. `SnapZone` takes no type parameter, and its fields are private.
 - The modules `curves` and `snap_zones` are private. Import `SnapZone` from the crate root, as in `pot_head::SnapZone`.
-- A value passed to `PotHead::set_virtual_value` is the pot's output at once, which `output()` returns.
-- Pickup, now turned on by `Config::pickup()`, grabs when the knob crosses the virtual value from either side, or rests on it, which with an integer output means any reading that gives the same output value. It used to grab any knob at or above the virtual value, so the output jumped when the knob started above it. A new pot now holds its output's `min` until the knob reaches it; call `set_virtual_value` at startup with the parameter's initial value.
-- `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_virtual_value`, instead of a normalized `f32`.
+- `PotHead::set_virtual_value()` is now `PotHead::set_output()`. The value is the pot's output at once, which `output()` returns.
+- Grab mode is now called grabbing and is turned on by `Config::grabbing()`. The knob grabs the parameter when it crosses the held output from either side, or rests on it, which with an integer output means any reading that gives the same output value. It used to grab any knob at or above that value, so the output jumped when the knob started above it. A new pot now holds its output's `min` until the knob reaches it; call `set_output` at startup with the parameter's initial value.
+- `PotHead::physical_position()` returns `TOut`, in the same output space as `process()` and `set_output`, instead of a normalized `f32`.
 
 ### Removed
 - Dead zones, `SnapZoneType::Dead`, and with them `SnapZoneType`. Every zone snaps to its target; for a center detent, use a snap zone there.
 - Noise filtering: `NoiseFilter`, `EmaFilter`, `MovingAvgFilter` and the `moving-average` feature. Filter each ADC channel before `process()`, with one filter per knob; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe.
 - The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how.
 - `PotHead::attach()` and `PotHead::detach()`, replaced by `PotHead::release()`. The incoming pot needs no call.
-- `GrabMode` and the `grab_mode` module, replaced by `Config::pickup()`, which behaves as `GrabMode::PassThrough` did. For `GrabMode::None`, leave the call out.
-- The `grab-mode` feature. Grab mode is always available; drop `grab-mode` from `features` in your `Cargo.toml`.
+- `GrabMode` and the `grab_mode` module, replaced by `Config::grabbing()`, which behaves as `GrabMode::PassThrough` did. For `GrabMode::None`, leave the call out.
+- The `grab-mode` feature. Grabbing is always available; drop `grab-mode` from `features` in your `Cargo.toml`.
 - The `std-math` feature and the `libm`, `num-traits` and `heapless` dependencies. The crate has no dependencies.
 - Readings and outputs of any other primitive number type, such as `f32` or `u32` readings. Cast a `u32` ADC reading with `as u16`.
 - `PotHead::current_output()`. `output()` returns the same value in output units.
@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The change threshold lets the output reach both ends of its range. A slow turn used to stop up to a threshold short, such as at 126 of a 0–127 range, unless a snap zone covered the end.
-- `Config::pickup()`, formerly `GrabMode::PassThrough`, grabs a pot that rests on the virtual value or starts from it. A new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
+- `Config::grabbing()`, formerly `GrabMode::PassThrough`, grabs a pot that rests on the held output or starts from it. A new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
 - An `f32` output at the top of its range is exactly `max`. Rounding used to leave some ranges just short of it or just past it, such as -3.8000002 for -10.0 to -3.8.
 
 ## [0.2.1] - 2026-03-13

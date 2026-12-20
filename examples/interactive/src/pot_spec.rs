@@ -93,8 +93,8 @@ static SNAP_POT_CONFIG: Config<u16, f32> =
         .snap_zones(&SNAP_POT_ZONES);
 
 const MIDI: (i32, i32) = (0, 127);
-static PICKUP_POT_CONFIG: Config<u16, i32> =
-    Config::new(Input::u16(INPUT.0, INPUT.1), Output::i32(MIDI.0, MIDI.1)).pickup();
+static GRABBING_POT_CONFIG: Config<u16, i32> =
+    Config::new(Input::u16(INPUT.0, INPUT.1), Output::i32(MIDI.0, MIDI.1)).grabbing();
 
 // Pre-defined pot specifications
 pub const RAW_POT: PotSpec<u16, f32> = PotSpec {
@@ -152,9 +152,9 @@ pub const SNAP_POT: PotSpec<u16, f32> = PotSpec {
     precision: 3,
 };
 
-pub const PICKUP_POT: PotSpec<u16, i32> = PotSpec {
-    label: "Pickup Mode Pot",
-    config: &PICKUP_POT_CONFIG,
+pub const GRABBING_POT: PotSpec<u16, i32> = PotSpec {
+    label: "Grabbing Pot",
+    config: &GRABBING_POT_CONFIG,
     input_range: INPUT,
     output_range: MIDI,
     change_threshold: None,
