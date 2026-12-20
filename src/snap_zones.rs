@@ -1,4 +1,4 @@
-//! Snap zones, applied to the Q15 value after the change threshold.
+//! Snap zones, applied to the Q15 value after the curve.
 
 use crate::fixed::{ONE, from_fraction, is_fraction};
 

@@ -19,7 +19,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 
 - ✅ **Dual type parameters** - Separate input (ADC) and output types (`PotHead<u16, f32>`)
 - ✅ **Response curves** - Linear and logarithmic
-- ✅ **Change threshold** - Hysteresis that holds the output still until the knob moves it by more than a set amount
+- ✅ **Change threshold** - Hysteresis that holds the output still until the knob moves by more than a set amount
 - ✅ **Snap zones** - Output an exact value, such as 0 dB or the center, anywhere near it
 - ✅ **Grabbing** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump
 - ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
@@ -39,8 +39,8 @@ Input processing follows a fixed order:
 ```
 Input (TIn)
   → Normalize to a fixed-point fraction (0.0-1.0)
-  → Response Curve
   → Change Threshold
+  → Response Curve
   → Snap Zones
   → Grabbing
   → Denormalize to TOut
@@ -69,7 +69,7 @@ static VOLUME_CONFIG: Config<u16, f32> = Config::new(
     Output::f32(-60.0, 0.0),   // -60dB to 0dB (silence to unity gain)
 )
 .logarithmic()
-.change_threshold(0.01)        // 1% threshold
+.change_threshold(0.01)        // 1% of knob travel
 // Snap zones act on the normalized 0.0-1.0 curve output, not on the dB value
 .snap_zones(&[
     SnapZone::new(0.0, 0.02),  // 0.00-0.02 snaps to -60dB

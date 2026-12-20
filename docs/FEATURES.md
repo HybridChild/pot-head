@@ -25,7 +25,7 @@ if let Some(level) = pot.process(adc_value) {
 | Method | Stage |
 |--------|-------|
 | `logarithmic()` | Logarithmic response curve |
-| `change_threshold(threshold)` | Minimum change that moves the output |
+| `change_threshold(threshold)` | Minimum knob movement that moves the output |
 | `snap_zones(zones)` | Exact values the output snaps to |
 | `grabbing()` | Grabbing |
 
@@ -132,7 +132,7 @@ The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table (258 byte
 
 1. Use the ADC's hardware oversampling where it has it.
 2. Otherwise filter each ADC channel, with one filter per knob and not one per parameter. Update it on every reading, whichever pot is active, so it always holds the knob's current position.
-3. Set `change_threshold` above what noise remains, peak to peak. The logarithmic curve multiplies the noise at the top of the range by 3.2, so there the threshold has to cover 3.2 times the input noise.
+3. Set `change_threshold` above what noise remains, peak to peak, as a fraction of the `Input` range. The same threshold works with either response curve.
 4. Never filter the output: a filter turns each held step back into a ramp.
 
 An exponential moving average needs no floating point:
@@ -171,13 +171,13 @@ loop {
 
 ## Change Threshold
 
-Hold the output still until the knob moves it by more than a set amount:
+Hold the output still until the knob moves by more than a set amount:
 
 ```rust
 .change_threshold(0.05)
 ```
 
-The threshold is a fraction of the output range and applies after the curve: the value moves only when it differs from the held one by more than the threshold. It is off by default, and a threshold of 0.0 passes every change through.
+The threshold is a fraction of knob travel, meaning of the `Input` range, and applies before the curve: the output moves only when the knob is more than the threshold away from where it last moved the output. Through the logarithmic curve the same threshold therefore gives fine output steps at the bottom and coarse ones at the top: 0.01 is about 0.16% of the output range at the bottom and 3% at the top. It is off by default, and a threshold of 0.0 passes every change through.
 
 The two ends of the range always pass, so a slow turn reaches the exact `min` and `max` of the `Output` without snap zones there. The reading has to reach the end of the `Input` range, so for a knob that stops short of it, narrow that range or add a snap zone. Leaving an end takes a change above the threshold like any other, so noise at an end is held.
 
@@ -190,7 +190,7 @@ on = if on { pot.output() > 0.4 } else { pot.output() >= 0.6 };
 
 ## Snap Zones
 
-A zone covers `target ± threshold` and outputs exactly `target` anywhere inside it. It acts on the value after the curve and the change threshold, so both are fractions of the output range, not of knob travel. A `target` or `threshold` outside 0.0–1.0 does not compile.
+A zone covers `target ± threshold` and outputs exactly `target` anywhere inside it. It acts on the value after the curve, so both are fractions of the output range, not of knob travel as the change threshold is. A `target` or `threshold` outside 0.0–1.0 does not compile.
 
 ```rust
 .snap_zones(&[

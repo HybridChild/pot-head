@@ -30,12 +30,15 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     pub fn process(&mut self, input: TIn) -> Option<TOut> {
         let normalized = input.normalize(&self.config.input);
 
-        let curved = self.config.curve.apply(normalized);
+        let held = change_threshold::apply(
+            self.config.change_threshold,
+            normalized,
+            &mut self.state.held,
+        );
 
-        let held =
-            change_threshold::apply(self.config.change_threshold, curved, &mut self.state.held);
+        let curved = self.config.curve.apply(held);
 
-        let snapped = self.apply_snap_zones(held);
+        let snapped = self.apply_snap_zones(curved);
 
         let output = self.apply_grabbing(snapped);
 
@@ -88,11 +91,14 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
         }
     }
 
-    /// Where the knob is, in the same output space as [`output`](Self::output): the value after the curve and the change threshold, before snap zones and grabbing.
+    /// Where the knob is, in the same output space as [`output`](Self::output): the value after the change threshold and the curve, before snap zones and grabbing.
     ///
     /// For a display that shows the knob beside the held output while the pot waits for a grab.
     pub fn physical_position(&self) -> TOut {
-        TOut::denormalize(self.state.held, &self.config.output)
+        TOut::denormalize(
+            self.config.curve.apply(self.state.held),
+            &self.config.output,
+        )
     }
 
     /// Whether the pot is holding its output until the knob reaches it. Always false without [`Config::grabbing`].
@@ -123,7 +129,7 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 /// A pot's runtime state. Every value is in Q15.
 #[derive(Debug, Clone, Copy)]
 struct State {
-    /// The knob's position after the change threshold, which moves it only when the curve's output differs from it by more than the threshold or is an end of the range.
+    /// The knob's position after the change threshold and before the curve. It moves only when the normalized reading differs from it by more than the threshold or is an end of the range.
     held: u16,
 
     /// The last output, which the next output is compared with. With grabbing it is also the held output, which stays until the knob grabs it.

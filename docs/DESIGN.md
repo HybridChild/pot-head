@@ -31,7 +31,7 @@ A `PotHead` is one pot. It holds a reference to its configuration and its runtim
 Every reading passes through the same stages in the same order:
 
 ```text
-  TIn ──► normalize ──► curve ──► change threshold ──► snap zones ──► grabbing ──► denormalize ──► TOut
+  TIn ──► normalize ──► change threshold ──► curve ──► snap zones ──► grabbing ──► denormalize ──► TOut
                   └─────────────────── u16, 0 to 0x8000 (0.0 to 1.0) ──────────────────┘
 ```
 
@@ -39,11 +39,13 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **Normalize first, denormalize last.** Normalizing clamps the reading to `input_min..=input_max` and maps it to 0.0–1.0. Only these two stages know `TIn` and `TOut`.
 
-**The change threshold comes after the curve.** It decides when the output may move, so it measures change in the output: a threshold of 0.01 means the output never moves by less than 1% of its range, at either end of the knob, except to land on an end.
+**The change threshold comes before the curve.** It holds the output still against the noise in the readings, and that noise is the same size in knob travel wherever the knob is, so one threshold fits the whole range.
 
-**The ends of the range always pass the change threshold.** A slow turn moves the output in steps just above the threshold, and the last step rarely lands on the end, so without the exception the output would stop up to a threshold short: a MIDI pot would stick at 126. The exception does not let noise through, because leaving the end still takes a change above the threshold.
+**Never apply the change threshold after the curve.** The logarithmic curve multiplies noise by 3.2 at the top of the range and by 0.16 at the bottom. A threshold there would have to cover the noise at the top, and at the bottom the knob would then have to travel some 20 times the noise before the output moved.
 
-**Snap zones come after the change threshold.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so the only stage after it is grabbing, which holds or passes the value but never changes it.
+**The ends of the range always pass the change threshold.** A slow turn moves the held value in steps just above the threshold, and the last step rarely lands on the end, so without the exception it would stop up to a threshold short: a MIDI pot would stick at 126. The exception does not let noise through, because leaving the end still takes a change above the threshold.
+
+**Snap zones come after the curve.** A snap zone's target is the exact value the output takes, such as 0 dB at the top of a volume control, so the only stage after it is grabbing, which holds or passes the value but never changes it.
 
 **Never apply the change threshold after snap zones.** It would hold the output short of a target closer than the threshold, so a snap to 0.5 could stop at 0.49.
 
@@ -61,7 +63,7 @@ Every stage between normalize and denormalize works on a fraction of the range: 
 
 **No stage sees `TIn` or `TOut`.** The generic types meet the pipeline only at its two ends, so each stage is written once, for the fixed-point fraction described next. An inverted output range, with `output_min` above `output_max`, reverses the pot without any stage knowing.
 
-The cost is that settings are fractions of the output, not output units, and through a non-linear curve a fraction of the output is not the same fraction of knob travel.
+The cost is that settings are fractions, not output units, and that through a non-linear curve the two kinds differ: the change threshold is a fraction of knob travel, while a snap zone's target and width are fractions of the output.
 
 ## Fixed point
 
@@ -99,7 +101,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 ## Non-goals
 
-**A stage belongs in pot-head only if it cannot move outside `process()` without losing something.** Outside means before the normalize or after the denormalize, and [the pipeline](#the-pipeline) gives each stage's reason to sit between the two. The change threshold comes closest to failing the rule, since an application could easily write one. Before the pot it would measure knob travel rather than output change, and after the pot it would hold the output short of a snap target, so it stays inside.
+**A stage belongs in pot-head only if it cannot move outside `process()` without losing something.** Outside means before the normalize or after the denormalize, and [the pipeline](#the-pipeline) gives each stage's reason to sit between the two. The change threshold comes closest to failing the rule, since an application could easily write one. Before the pot it would measure the same knob travel, but it would not know the ends of the `Input` range, so unless the application repeated that range and the exception for its ends, the output would stop up to a threshold short of them. After the pot it would measure change in the output, curve included, and hold the output short of a snap target. So it stays inside.
 
 What the rule leaves out belongs to the application:
 
