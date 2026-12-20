@@ -374,16 +374,47 @@ fn a_snap_zone_between_two_levels_puts_the_knob_on_the_held_output() {
 
 #[test]
 fn a_knob_that_has_not_moved_since_the_release_grabs_when_it_moves() {
-    for config in [&CONFIG, &CONFIG_SLACK] {
+    for (config, output) in [(&CONFIG, 0.6), (&CONFIG_SLACK, 0.55)] {
         let mut pot = PotHead::new(config);
         pot.process(500);
         pot.release();
 
         assert_eq!(pot.process(500), None);
         assert!(pot.is_waiting_for_grab());
-        assert_near(output_after(&mut pot, 600), 0.6);
+        assert_near(output_after(&mut pot, 600), output);
         assert!(!pot.is_waiting_for_grab());
     }
+}
+
+#[test]
+fn noise_after_a_release_does_not_grab() {
+    let mut pot = PotHead::new(&CONFIG_SLACK);
+    pot.process(500);
+    pot.release();
+
+    for reading in [530, 470, 540, 460] {
+        assert_eq!(pot.process(reading), None);
+        assert_near(pot.physical_position(), 0.5);
+        assert!(pot.is_waiting_for_grab(), "grabbed at {reading}");
+    }
+}
+
+#[test]
+fn a_knob_moved_since_the_release_is_taken_where_it_is() {
+    let mut pot = PotHead::new(&CONFIG_SLACK);
+    pot.process(300);
+    pot.set_output(0.5);
+    pot.release();
+
+    // The knob is above the held output, and half the slack behind it is below
+    assert_eq!(pot.process(540), None);
+    assert_near(pot.physical_position(), 0.54);
+
+    // Moving away from the held output does not cross it
+    assert_eq!(pot.process(600), None);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 440), 0.49);
+    assert!(!pot.is_waiting_for_grab());
 }
 
 #[test]
@@ -556,13 +587,14 @@ fn set_output_takes_the_side_of_the_snapped_output() {
     assert!(!pot.is_waiting_for_grab());
 }
 
-/// Leave a pot at `stored` per mille, resume it with the knob at the first of `waiting`, and check that it grabs only at `grabbing`.
+/// Leave a pot at `stored` per mille, resume it with the knob at the first of `waiting`, and check that it grabs only at `grabbing`, where it gives `output`.
 #[track_caller]
 fn assert_resumed_pot_waits(
     config: &'static Config<f32>,
     stored: u16,
     waiting: &[u16],
     grabbing: u16,
+    output: f32,
 ) {
     let value = stored as f32 / 1000.0;
     let mut pot = PotHead::new(config);
@@ -574,21 +606,21 @@ fn assert_resumed_pot_waits(
         assert_near(output_after(&mut pot, reading), value);
         assert!(pot.is_waiting_for_grab(), "grabbed at {reading}");
     }
-    assert_near(output_after(&mut pot, grabbing), grabbing as f32 / 1000.0);
+    assert_near(output_after(&mut pot, grabbing), output);
     assert!(!pot.is_waiting_for_grab());
 }
 
 #[test]
 fn resumed_pot_waits_below_its_value() {
-    for config in [&CONFIG, &CONFIG_SLACK] {
-        assert_resumed_pot_waits(config, 700, &[200, 200, 400, 640], 760);
+    for (config, output) in [(&CONFIG, 0.76), (&CONFIG_SLACK, 0.71)] {
+        assert_resumed_pot_waits(config, 700, &[200, 200, 400, 640], 760, output);
     }
 }
 
 #[test]
 fn resumed_pot_waits_above_its_value() {
-    for config in [&CONFIG, &CONFIG_SLACK] {
-        assert_resumed_pot_waits(config, 300, &[800, 800, 600, 360], 240);
+    for (config, output) in [(&CONFIG, 0.24), (&CONFIG_SLACK, 0.29)] {
+        assert_resumed_pot_waits(config, 300, &[800, 800, 600, 360], 240, output);
     }
 }
 
@@ -603,7 +635,7 @@ fn set_output_on_an_idle_pot_is_enough_to_resume_it() {
     pot.set_output(0.5);
     assert_near(output_after(&mut pot, 800), 0.5);
     assert!(pot.is_waiting_for_grab());
-    assert_near(output_after(&mut pot, 400), 0.4);
+    assert_near(output_after(&mut pot, 400), 0.45);
     assert!(!pot.is_waiting_for_grab());
 }
 
@@ -620,7 +652,7 @@ fn first_reading_after_set_output_passes_the_slack() {
     // Moving away from the held output does not cross it
     assert_eq!(pot.process(500), None);
     assert!(pot.is_waiting_for_grab());
-    assert_near(output_after(&mut pot, 10), 0.01);
+    assert_eq!(output_after(&mut pot, 0), 0.0);
     assert!(!pot.is_waiting_for_grab());
 }
 
@@ -662,12 +694,12 @@ fn set_output_after_a_reading_keeps_the_slack() {
         assert_near(pot.physical_position(), 0.5);
         assert!(pot.is_waiting_for_grab(), "grabbed at {reading}");
     }
-    assert_near(output_after(&mut pot, 560), 0.56);
+    assert_near(output_after(&mut pot, 580), 0.53);
     assert!(!pot.is_waiting_for_grab());
 }
 
 #[test]
-fn physical_position_moves_only_past_the_slack() {
+fn physical_position_trails_the_knob_by_half_the_slack() {
     let mut pot = PotHead::new(&CONFIG_SLACK);
     pot.set_output(0.7);
 
@@ -676,15 +708,17 @@ fn physical_position_moves_only_past_the_slack() {
     pot.process(330);
     assert_near(pot.physical_position(), 0.3);
     pot.process(400);
-    assert_near(pot.physical_position(), 0.4);
+    assert_near(pot.physical_position(), 0.35);
     assert_near(pot.output(), 0.7);
 
     // Grabbed, it still follows the same rule.
     pot.process(800);
     assert!(!pot.is_waiting_for_grab());
-    pot.process(830);
-    assert_near(pot.physical_position(), 0.8);
-    assert_near(pot.output(), 0.8);
+    for reading in [830, 740] {
+        pot.process(reading);
+        assert_near(pot.physical_position(), 0.78);
+        assert_near(pot.output(), 0.78);
+    }
 }
 
 #[test]

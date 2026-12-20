@@ -24,7 +24,7 @@ if let Some(level) = pot.process(adc_value) {
 
 | Method | Stage | Unit |
 |--------|-------|------|
-| `Input::slack(slack)` | Knob movement that leaves the output still | Fraction of knob travel |
+| `Input::slack(slack)` | How far the knob turns back before the output follows | Fraction of knob travel |
 | `Output::logarithmic()` | Logarithmic response curve | |
 | `Output::snap_zones(zones)` | Exact values the output snaps to | Output units |
 
@@ -94,7 +94,7 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - An `Input` with `min` above `max` reverses the pot, as in `Input::new(4095, 0)` for one whose readings fall as the knob turns up. The response curve keeps its shape. An `Output` range always rises.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs floating point only on a call in which the knob moved past the slack, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output. `set_output` costs about the same on a pot that has processed a reading since its last release.
+- An `f32` output costs floating point only on a call in which the slack lets the knob move the output, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output. `set_output` costs about the same on a pot that has processed a reading since its last release.
 
 ## Reading the Output
 
@@ -148,8 +148,8 @@ The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table built at 
 
 1. Use the ADC's hardware oversampling where it has it.
 2. Otherwise filter each ADC channel, with one filter per knob and not one per parameter. Update it on every reading, whichever pot is active, so it always holds the knob's current position.
-3. Set the [slack](#slack) above twice what noise remains, peak to peak. The same slack works with either response curve.
-4. Never filter the output: a filter turns each held step back into a ramp.
+3. Set the [slack](#slack) above what noise remains, peak to peak. The same slack works with either response curve.
+4. Never filter the output: a filter turns a snap to a target into a ramp, and adds its delay to what the slack already holds back.
 
 An exponential moving average needs no floating point:
 
@@ -187,17 +187,22 @@ loop {
 
 ## Slack
 
-Hold the output still while the knob moves by less than a set amount:
+Hold the output still against noise in the readings and small movements of the knob:
 
 ```rust
 Input::new(0, 4095).slack(0.1)
 ```
 
-The slack is the width of a band centered on where the knob last moved the output, as a fraction of the `Input` range. The output moves again when the knob leaves the band, which is when it is more than half the slack away. The slack applies before the curve, so through the logarithmic one the same slack gives fine output steps at the bottom and coarse ones at the top: with a slack of 0.02, about 0.16% of the output range at the bottom and 3% at the top. It is off by default, and a slack of 0.0 passes every change through.
+The slack is how far the knob can turn back before the output follows, as a fraction of the `Input` range, like the play between two gears. While the knob turns one way, the output follows half the slack behind it. It is off by default, and a slack of 0.0 passes every change through.
 
-A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it.
+- The slack does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 values of a MIDI pot.
+- A resting knob holds the output still if the slack is at least as wide as the noise, peak to peak. Just after a turn, noise can still nudge the output a little further in the direction of the turn.
+- A turning `f32` pot reports on nearly every reading: about 4,050 times on a slow sweep of a 12-bit range with a slack of 0.02. An application that sends a message per report should limit how often it sends, or use an integer output as coarse as the message.
+- The slack applies before the curve, so through the logarithmic one the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.16% of the output range at the bottom and 3% at the top.
 
-The two ends of the range always pass too, so a slow turn reaches the exact `min` and `max` of the `Output` without snap zones there. The reading has to reach the end of the `Input` range, so for a knob that stops short of it, narrow that range or add a snap zone. Leaving an end takes a change above half the slack like any other, so noise at an end is held.
+A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it. The first reading after a `release()` passes too, if it is more than half the slack from where the pot last placed the knob.
+
+The two ends of the range always pass too, so a turn reaches the exact `min` and `max` of the `Output` without snap zones there, and the output takes the last half of the slack in one step. The reading has to reach the end of the `Input` range: for a knob that stops short of it, the output stops half the slack further short, so narrow that range or add a snap zone. Leaving an end takes a change above half the slack like any other, so noise at an end is held.
 
 To use a pot as a switch, compare `output()` with two levels, one to turn on and a lower one to turn off, further apart than the noise so that it does not chatter:
 
@@ -233,7 +238,7 @@ static PAN: Config<u8> = Config::new(
 
 ### Zone Width and the Slack
 
-With a slack, make each zone wide enough that a knob resting on the target always snaps. The output can be held from a position up to half the slack away from the knob, and if that position is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
+With a slack, make each zone wide enough that a knob resting on the target always snaps. The output can rest up to half the slack of knob travel away from the knob, and if that is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
 
 Multiply by the span of the `Output` range, `max - min`, to get the margin in output units:
 
@@ -268,7 +273,7 @@ User moves pot upward → grabs as it leaves 0% ✓
 
 A new pot follows the knob from its first reading, until `release()` or `set_output()` is called. Before that reading it has no value to hold, so `release()` has no effect on it. To start from a stored value instead, call `set_output` with it before the first `process()`.
 
-The knob is on the held output when both give the same output. With an integer output, any reading that shows the value is on it. With an `f32` output the two have to be equal, as they are for a snap zone's target, either end of the range and a value the knob itself gave. Any other value, such as 0.7, usually lies between two of the pipeline's levels, and the knob grabs it by crossing it. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
+The knob is on the held output when both give the same output. With an integer output, any reading that shows the value is on it. With an `f32` output the two have to be equal, as they are for a snap zone's target, either end of the range and a value the knob itself gave. Any other value, such as 0.7, usually lies between two of the pipeline's levels, and the knob grabs it by crossing it. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. With a slack, the output stops half the slack further short, so the knob cannot come down to a value in that gap and grab it either, whatever the output type. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
 
 ### Switching Active Parameters
 

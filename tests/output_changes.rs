@@ -34,7 +34,7 @@ fn a_change_within_the_slack_reports_nothing() {
     assert_eq!(pot.process(500), Some(500));
     assert_eq!(pot.process(520), None);
     assert_eq!(pot.output(), 500);
-    assert_eq!(pot.process(600), Some(600));
+    assert_eq!(pot.process(600), Some(550));
 }
 
 #[test]
@@ -178,5 +178,5 @@ fn first_reading_passes_the_slack() {
 
     // The slack measures from that reading, not from the bottom of the range.
     assert_eq!(pot.process(60), None);
-    assert_eq!(pot.process(80), Some(80));
+    assert_eq!(pot.process(80), Some(30));
 }

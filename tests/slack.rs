@@ -54,10 +54,57 @@ fn slack_with_different_types() {
     let output = output_after(&mut pot, 140); // ~55%
     assert_eq!(output, 0);
 
-    // Large change should update
+    // Large change should update, to half the slack behind the knob
     let output = output_after(&mut pot, 180); // ~70%
-    assert_ne!(output, 0);
-    assert!((output - 40).abs() < 2); // ~40
+    assert_eq!(output, 21); // ~60%
+}
+
+#[test]
+fn the_output_trails_the_knob_by_half_the_slack() {
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000).slack(0.02), Output::u16(0, 1000));
+
+    let mut pot = PotHead::new(&CONFIG);
+    pot.process(500);
+    for reading in 511..1000 {
+        assert_eq!(pot.process(reading), Some(reading - 10));
+    }
+
+    // Turning back takes up the whole slack before the output follows.
+    for reading in (979..999).rev() {
+        assert_eq!(pot.process(reading), None, "at {reading}");
+    }
+    for reading in (1..979).rev() {
+        assert_eq!(pot.process(reading), Some(reading + 10));
+    }
+}
+
+#[test]
+fn a_slow_sweep_passes_through_every_midi_value() {
+    static MIDI: Config<u8> = Config::new(Input::new(0, 4095).slack(0.02), Output::u8(0, 127));
+
+    let mut pot = PotHead::new(&MIDI);
+    let up: Vec<u8> = (0..=4095).filter_map(|r| pot.process(r)).collect();
+    assert_eq!(up, (0..=127).collect::<Vec<_>>());
+
+    let down: Vec<u8> = (0..=4095).rev().filter_map(|r| pot.process(r)).collect();
+    assert_eq!(down, (0..127).rev().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_slack_as_wide_as_the_noise_holds_a_resting_knob() {
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000).slack(0.02), Output::u16(0, 1000));
+
+    for start in [0, 300, 495, 505, 700, 1000] {
+        let mut pot = PotHead::new(&CONFIG);
+        pot.process(start);
+
+        // The output settles once the noise has reached both of its extremes.
+        pot.process(490);
+        pot.process(510);
+        for reading in (490..=510).chain((490..=510).rev()) {
+            assert_eq!(pot.process(reading), None, "at {reading} from {start}");
+        }
+    }
 }
 
 #[test]

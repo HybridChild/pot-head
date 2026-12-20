@@ -35,18 +35,23 @@ impl<TOut: OutputType> PotHead<TOut> {
         let normalized = self.config.input.normalize(reading.into());
 
         let new = self.state.grab == Grab::New;
-        // Before the first reading there is no position for the slack to measure from.
-        if !self.state.has_reading()
-            || slack::moves(
+        if self.state.has_reading() {
+            let released = self.state.grab == Grab::Released;
+            let followed = slack::follow(
                 self.config.input.half_slack,
                 normalized,
                 self.state.position,
-            )
-        {
+            );
+            if followed != self.state.position {
+                // The knob has been elsewhere since the release, and trailing it could record the wrong side of the held output.
+                self.state.position = if released { normalized } else { followed };
+            } else if !released {
+                // The same position gives the same output and the same side of a held one. After a release the side is unknown, so this reading has to record it.
+                return None;
+            }
+        } else {
+            // There is no position for the slack to measure from.
             self.state.position = normalized;
-        } else if self.state.grab != Grab::Released {
-            // The same position gives the same output and the same side of a held one. After a release the side is unknown, so this reading has to record it.
-            return None;
         }
 
         let knob = self.snapped_position();
@@ -143,7 +148,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 /// A pot's runtime state.
 #[derive(Debug, Clone)]
 struct State<TOut> {
-    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it. After that it moves only when the normalized reading differs from it by more than half the slack or is an end of the range.
+    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it, and so does the first one after a release if it is more than half the slack away. Every other reading moves it as [`slack::follow`] does.
     position: u16,
 
     /// The last output, which the next output is compared with. While the pot waits for a grab it is also the held output.

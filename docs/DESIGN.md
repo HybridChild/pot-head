@@ -41,23 +41,29 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **The slack comes before the curve.** It holds the output still against the noise in the readings, and that noise is the same size in knob travel wherever the knob is, so one slack fits the whole range.
 
-**Never apply the slack after the curve.** The logarithmic curve multiplies noise by 3.2 at the top of the range and by 0.16 at the bottom. A slack there would have to cover the noise at the top, and at the bottom the knob would then have to travel some 20 times the noise before the output moved.
+**Never apply the slack after the curve.** The logarithmic curve multiplies noise by 3.2 at the top of the range and by 0.16 at the bottom. A slack there would have to cover the noise at the top, and at the bottom the knob would then have to turn back by some 20 times the noise before the output moved.
 
-**The ends of the range always pass the slack.** A slow turn moves the held value in steps just above half the slack, and the last step rarely lands on the end, so without the exception it would stop up to half the slack short: a MIDI pot would stick at 126. The exception does not let noise through, because leaving the end still takes a change above half the slack.
+**The position trails the knob.** It follows half the slack behind, like a gear with play, and turning back takes up the whole slack before it moves again. The slack therefore does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 MIDI values, and a knob that grabs a parameter on the way moves it by about 0.01% of the range. The price is that the output rests half the slack behind the knob after a turn, and that a turning `f32` pot reports on nearly every reading, with the soft-float calls that go with it.
 
-**A pot's first reading always passes the slack.** There is no earlier position to measure from, and measuring from the bottom of the range would place a knob at 4% at 0 under a slack of 10%. A new pot would then report 0, and a pot given a stored value of 2% would take the knob to be below it, so that turning the knob up from 4% would grab the parameter without crossing its value. Once there is a position, a release keeps the position and the slack, because otherwise noise alone could let a knob that has not moved grab the parameter again.
+**Never let the position jump to the reading when the knob leaves the band.** The output would then move in steps of half the slack: with a slack of 0.02, a slow turn would reach 99 of the 128 MIDI values, and a grab would move the parameter by 0.5% of the range on average.
+
+**The ends of the range always pass the slack.** The position trails half the slack behind the knob, so without the exception it would always stop that far short of them: a MIDI pot with a slack of 0.02 would stick at 126. The exception does not let noise through, because leaving the end still takes a change above half the slack.
+
+**A pot's first reading always passes the slack.** There is no earlier position to measure from, and measuring from the bottom of the range would place a knob at 4% at 0 under a slack of 10%. A new pot would then report 0, and a pot given a stored value of 2% would take the knob to be below it, so that turning the knob up from 4% would grab the parameter without crossing its value.
+
+**The first reading after a release passes the slack if the knob has moved.** Within half the slack of the position the knob counts as unmoved, because otherwise noise alone could let it grab the parameter again. Further away it has been elsewhere, and trailing it could record the wrong side of the held output: with a slack of 10%, a knob that has moved from 30% to 54% would be placed at 49%, below a held 50%, and turning it up would grab the parameter without crossing its value.
 
 **Snap zones come after denormalize.** A snap zone's target is the exact value the output takes, such as 0 dB, so nothing after it computes a new value: grabbing holds it or passes it.
 
 **Never convert a snap target from a level.** On a range of -60 to 6 dB, 0 dB lies between two levels, and the nearest one gives -0.0002 dB.
 
-**Never apply the slack after snap zones.** It would hold the output short of a target closer than half the slack, so a snap to 0.5 could stop at 0.49.
+**Never apply the slack after snap zones.** The output would trail the target by up to half the slack, so a snap to 0.5 could stop at 0.49.
 
 **Never add a zone that holds the last output.** The output inside it would be whatever the last reading before the zone gave, so it would depend on how fast the knob turns: with such a zone at 50% ±5%, a knob that jumps from 90% to 50% would leave the output at 90%. A snap zone gives a center detent whose output depends only on where the knob is.
 
 **Grabbing comes last.** It compares the knob with the held output, so it compares what the pot would output, snap zones included: a knob that enters a snap zone whose target is the held output grabs it there.
 
-**Grabbing works in output units.** The held output is the parameter's own value, which the application sets and reads back, so it is kept as a `TOut`: `output()` then returns exactly the value `set_output` was given, clamped to the range, and no conversion from `TOut` back to a level exists. The price is that a waiting `f32` pot does floating-point work whenever the knob moves past the slack.
+**Grabbing works in output units.** The held output is the parameter's own value, which the application sets and reads back, so it is kept as a `TOut`: `output()` then returns exactly the value `set_output` was given, clamped to the range, and no conversion from `TOut` back to a level exists. The price is that a waiting `f32` pot does floating-point work whenever the slack lets the position move.
 
 **Never add a stage after grabbing.** While the pot waits for a grab it holds its output, and a later stage would change a value the knob does not yet control.
 
@@ -131,7 +137,7 @@ Grabbing comes closest to failing the rule. It is the last stage and works in ou
 
 Snap zones work in output units too, but grabbing depends on them. An application that snapped the pot's output would leave the pot comparing the knob with the held output unsnapped, so a knob that enters a zone whose target is the held output would not grab it. The pot would also report every move inside a zone. So they stay inside.
 
-The slack comes next, since an application could easily write such a stage. Before the pot it would measure the same knob travel, but it would not know the ends of the `Input` range, so unless the application repeated that range and the exception for its ends, the output would stop up to half the slack short of them. After the pot it would measure change in the output, curve included, and hold the output short of a snap target. So it stays inside.
+The slack comes next, since an application could easily write such a stage. Before the pot it would measure the same knob travel, but it would not know the ends of the `Input` range, so unless the application repeated that range and the exception for its ends, the output would stop half the slack short of them. After the pot it would measure change in the output, curve included, and hold the output short of a snap target. So it stays inside.
 
 The curve depends only on where the knob is, so an application could apply it on either side of the call. On the output it would come after snap zones and grabbing, which need the curved value: a zone's target and the held output are values of the parameter, and the pot would compare them with a position the curve had yet to turn into one. On the reading it would come before the slack, which would then have to cover the noise the curve multiplies. So it stays inside.
 

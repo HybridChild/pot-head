@@ -96,7 +96,7 @@ where
         let slack_positions = match self.slack {
             None => vec![],
             Some(slack) => {
-                // Show how far from the knob the held output can be before it moves
+                // The output stays between these, trailing the knob by at most half the slack
                 let lower = (input_normalized - slack / 2.0).max(0.0);
                 let upper = (input_normalized + slack / 2.0).min(1.0);
                 vec![lower, upper]
