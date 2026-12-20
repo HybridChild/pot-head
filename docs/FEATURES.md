@@ -83,7 +83,7 @@ static PWM: Config<u16> = Config::new(Input::u16(0, 4095), Output::u16(0, 1000))
 - If the HAL returns a `u32` reading, cast it with `as u16`. The cast wraps above 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - `Output::*(min, max)` with `min` above `max` reverses the pot.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs two conversions, two multiplies and two adds on a call whose output changed, one set for the new output and one for the previous output it is compared with, and none on a call whose output is held.
+- An `f32` output costs one conversion, one multiply and one add on a call whose output changed, and none on a call whose output is held.
 
 ## Reading the Output
 
@@ -97,7 +97,7 @@ if let Some(level) = pot.process(adc_value) {
 
 - The first call always returns `Some`, even when the output is the bottom of the range.
 - The change threshold and grab mode waiting for a grab hold the output, and a held output returns `None`.
-- The output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps.
+- An integer output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps. An `f32` output is compared in steps of 1/32768 of its range, so a range that is narrow but far from zero, such as 1000.0 to 1001.0, can report the same `f32` twice.
 - A value passed to `set_virtual_value` is the output at once: `output()` returns it, and `process()` does not report it, except on the pot's first call.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
 
@@ -222,6 +222,8 @@ Catches on the first reading ✓
 ```
 
 A new pot's virtual value is the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_virtual_value` at startup with the parameter's initial value to hold that instead.
+
+The knob rests on the virtual value when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to match to 1/32768 of the range, so a knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab a value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::u16(8, 4095)`.
 
 Without `pickup()`, the knob controls the output at once, so the output may jump.
 

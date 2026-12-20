@@ -13,13 +13,17 @@ pub(crate) mod sealed {
     }
 
     /// Maps Q15 into an output value, and an output value back into Q15.
-    pub trait Scale: Copy + PartialEq + Sized {
+    pub trait Scale: Copy + Sized {
         /// What the output range precomputes for the conversion.
         type Factors: Copy + core::fmt::Debug;
         fn denormalize(n: u16, output: &Output<Self>) -> Self
         where
             Self: super::OutputType;
         fn normalize_output(self, output: &Output<Self>) -> u16
+        where
+            Self: super::OutputType;
+        /// Whether two Q15 levels are the same output. Both change reporting and grab mode ask this, so a knob that shows the virtual value also grabs it.
+        fn same_output(a: u16, b: u16, output: &Output<Self>) -> bool
         where
             Self: super::OutputType;
     }
@@ -138,6 +142,12 @@ impl sealed::Scale for f32 {
         // The cast saturates, mapping NaN and values below the range to 0.
         (((self - output.min) * output.factors.1 + 0.5) as u16).min(ONE)
     }
+
+    /// Compares the levels, which takes no floating point. Levels that round to the same `f32`, in a range that is narrow but far from zero, count as different.
+    #[inline]
+    fn same_output(a: u16, b: u16, _output: &Output<Self>) -> bool {
+        a == b
+    }
 }
 
 impl OutputType for f32 {}
@@ -175,6 +185,12 @@ macro_rules! integer_output_type {
                     span = -span;
                 }
                 (offset + span / 2).div_euclid(span).clamp(0, ONE as i64) as u16
+            }
+
+            /// Compares the denormalized values, since neighbouring levels can round to the same integer.
+            #[inline]
+            fn same_output(a: u16, b: u16, output: &Output<Self>) -> bool {
+                a == b || Self::denormalize(a, output) == Self::denormalize(b, output)
             }
         }
 

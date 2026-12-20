@@ -1,5 +1,3 @@
-use core::cmp::Ordering;
-
 use crate::change_threshold;
 use crate::config::Config;
 use crate::range::{OutputType, ReadingType};
@@ -27,9 +25,9 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
     /// Run one reading through the pipeline and return the output if it changed.
     ///
-    /// Returns `Some` on the first call and whenever the output differs from the previous call's, compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the change threshold or grab mode holds the output; [`output`](Self::output) reads it then.
+    /// Returns `Some` on the first call and whenever the output differs from the previous call's. An integer output is compared as `TOut`, so a coarse one reports only the steps it takes; an `f32` output is compared in steps of 1/32768 of its range. Returns `None` while the change threshold or grab mode holds the output; [`output`](Self::output) reads it then.
     ///
-    /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. A call whose output is unchanged skips the denormalize, so an `f32` output costs no floating point on it; a changed one denormalizes twice.
+    /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. An `f32` output costs one conversion to `f32` on a call that returns `Some`, and no floating point on any other.
     pub fn process(&mut self, input: TIn) -> Option<TOut> {
         let normalized = input.normalize(&self.config.input);
 
@@ -44,16 +42,10 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
         let previous = core::mem::replace(&mut self.state.last_output, output);
         let first = !core::mem::replace(&mut self.state.has_output, true);
-        if !first && output == previous {
+        if !first && TOut::same_output(output, previous, &self.config.output) {
             return None;
         }
-
-        // Neighbouring Q15 levels can denormalize to the same integer, so compare as `TOut`.
-        let value = TOut::denormalize(output, &self.config.output);
-        if !first && value == TOut::denormalize(previous, &self.config.output) {
-            return None;
-        }
-        Some(value)
+        Some(TOut::denormalize(output, &self.config.output))
     }
 
     /// The pot's current output: what the last [`process`](Self::process) call produced, whether or not it reported a change.
@@ -79,13 +71,15 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
         }
 
         let virtual_value = self.state.last_output;
-        self.state.grab = match (self.state.grab, value.cmp(&virtual_value)) {
-            // Resting on the value grabs too: a pot that starts on it may never cross it.
-            (_, Ordering::Equal)
-            | (Grab::Below, Ordering::Greater)
-            | (Grab::Above, Ordering::Less) => Grab::Grabbed,
-            (_, Ordering::Less) => Grab::Below,
-            (_, Ordering::Greater) => Grab::Above,
+        // Resting on the value grabs too: a pot that starts on it may never cross it.
+        let resting = TOut::same_output(value, virtual_value, &self.config.output);
+        let below = value < virtual_value;
+        self.state.grab = match self.state.grab {
+            _ if resting => Grab::Grabbed,
+            Grab::Below if !below => Grab::Grabbed,
+            Grab::Above if below => Grab::Grabbed,
+            _ if below => Grab::Below,
+            _ => Grab::Above,
         };
 
         if self.state.grab == Grab::Grabbed {
