@@ -98,10 +98,10 @@ if let Some(level) = pot.process(adc_value) {
 }
 ```
 
-- The first call always returns `Some`, even when the output is the bottom of the range.
+- A new pot's first reading always returns `Some`, even when the output is the bottom of the range.
 - The change threshold and a pot waiting for a grab hold the output, and a held output returns `None`.
 - Outputs are compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps.
-- A value passed to `set_output` is the output at once: `output()` returns it, clamped to the `Output` range, and `process()` does not report it, except on the pot's first call.
+- A value passed to `set_output` is the output at once: `output()` returns it, clamped to the `Output` range, and `process()` does not report it.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
 
 ## Fixed-Point Pipeline
@@ -187,7 +187,9 @@ Hold the output still until the knob moves by more than a set amount:
 
 The threshold is a fraction of knob travel, meaning of the `Input` range, and applies before the curve: the output moves only when the knob is more than the threshold away from where it last moved the output. Through the logarithmic curve the same threshold therefore gives fine output steps at the bottom and coarse ones at the top: 0.01 is about 0.16% of the output range at the bottom and 3% at the top. It is off by default, and a threshold of 0.0 passes every change through.
 
-The two ends of the range always pass, so a slow turn reaches the exact `min` and `max` of the `Output` without snap zones there. The reading has to reach the end of the `Input` range, so for a knob that stops short of it, narrow that range or add a snap zone. Leaving an end takes a change above the threshold like any other, so noise at an end is held.
+A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it.
+
+The two ends of the range always pass too, so a slow turn reaches the exact `min` and `max` of the `Output` without snap zones there. The reading has to reach the end of the `Input` range, so for a knob that stops short of it, narrow that range or add a snap zone. Leaving an end takes a change above the threshold like any other, so noise at an end is held.
 
 To use a pot as a switch, compare `output()` with two levels, one to turn on and a lower one to turn off, further apart than the noise so that it does not chatter:
 
@@ -242,7 +244,7 @@ Scenario C: Held = 0%, Physical = 0% (on it)
 Grabs on the first reading ✓
 ```
 
-A new pot follows the knob from its first reading, until `release()` or `set_output()` is called. To start from a stored value instead, call `set_output` with it before the first `process()`.
+A new pot follows the knob from its first reading, until `release()` or `set_output()` is called. Before that reading it has no value to hold, so `release()` has no effect on it. To start from a stored value instead, call `set_output` with it before the first `process()`.
 
 The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to be within half a level, 1/65536 of the range, so `process()` can report a change that small when the knob grabs the parameter. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
 

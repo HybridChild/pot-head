@@ -16,10 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `PotHead` and `Config` take only the output type, as in `PotHead<f32>` instead of `PotHead<u16, f32>`. `PotHead::process()` takes a reading of any type that converts to `i32` without loss: `u8`, `u16`, `i8`, `i16` or `i32`.
-- `PotHead::process()` returns `Option<TOut>`: `Some` on the first call and whenever the output changed, and `None` while the output is held. A call in which the change threshold holds the output does no floating-point arithmetic.
+- `PotHead::process()` returns `Option<TOut>`: `Some` on a new pot's first reading and whenever the output changed, and `None` while the output is held. A call in which the change threshold holds the output does no floating-point arithmetic.
 - A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)` with every stage off, then `.logarithmic()`, `.change_threshold(t)` and `.snap_zones(zones)`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
-- A `PotHead` takes 12 bytes of RAM on a 32-bit target, down from 40, or from 24 without the `grab-mode` feature.
+- A `PotHead` takes 12 bytes of RAM on a 32-bit target, or 8 with a `u8` or `i8` output, down from 40, or from 24 without the `grab-mode` feature.
 - The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and settings and an `f32` output resolve to 1/32768 of the range.
 - An integer output is rounded to the nearest step instead of truncated.
 - `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The pipeline internals from the public API: `State`, `HysteresisState`, `SchmittState`, `HysteresisMode::apply`, `SnapZone::apply`, `SnapZone::contains`, `SnapZone::overlaps` and `ResponseCurve::apply`. `PotHead::process` runs them.
 
 ### Fixed
+- A pot's first reading passes the change threshold. A knob that started within the threshold of the bottom of its range used to be taken to be at the bottom.
 - The change threshold lets the output reach both ends of its range. A slow turn used to stop up to a threshold short, such as at 126 of a 0–127 range, unless a snap zone covered the end.
 - A knob that rests on the held output or starts from it grabs the parameter. With `GrabMode::PassThrough`, a new pot whose knob sat at the bottom of its range, or in a snap zone targeting 0.0, held the output at `output_min` forever.
 - An `f32` output at the top of its range is exactly `max`. Rounding used to leave some ranges just short of it or just past it, such as -3.8000002 for -10.0 to -3.8.
