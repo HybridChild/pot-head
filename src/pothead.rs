@@ -112,6 +112,8 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// `value` is in the same output space as [`output`](Self::output) and becomes the output at once, so `process()` does not report it as a change. A pot's first `process()` call reports its output whatever it is.
     ///
+    /// `value` is clamped to the `Output` range and rounded to the nearest of the pipeline's 32769 levels, so `output()` can differ from it slightly. An integer range spanning at most 32768 returns every value in it exactly; a full `u16` range returns about half of them off by one. An `f32` comes back within about 1/65536 of the range. NaN sets the `min` the range was built with.
+    ///
     /// With [`Config::grabbing`] the pot holds `value` until the knob grabs it. Without it, the next `process()` call moves the output to the knob.
     ///
     /// This is all a preset load needs, on the active pot and on idle ones. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
