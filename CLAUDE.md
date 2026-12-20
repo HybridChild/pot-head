@@ -44,8 +44,8 @@ FEATURES.md is the reference. The mistakes most easily made:
 
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
-- Every stage is integer arithmetic on an integer output. Without an FPU only an `f32` output costs soft-float: one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, plus a subtraction for each snap zone checked and the comparisons with the held output while the pot waits for a grab, and none on a call in which the knob did not move that far. An integer output links no soft-float code. On RP2040 a linear pot takes 783 cycles with an `f32` output and 185 with a `u16` one; on RP2350, 147 and 136.
-- The logarithmic curve is a table lookup and a linear interpolation, about 20 cycles on either chip. Every stage together adds 92 cycles to the linear pot on RP2040 and 52 on RP2350.
+- Every stage is integer arithmetic on an integer output. Without an FPU only an `f32` output costs soft-float: one conversion, one multiply, one add and a comparison on a call in which the knob moved past the change threshold, plus a subtraction for each snap zone checked and the comparisons with the held output while the pot waits for a grab, and none on a call in which the knob did not move that far. An integer output links no soft-float code. On RP2040 a linear pot takes 486 cycles with an `f32` output and 167 with a `u16` one; on RP2350, 136 and 124.
+- The logarithmic curve is a table lookup and a linear interpolation, about 20 cycles on either chip. Every stage together, with three snap zones checked, adds 432 cycles to the linear `f32` pot on RP2040 and 52 on RP2350.
 
 ## Testing
 

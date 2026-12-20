@@ -102,8 +102,8 @@ On a 32-bit target:
 
 | Target | Size |
 |--------|------|
-| Cortex-M0+ (no FPU) | 1.7KB |
-| Cortex-M4F (with FPU) | 554B |
+| Cortex-M0+ (no FPU) | 2.1KB |
+| Cortex-M4F (with FPU) | 706B |
 
 The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
 
@@ -117,14 +117,14 @@ The difference between the targets is the soft-float routines that an `f32` outp
 
 | Platform | Configuration | Time | Cycles |
 |----------|--------------|------|--------|
-| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 6.27µs | 783 |
-| | With logarithmic curve | 6.42µs | 802 |
-| | Full featured | 7.00µs | 875 |
-| | Baseline, integer output | 1.48µs | 185 |
-| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.98µs | 147 |
-| | With logarithmic curve | 1.10µs | 165 |
-| | Full featured | 1.33µs | 199 |
-| | Baseline, integer output | 0.91µs | 136 |
+| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 3.89µs | 486 |
+| | With logarithmic curve | 4.03µs | 503 |
+| | Full featured | 7.35µs | 918 |
+| | Baseline, integer output | 1.34µs | 167 |
+| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 0.91µs | 136 |
+| | With logarithmic curve | 1.02µs | 153 |
+| | Full featured | 1.26µs | 188 |
+| | Baseline, integer output | 0.83µs | 124 |
 
 The output is `f32` unless the row says otherwise, and it changes on every call. A call in which the change threshold holds the output costs less, because it stops before the curve.
 

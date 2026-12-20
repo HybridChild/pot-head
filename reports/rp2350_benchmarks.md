@@ -4,7 +4,7 @@
 > depending on your hardware revision, toolchain version, and environmental factors.
 > Run the benchmark yourself for accurate results on your setup.
 
-**Last Updated:** 2026-12-16 20:12:08  
+**Last Updated:** 2026-12-20 16:28:23  
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)  
 **Hardware:** Raspberry Pi Pico 2 (RP2350)  
 **Target:** thumbv8m.main-none-eabihf (Cortex-M33F with FPU)  
@@ -13,9 +13,9 @@
 ## Results
 
 ```
-    Finished `release` profile [optimized + debuginfo] target(s) in 0.03s
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.08s
      Running `probe-rs run --chip RP235x --no-timestamps target/thumbv8m.main-none-eabihf/release/pot-head-bench-rp2350`
-     Finished in 1.72s
+     Finished in 1.69s
 
 pot-head Hardware Benchmark
 ===========================
@@ -30,9 +30,9 @@ PotHead::process() Performance
 
 Scenario              Cycles      µs
 ==================  ========  ======
-Baseline                 147    0.98
-With Log Curve           165    1.10
-Full Featured            199    1.33
-u16→u16                  136    0.91
+Baseline                 136    0.91
+With Log Curve           153    1.02
+Full Featured            188    1.26
+u16→u16                  124    0.83
 
 ```
