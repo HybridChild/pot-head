@@ -12,7 +12,15 @@ use crate::slack;
 #[derive(Debug, Clone)]
 pub struct PotHead<TOut: OutputType> {
     config: &'static Config<TOut>,
-    state: State<TOut>,
+
+    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it, and so does the first one after a release if [`slack::follow`] would move it. Every other reading moves it as `slack::follow` does.
+    position: u16,
+
+    /// The last output, which the next output is compared with. While the pot waits for a grab it is also the held output.
+    output: TOut,
+
+    /// Grabbing: whether the knob controls the parameter and, if not, where it was last seen.
+    grab: Grab,
 }
 
 impl<TOut: OutputType> PotHead<TOut> {
@@ -22,7 +30,9 @@ impl<TOut: OutputType> PotHead<TOut> {
     pub const fn new(config: &'static Config<TOut>) -> Self {
         Self {
             config,
-            state: State::new(config.output.min()),
+            position: 0,
+            output: config.output.min(),
+            grab: Grab::New,
         }
     }
 
@@ -34,40 +44,36 @@ impl<TOut: OutputType> PotHead<TOut> {
     pub fn process(&mut self, reading: impl Into<i32>) -> Option<TOut> {
         let normalized = self.config.input.normalize(reading.into());
 
-        let new = self.state.grab == Grab::New;
-        if self.state.has_reading() {
-            let released = self.state.grab == Grab::Released;
-            let followed = slack::follow(
-                self.config.input.half_slack,
-                normalized,
-                self.state.position,
-            );
-            if followed != self.state.position {
+        let new = self.grab == Grab::New;
+        if self.grab.has_reading() {
+            let released = self.grab == Grab::Released;
+            let followed = slack::follow(self.config.input.half_slack, normalized, self.position);
+            if followed != self.position {
                 // The knob has been elsewhere since the release, and trailing it could record the wrong side of the held output.
-                self.state.position = if released { normalized } else { followed };
+                self.position = if released { normalized } else { followed };
             } else if !released {
                 // The same position gives the same output and the same side of a held one. After a release the side is unknown, so this reading has to record it.
                 return None;
             }
         } else {
             // There is no position for the slack to measure from.
-            self.state.position = normalized;
+            self.position = normalized;
         }
 
         let knob = self.snapped_position();
-        self.state.grab = match self.state.grab {
+        self.grab = match self.grab {
             Grab::New | Grab::Grabbed => Grab::Grabbed,
             last => {
-                let side = Grab::side(knob, self.state.output);
+                let side = Grab::side(knob, self.output);
                 if side == last || matches!(last, Grab::Preset | Grab::Released) {
-                    self.state.grab = side;
+                    self.grab = side;
                     return None;
                 }
                 Grab::Grabbed
             }
         };
 
-        let previous = core::mem::replace(&mut self.state.output, knob);
+        let previous = core::mem::replace(&mut self.output, knob);
         (new || knob != previous).then_some(knob)
     }
 
@@ -75,7 +81,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// While the pot waits for a grab this is the held output. Before the first `process()` it is the `min` of the `Output` range.
     pub fn output(&self) -> TOut {
-        self.state.output
+        self.output
     }
 
     /// What the knob's position gives after the curve, denormalize and snap zones: the pot's output if the knob has grabbed the parameter.
@@ -98,14 +104,14 @@ impl<TOut: OutputType> PotHead<TOut> {
     /// For a display that shows the knob beside the held output while the pot waits for a grab.
     pub fn physical_position(&self) -> TOut {
         TOut::denormalize(
-            self.config.output.curve.apply(self.state.position),
+            self.config.output.curve.apply(self.position),
             &self.config.output,
         )
     }
 
     /// Whether the pot is holding its output until the knob reaches it: true from a [`release`](Self::release) or [`set_output`](Self::set_output) until the knob grabs the parameter, and false on a new pot.
     pub fn is_waiting_for_grab(&self) -> bool {
-        !matches!(self.state.grab, Grab::New | Grab::Grabbed)
+        !matches!(self.grab, Grab::New | Grab::Grabbed)
     }
 
     /// Set the pot's output, such as after a preset load or automation, and [`release`](Self::release) the parameter from the knob.
@@ -121,8 +127,8 @@ impl<TOut: OutputType> PotHead<TOut> {
     /// On a pot that has processed a reading since its last release, this runs the curve, the conversion to `TOut` and the snap zones once, with the floating-point work of an `f32` output.
     pub fn set_output(&mut self, value: TOut) {
         let value = self.config.output.clamp(value);
-        self.state.output = value;
-        self.state.grab = match self.state.grab {
+        self.output = value;
+        self.grab = match self.grab {
             Grab::New | Grab::Preset => Grab::Preset,
             Grab::Released => Grab::Released,
             Grab::Below | Grab::On | Grab::Above | Grab::Grabbed => {
@@ -139,38 +145,9 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// A new pot, with neither a reading nor a `set_output` value, has no value to hold, so this does nothing.
     pub fn release(&mut self) {
-        if self.state.has_reading() {
-            self.state.grab = Grab::Released;
+        if self.grab.has_reading() {
+            self.grab = Grab::Released;
         }
-    }
-}
-
-/// A pot's runtime state.
-#[derive(Debug, Clone)]
-struct State<TOut> {
-    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it, and so does the first one after a release if [`slack::follow`] would move it. Every other reading moves it as `slack::follow` does.
-    position: u16,
-
-    /// The last output, which the next output is compared with. While the pot waits for a grab it is also the held output.
-    output: TOut,
-
-    /// Grabbing: whether the knob controls the parameter and, if not, where it was last seen.
-    grab: Grab,
-}
-
-impl<TOut: OutputType> State<TOut> {
-    /// The state of a pot that has processed nothing, whose output is `initial_output`.
-    const fn new(initial_output: TOut) -> Self {
-        Self {
-            position: 0,
-            output: initial_output,
-            grab: Grab::New,
-        }
-    }
-
-    /// Whether the pot has processed a reading, so that `position` is where the knob is.
-    fn has_reading(&self) -> bool {
-        !matches!(self.grab, Grab::New | Grab::Preset)
     }
 }
 
@@ -194,6 +171,11 @@ enum Grab {
 }
 
 impl Grab {
+    /// Whether the pot has processed a reading, so that its position is where the knob is.
+    fn has_reading(self) -> bool {
+        !matches!(self, Self::New | Self::Preset)
+    }
+
     /// The side of the held output that a knob giving `knob` is on.
     fn side<TOut: OutputType>(knob: TOut, held: TOut) -> Self {
         if knob == held {
