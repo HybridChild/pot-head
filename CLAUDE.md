@@ -66,7 +66,7 @@ The examples under `examples/` and the tools under `tools/` are separate crates.
 
 ## Documentation Standards
 
-- Every public item needs a doc comment, and a feature-gated item names its feature.
+- Every public item needs a doc comment.
 - Concise and technical: brief doc comments, tables and lists over prose, and the performance implications for embedded users.
 - Document what exists, not what might.
 - A user-facing change updates FEATURES.md, and a new feature is demonstrated in `examples/interactive`.
