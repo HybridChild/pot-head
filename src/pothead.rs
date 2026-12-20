@@ -25,7 +25,7 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
     /// Run one reading through the pipeline and return the output if it changed.
     ///
-    /// Returns `Some` on the first call and whenever the output differs from the previous call's. An integer output is compared as `TOut`, so a coarse one reports only the steps it takes; an `f32` output is compared in steps of 1/32768 of its range. Returns `None` while the change threshold or grab mode holds the output; [`output`](Self::output) reads it then.
+    /// Returns `Some` on the first call and whenever the output differs from the previous call's. An integer output is compared as `TOut`, so a coarse one reports only the steps it takes; an `f32` output is compared in steps of 1/32768 of its range. Returns `None` while the change threshold or grabbing holds the output; [`output`](Self::output) reads it then.
     ///
     /// A reading outside the `Input` range is clamped. Never fails, allocates nothing, and costs one check per snap zone. An `f32` output costs one conversion to `f32` on a call that returns `Some`, and no floating point on any other.
     pub fn process(&mut self, input: TIn) -> Option<TOut> {
@@ -38,7 +38,7 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
         let snapped = self.apply_snap_zones(held);
 
-        let output = self.apply_grab_mode(snapped);
+        let output = self.apply_grabbing(snapped);
 
         let previous = core::mem::replace(&mut self.state.last_output, output);
         let first = !core::mem::replace(&mut self.state.has_output, true);
@@ -50,7 +50,7 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
 
     /// The pot's current output: what the last [`process`](Self::process) call produced, whether or not it reported a change.
     ///
-    /// While grab mode waits for a grab this is the virtual value. Before the first `process()` it is the `min` the `Output` range was built with.
+    /// While the pot waits for a grab this is the held output. Before the first `process()` it is the `min` the `Output` range was built with.
     pub fn output(&self) -> TOut {
         TOut::denormalize(self.state.last_output, &self.config.output)
     }
@@ -64,16 +64,16 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
             .map_or(value, |zone| zone.target)
     }
 
-    /// While the knob has yet to grab the parameter, holds the virtual value, which is the last output. Returns `value` from the call in which it grabs the parameter.
-    fn apply_grab_mode(&mut self, value: u16) -> u16 {
-        if !self.config.pickup || self.state.grab == Grab::Grabbed {
+    /// While the knob has yet to grab the parameter, holds the last output. Returns `value` from the call in which it grabs the parameter.
+    fn apply_grabbing(&mut self, value: u16) -> u16 {
+        if !self.config.grabbing || self.state.grab == Grab::Grabbed {
             return value;
         }
 
-        let virtual_value = self.state.last_output;
+        let held_output = self.state.last_output;
         // Resting on the value grabs too: a pot that starts on it may never cross it.
-        let resting = TOut::same_output(value, virtual_value, &self.config.output);
-        let below = value < virtual_value;
+        let resting = TOut::same_output(value, held_output, &self.config.output);
+        let below = value < held_output;
         self.state.grab = match self.state.grab {
             _ if resting => Grab::Grabbed,
             Grab::Below if !below => Grab::Grabbed,
@@ -85,35 +85,37 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
         if self.state.grab == Grab::Grabbed {
             value
         } else {
-            virtual_value
+            held_output
         }
     }
 
-    /// Where the knob is, in the same output space as [`output`](Self::output): the value after the curve and the change threshold, before snap zones and grab mode.
+    /// Where the knob is, in the same output space as [`output`](Self::output): the value after the curve and the change threshold, before snap zones and grabbing.
     ///
-    /// For a display that shows the knob beside the virtual value while grab mode waits.
+    /// For a display that shows the knob beside the held output while the pot waits for a grab.
     pub fn physical_position(&self) -> TOut {
         TOut::denormalize(self.state.held, &self.config.output)
     }
 
-    /// Whether grab mode is holding the parameter's virtual value until the knob reaches it. Always false with grab mode off.
+    /// Whether the pot is holding its output until the knob reaches it. Always false without [`Config::grabbing`].
     pub fn is_waiting_for_grab(&self) -> bool {
-        self.config.pickup && self.state.grab != Grab::Grabbed
+        self.config.grabbing && self.state.grab != Grab::Grabbed
     }
 
-    /// Set the parameter's virtual value, such as after a preset load or automation, and release it from the knob.
+    /// Set the pot's output, such as after a preset load or automation, and [`release`](Self::release) the parameter from the knob.
     ///
     /// `value` is in the same output space as [`output`](Self::output) and becomes the output at once, so `process()` does not report it as a change. A pot's first `process()` call reports its output whatever it is.
     ///
-    /// This is all a preset load needs, on the active pot and on idle ones. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the virtual value.
-    pub fn set_virtual_value(&mut self, value: TOut) {
+    /// With [`Config::grabbing`] the pot holds `value` until the knob grabs it. Without it, the next `process()` call moves the output to the knob.
+    ///
+    /// This is all a preset load needs, on the active pot and on idle ones. When only switching which parameter a physical pot controls, use [`release`](Self::release), which keeps the output.
+    pub fn set_output(&mut self, value: TOut) {
         self.state.last_output = value.normalize_output(&self.config.output);
         self.release();
     }
 
     /// Release the parameter from the knob, so the knob must reach its value again to grab it.
     ///
-    /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from. The pot's output stays as the parameter's virtual value: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
+    /// Call this on the outgoing pot when switching which parameter the knob controls; the incoming pot needs no call, since it was released when it was last switched away from. The pot holds its output: the last value the knob set if it was grabbed, and the value it was waiting for if it was not.
     pub fn release(&mut self) {
         self.state.grab = Grab::Released;
     }

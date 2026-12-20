@@ -1,6 +1,6 @@
 //! Turns raw potentiometer readings into clean output values, for `no_std` targets with and without an FPU.
 //!
-//! A [`PotHead`] is one pot. [`PotHead::process`] takes a reading, runs it through a fixed pipeline: normalize → curve → change threshold → snap zones → grab mode → denormalize, and returns the output when it changed. Its settings live in a [`Config`], a `&'static` value in flash that any number of pots can share. The library does no I/O: the application reads the ADC and passes the reading in.
+//! A [`PotHead`] is one pot. [`PotHead::process`] takes a reading, runs it through a fixed pipeline: normalize → curve → change threshold → snap zones → grabbing → denormalize, and returns the output when it changed. Its settings live in a [`Config`], a `&'static` value in flash that any number of pots can share. The library does no I/O: the application reads the ADC and passes the reading in.
 //!
 //! ```
 //! use pot_head::{Config, Input, Output, PotHead};

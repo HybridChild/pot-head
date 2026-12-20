@@ -27,7 +27,7 @@ if let Some(level) = pot.process(adc_value) {
 | `logarithmic()` | Logarithmic response curve |
 | `change_threshold(threshold)` | Minimum change that moves the output |
 | `snap_zones(zones)` | Exact values the output snaps to |
-| `pickup()` | Grab mode |
+| `grabbing()` | Grabbing |
 
 ### Sharing a Configuration
 
@@ -96,9 +96,9 @@ if let Some(level) = pot.process(adc_value) {
 ```
 
 - The first call always returns `Some`, even when the output is the bottom of the range.
-- The change threshold and grab mode waiting for a grab hold the output, and a held output returns `None`.
+- The change threshold and a pot waiting for a grab hold the output, and a held output returns `None`.
 - An integer output is compared as `TOut`, so an `Output::u8(0, 127)` MIDI pot reports only the MIDI value's own steps. An `f32` output is compared in steps of 1/32768 of its range, so a range that is narrow but far from zero, such as 1000.0 to 1001.0, can report the same `f32` twice.
-- A value passed to `set_virtual_value` is the output at once: `output()` returns it, and `process()` does not report it, except on the pot's first call.
+- A value passed to `set_output` is the output at once: `output()` returns it, and `process()` does not report it, except on the pot's first call.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
 
 ## Fixed-Point Pipeline
@@ -202,34 +202,34 @@ A zone covers `target ± threshold` and outputs exactly `target` anywhere inside
 
 Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
 
-## Grab Mode
+## Grabbing
 
-Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. The pot holds the parameter's *virtual value* until the knob grabs it, by crossing it from either side or resting on it:
+Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. The pot holds its output until the knob grabs it, by crossing that value from either side or resting on it. Other products call this pickup or soft takeover.
 
 ```rust
-.pickup()
+.grabbing()
 ```
 
 ```
-Scenario A: Virtual = 70%, Physical = 20% (below)
-User moves pot upward → catches at 70% ✓
+Scenario A: Held = 70%, Physical = 20% (below)
+User moves pot upward → grabs at 70% ✓
 
-Scenario B: Virtual = 30%, Physical = 80% (above)
-User moves pot downward → catches at 30% ✓
+Scenario B: Held = 30%, Physical = 80% (above)
+User moves pot downward → grabs at 30% ✓
 
-Scenario C: Virtual = 0%, Physical = 0% (on it)
-Catches on the first reading ✓
+Scenario C: Held = 0%, Physical = 0% (on it)
+Grabs on the first reading ✓
 ```
 
-A new pot's virtual value is the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_virtual_value` at startup with the parameter's initial value to hold that instead.
+A new pot holds the `min` its `Output` range was built with, so a knob that starts elsewhere has to be turned there before it controls the output. Call `set_output` at startup with the parameter's initial value to hold that instead.
 
-The knob rests on the virtual value when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to match to 1/32768 of the range, so a knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab a value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::u16(8, 4095)`.
+The knob rests on the held output when both give the same output. With an integer output, any reading that shows the value grabs it. With an `f32` output the two have to match to 1/32768 of the range, so a knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab a value stored at that end. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::u16(8, 4095)`.
 
-Without `pickup()`, the knob controls the output at once, so the output may jump.
+Without `grabbing()`, the knob controls the output at once, so the output may jump.
 
 ### Switching Active Parameters
 
-The intended pattern for *one physical pot controlling N virtual parameters* is one `PotHead` instance per parameter. Only the currently active instance receives `process()` calls.
+The intended pattern for *one physical pot controlling N parameters* is one `PotHead` instance per parameter. Only the currently active instance receives `process()` calls.
 
 ```rust
 // One instance per parameter — only `active` receives process() each cycle
@@ -245,7 +245,7 @@ if let Some(gain) = pots[active].process(raw_adc) {
 }
 ```
 
-To switch, call `release()` on the outgoing instance. The pot keeps its output as the parameter's virtual value, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call.
+To switch, call `release()` on the outgoing instance. The pot holds its output, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call.
 
 ```rust
 fn select_band(pots: &mut [PotHead<u16, f32>], active: &mut usize, new_band: usize) {
@@ -256,27 +256,27 @@ fn select_band(pots: &mut [PotHead<u16, f32>], active: &mut usize, new_band: usi
 
 If the knob's readings are filtered, the one filter belongs to the knob and keeps running across the switch; see [Noisy Readings](#noisy-readings).
 
-When a parameter's value changes from elsewhere, such as a preset load or automation, call `set_virtual_value`. It releases the pot too, so it is enough by itself for active and idle pots alike:
+When a parameter's value changes from elsewhere, such as a preset load or automation, call `set_output`. It releases the pot too, so it is enough by itself for active and idle pots alike:
 
 ```rust
 for (pot, &value) in pots.iter_mut().zip(preset.iter()) {
-    pot.set_virtual_value(value);
+    pot.set_output(value);
 }
 ```
 
 ### UI Support
 
-Query physical position during grab mode for dual-state display. Both values are in output units, like `process()` returns and `set_virtual_value` takes:
+Query the physical position while the pot waits for a grab, for a dual-state display. Both values are in output units, like `process()` returns and `set_output` takes:
 
 ```rust
 pot.process(raw_adc);
 
 if pot.is_waiting_for_grab() {
     let physical = pot.physical_position();  // Where pot actually is
-    let virtual_val = pot.output();          // Virtual value, held
+    let held = pot.output();                 // Held output
 
     // Display both values to guide user
-    display.show_bar(virtual_val, Color::Yellow);
+    display.show_bar(held, Color::Yellow);
     display.show_ghost_bar(physical, Color::Gray);
 }
 ```

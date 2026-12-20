@@ -22,7 +22,7 @@ pub(crate) mod sealed {
         fn normalize_output(self, output: &Output<Self>) -> u16
         where
             Self: super::OutputType;
-        /// Whether two Q15 levels are the same output. Both change reporting and grab mode ask this, so a knob that shows the virtual value also grabs it.
+        /// Whether two Q15 levels are the same output. Both change reporting and grabbing ask this, so a knob that shows the held output also grabs it.
         fn same_output(a: u16, b: u16, output: &Output<Self>) -> bool
         where
             Self: super::OutputType;
@@ -258,7 +258,7 @@ mod tests {
                 assert!((n - exact).abs() <= bound, "{x} of {max}: {n} vs {exact}");
             }
         }
-        // The reading at 70% lands on the step `set_virtual_value(0.7)` gives.
+        // The reading at 70% lands on the step `set_output(0.7)` gives.
         let input = Input::u16(0, 1000);
         assert_eq!(700u16.normalize(&input), crate::fixed::from_fraction(0.7));
     }

@@ -131,7 +131,7 @@ fn bench_full_featured() {
         let pot_ptr = core::ptr::addr_of_mut!(POT);
         if (*pot_ptr).is_none() {
             let mut pot = PotHead::new(&FULL_FEATURED);
-            // A new pot's virtual value is 0.0, which the measured readings never reach: without
+            // A new pot holds 0.0, which the measured readings never reach: without
             // this one the pot waits for a grab forever and every call measures a held output.
             pot.process(0);
             *pot_ptr = Some(pot);

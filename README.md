@@ -21,7 +21,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 - ✅ **Response curves** - Linear and logarithmic
 - ✅ **Change threshold** - Hysteresis that holds the output still until the knob moves it by more than a set amount
 - ✅ **Snap zones** - Output an exact value, such as 0 dB or the center, anywhere near it
-- ✅ **Grab mode** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump
+- ✅ **Grabbing** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump
 - ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
 - ✅ **Fixed-point pipeline** - No floating-point arithmetic at run time for an integer output, and no dependencies
 
@@ -42,7 +42,7 @@ Input (TIn)
   → Response Curve
   → Change Threshold
   → Snap Zones
-  → Grab Mode
+  → Grabbing
   → Denormalize to TOut
   → Output (TOut)
 ```
@@ -75,7 +75,7 @@ static VOLUME_CONFIG: Config<u16, f32> = Config::new(
     SnapZone::new(0.0, 0.02),  // 0.00-0.02 snaps to -60dB
     SnapZone::new(1.0, 0.02),  // 0.98-1.00 snaps to 0dB
 ])
-.pickup();
+.grabbing();
 
 // Create potentiometer instance; `new` is const and cannot fail
 let mut volume_pot = PotHead::new(&VOLUME_CONFIG);
