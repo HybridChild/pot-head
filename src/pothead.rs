@@ -175,8 +175,6 @@ impl<TOut: OutputType> State<TOut> {
 }
 
 /// Whether the knob has grabbed the parameter. While it has not, this records where the knob is relative to the held output: below it, on it or above it. The knob grabs when a reading puts it on another side than the last one did. One side is enough to remember, because only `set_output` changes the held output, and it records the side anew.
-///
-/// Never nest the sides, as in `Waiting(Ordering)`: matching it takes about 180 bytes more flash on thumbv6m.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Grab {
     /// No reading and no `set_output` yet, so there is no value to hold: the first reading grabs.
