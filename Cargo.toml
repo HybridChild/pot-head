@@ -11,4 +11,4 @@ documentation = "https://docs.rs/pot-head"
 readme = "README.md"
 keywords = ["embedded", "potmeter", "pot", "potentiometer", "no-std"]
 categories = ["embedded", "no-std"]
-exclude = [".github/", "CLAUDE.md", "examples/", "reports/", "scripts/", "tools/"]
+include = ["/src/**/*.rs", "/tests/**/*.rs", "/docs/*.md", "/README.md", "/CHANGELOG.md", "/LICENSE-*"]
