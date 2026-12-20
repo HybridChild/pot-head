@@ -57,7 +57,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
         self
     }
 
-    /// Hold the output until the value differs from it by more than `threshold`, a fraction of the output range, or reaches either end of the range. 0.0 passes every change through, as without this call.
+    /// Hold the output until the knob has moved by more than `threshold`, a fraction of its travel across the `Input` range, or reaches either end of the range. It applies before the curve. 0.0 passes every change through, as without this call.
     ///
     /// Panics unless `threshold` is in 0.0..=1.0.
     ///
@@ -75,7 +75,7 @@ impl<TIn: ReadingType, TOut: OutputType> Config<TIn, TOut> {
         self
     }
 
-    /// Output a zone's target for a value inside it, after the change threshold. Zones are checked in order and the first one containing the value applies, so zones may overlap.
+    /// Output a zone's target for a value inside it, after the change threshold and the curve. Zones are checked in order and the first one containing the value applies, so zones may overlap.
     pub const fn snap_zones(mut self, zones: &'static [SnapZone]) -> Self {
         self.snap_zones = zones;
         self

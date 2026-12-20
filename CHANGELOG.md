@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An integer output is rounded to the nearest step instead of truncated.
 - `ResponseCurve::Logarithmic` is always available, as `.logarithmic()`. It reads a 258-byte table and is within 3/32768 of the exact curve.
 - `SnapZone::new` panics on a target or threshold outside 0.0–1.0. It takes only those two, as in `SnapZone::new(0.5, 0.05)`. `SnapZone` takes no type parameter, and its fields are private.
+- The change threshold applies before the response curve instead of after it, so it is a fraction of knob travel rather than of the output range. With a logarithmic curve, set it to the noise that remains in the readings, the same as for a linear pot. Linear pots behave as before.
 - The modules `curves` and `snap_zones` are private. Import `SnapZone` from the crate root, as in `pot_head::SnapZone`.
 - `PotHead::set_virtual_value()` is now `PotHead::set_output()`. The value is the pot's output at once, which `output()` returns.
 - Grab mode is now called grabbing and is turned on by `Config::grabbing()`. The knob grabs the parameter when it crosses the held output from either side, or rests on it, which with an integer output means any reading that gives the same output value. It used to grab any knob at or above that value, so the output jumped when the knob started above it. A new pot now holds its output's `min` until the knob reaches it; call `set_output` at startup with the parameter's initial value.

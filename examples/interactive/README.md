@@ -27,7 +27,7 @@ cargo run --release
 Each potentiometer showcases different pot-head configurations:
 
 - **Response curves** - Linear and logarithmic
-- **Change threshold** - Holds the output still until the knob moves it by more than 5%
+- **Change threshold** - Holds the output still until the knob moves by more than 5% of its travel
 - **Snap zones** - Snap to 0%, 50% and 100%
 - **Grabbing** - Holds the output until the knob reaches it
 

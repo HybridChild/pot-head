@@ -1,4 +1,4 @@
-//! The change threshold, applied to the Q15 value after the curve.
+//! The change threshold, applied to the normalized Q15 value before the curve.
 
 use crate::fixed::ONE;
 

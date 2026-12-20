@@ -1,4 +1,4 @@
-//! Response curves, applied to the normalized Q15 value.
+//! Response curves, applied to the Q15 value after the change threshold.
 
 use crate::fixed::ONE;
 

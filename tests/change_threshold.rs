@@ -134,3 +134,22 @@ fn noise_at_an_end_is_held() {
         assert_eq!(pot.process(reading), None);
     }
 }
+
+#[test]
+fn the_threshold_measures_knob_travel_through_a_curve() {
+    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+        .logarithmic()
+        .change_threshold(0.05);
+
+    let mut pot = PotHead::new(&CONFIG);
+
+    // 6% of travel near the bottom moves the output by only 1.4% of its range.
+    pot.process(100);
+    let before = pot.output();
+    let after = pot.process(160).expect("the knob moved past the threshold");
+    assert!(after - before < 0.05);
+
+    // 4% of travel near the top would move it by 10%.
+    assert!(pot.process(950).is_some());
+    assert_eq!(pot.process(910), None);
+}

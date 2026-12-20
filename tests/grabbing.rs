@@ -396,6 +396,26 @@ fn physical_position_moves_only_past_the_change_threshold() {
 }
 
 #[test]
+fn physical_position_is_after_the_curve() {
+    static CONFIG: Config<u16, f32> = Config::new(Input::u16(0, 1000), Output::f32(0.0, 1.0))
+        .logarithmic()
+        .change_threshold(0.05)
+        .grabbing();
+    let mut pot = PotHead::new(&CONFIG);
+    pot.set_output(0.7);
+
+    pot.process(500);
+    assert!(pot.is_waiting_for_grab());
+    // (e^1.5 − 1) / (e^3 − 1), with the curve table's error on top of the rounding
+    assert!((pot.physical_position() - 0.182_426).abs() < 4.0 / 32768.0);
+
+    // Grabbed, the knob is where the output is.
+    pot.process(950);
+    assert!(!pot.is_waiting_for_grab());
+    assert_eq!(pot.physical_position(), pot.output());
+}
+
+#[test]
 fn physical_position_ignores_snap_zones() {
     let mut pot = PotHead::new(&CONFIG_GRABBING_SNAPPED);
     pot.process(0);
