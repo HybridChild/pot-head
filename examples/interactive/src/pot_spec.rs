@@ -103,10 +103,10 @@ static SNAP_POT_CONFIG: Config<f32> = Config::new(
 )
 .snap_zones(&SNAP_POT_ZONES);
 
-const MIDI: (i32, i32) = (0, 127);
-static GRABBING_POT_CONFIG: Config<i32> = Config::new(
+const MIDI: (u8, u8) = (0, 127);
+static GRABBING_POT_CONFIG: Config<u8> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32),
-    Output::i32(MIDI.0, MIDI.1),
+    Output::u8(MIDI.0, MIDI.1),
 );
 
 // Pre-defined pot specifications
@@ -170,7 +170,7 @@ pub const SNAP_POT: PotSpec<f32> = PotSpec {
     precision: 2,
 };
 
-pub const GRABBING_POT: PotSpec<i32> = PotSpec {
+pub const GRABBING_POT: PotSpec<u8> = PotSpec {
     label: "Grabbing Pot",
     config: &GRABBING_POT_CONFIG,
     input_range: INPUT,
