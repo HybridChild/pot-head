@@ -2,14 +2,6 @@
 
 use crate::range::OutputType;
 
-pub(crate) mod sealed {
-    /// Compares an output value with a zone. Each output type has its own implementation, because the ends of an integer zone have to saturate.
-    pub trait Snap: Copy {
-        /// Whether `self` is in `target ± margin`, for a `margin` of 0 or more.
-        fn is_within(self, margin: Self, target: Self) -> bool;
-    }
-}
-
 /// A zone covering `target ± margin` in which a pot outputs exactly `target`, both in output units.
 ///
 /// `SnapZone::new(0.0, 1.0)` on an output in dB is 0 dB ± 1 dB. On an integer output the zone contains the values the output takes after rounding, so 64 ± 1 covers 63, 64 and 65.
@@ -42,27 +34,6 @@ impl<TOut: OutputType> SnapZone<TOut> {
         value.is_within(self.margin, self.target)
     }
 }
-
-impl sealed::Snap for f32 {
-    /// Compares bit patterns, which order as the values do when neither is negative or NaN. Without an FPU this saves a soft-float call per zone. The `abs` on `margin` turns -0.0, whose bit pattern is above every positive one, into 0.0.
-    #[inline]
-    fn is_within(self, margin: Self, target: Self) -> bool {
-        (self - target).abs().to_bits() <= margin.abs().to_bits()
-    }
-}
-
-macro_rules! integer_snap {
-    ($($t:ty),+) => {$(
-        impl sealed::Snap for $t {
-            #[inline]
-            fn is_within(self, margin: Self, target: Self) -> bool {
-                self >= target.saturating_sub(margin) && self <= target.saturating_add(margin)
-            }
-        }
-    )+};
-}
-
-integer_snap!(u8, u16, u32, i8, i16, i32);
 
 #[cfg(test)]
 mod tests {
