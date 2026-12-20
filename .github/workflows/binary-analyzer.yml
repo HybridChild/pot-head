@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   binary-analyzer:
@@ -33,71 +32,13 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cargo/bin
-          key: ${{ runner.os }}-cargo-bin-bloat-binutils-v1
-
-      - name: Install cargo-bloat
-        run: |
-          if ! command -v cargo-bloat &> /dev/null; then
-            cargo install cargo-bloat
-          fi
+          key: ${{ runner.os }}-cargo-bin-binutils-v1
 
       - name: Install cargo-binutils
-        run: |
-          if ! command -v cargo-size &> /dev/null; then
-            cargo install cargo-binutils
-          fi
+        run: command -v rust-size || cargo install cargo-binutils
 
       - name: Run binary analyzer
-        run: cd tools/binary-analyzer && ./generate_report.sh
+        run: tools/binary-analyzer/generate_report.sh
 
-      - name: Upload report
-        uses: actions/upload-artifact@v7
-        with:
-          name: binary-analyzer-report
-          path: reports/binary_report.md
-          retention-days: 90
-
-      - name: Post PR comment
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const fs = require('fs');
-            const reportPath = 'reports/binary_report.md';
-            const report = fs.readFileSync(reportPath, 'utf8');
-
-            // The summary is everything before the symbol breakdown
-            const summaryMatch = report.match(/# pot-head Binary Analysis Report[\s\S]*?(?=\n## Top Symbols by Size\n)/);
-            const summary = summaryMatch ? summaryMatch[0] : report;
-
-            const body = `## Memory Footprint Analysis\n\n${summary}\n\n<details>\n<summary>View full report</summary>\n\n${report}\n\n</details>`;
-
-            // Find existing comment
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
-
-            const botComment = comments.find(comment =>
-              comment.user.type === 'Bot' &&
-              comment.body.includes('Memory Footprint Analysis')
-            );
-
-            if (botComment) {
-              // Update existing comment
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: botComment.id,
-                body: body
-              });
-            } else {
-              // Create new comment
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body: body
-              });
-            }
+      - name: Show the report on the run's summary page
+        run: cat reports/binary_report.md >> "$GITHUB_STEP_SUMMARY"
