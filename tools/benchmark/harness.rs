@@ -133,76 +133,39 @@ where
     );
 }
 
-// Benchmark functions with #[inline(never)] to prevent optimization
+/// Defines a function that processes one reading with its own pot, which the first call builds from `$pot`.
+/// `#[inline(never)]` keeps the compiler from optimizing the pot into the measuring loop.
+macro_rules! bench {
+    ($name:ident, $output:ident: $t:ty, $pot:expr) => {
+        #[inline(never)]
+        fn $name() {
+            static mut POT: Option<PotHead<$t>> = None;
 
-#[inline(never)]
-fn bench_baseline() {
-    static mut POT: Option<PotHead<f32>> = None;
+            unsafe {
+                let pot_ptr = core::ptr::addr_of_mut!(POT);
+                if (*pot_ptr).is_none() {
+                    *pot_ptr = Some($pot);
+                }
 
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&BASELINE));
+                let input = next_input();
+                let output = (*pot_ptr).as_mut().unwrap().process(input);
+                core::ptr::write_volatile(&raw mut $output, output);
+            }
         }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
+    };
 }
 
-#[inline(never)]
-fn bench_with_log_curve() {
-    static mut POT: Option<PotHead<f32>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&WITH_LOG_CURVE));
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
-}
-
-#[inline(never)]
-fn bench_full_featured() {
-    static mut POT: Option<PotHead<f32>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            let mut pot = PotHead::new(&FULL_FEATURED);
-            // Setting the output keeps the compiler from dropping the grabbing code. It leaves the pot holding 0.0,
-            // which the measured readings never reach, so this reading grabs it: otherwise every call would measure a held output.
-            pot.set_output(0.0);
-            pot.process(0);
-            *pot_ptr = Some(pot);
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_F32, output);
-    }
-}
-
-#[inline(never)]
-fn bench_u16_to_u16() {
-    static mut POT: Option<PotHead<u16>> = None;
-
-    unsafe {
-        let pot_ptr = core::ptr::addr_of_mut!(POT);
-        if (*pot_ptr).is_none() {
-            *pot_ptr = Some(PotHead::new(&U16_TO_U16));
-        }
-
-        let input = next_input();
-        let output = (*pot_ptr).as_mut().unwrap().process(input);
-        core::ptr::write_volatile(&raw mut OUTPUT_U16, output);
-    }
-}
+bench!(bench_baseline, OUTPUT_F32: f32, PotHead::new(&BASELINE));
+bench!(bench_with_log_curve, OUTPUT_F32: f32, PotHead::new(&WITH_LOG_CURVE));
+bench!(bench_full_featured, OUTPUT_F32: f32, {
+    let mut pot = PotHead::new(&FULL_FEATURED);
+    // Setting the output keeps the compiler from dropping the grabbing code. It leaves the pot holding 0.0,
+    // which the measured readings never reach, so this reading grabs it: otherwise every call would measure a held output.
+    pot.set_output(0.0);
+    pot.process(0);
+    pot
+});
+bench!(bench_u16_to_u16, OUTPUT_U16: u16, PotHead::new(&U16_TO_U16));
 
 // Black box outputs to prevent dead code elimination
 static mut OUTPUT_F32: Option<f32> = None;
