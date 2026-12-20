@@ -120,15 +120,7 @@ Between normalize and denormalize the value is a `u16` fraction in which `0x8000
 - A snap zone's target and a value passed to `set_output` are in output units and never converted, so `output()` returns them exactly.
 - A test comparing any other `f32` output with an exact value should allow 1/32768 of the output range.
 
-## Response Curves
-
-Transform normalized input through different response characteristics.
-
-### Linear
-
-1:1 mapping—output directly proportional to input. This is the default.
-
-### Logarithmic
+## Logarithmic Curve
 
 Audio taper, for an output that is a linear quantity but is perceived logarithmically, such as a gain from 0.0 to 1.0:
 
@@ -136,9 +128,9 @@ Audio taper, for an output that is a linear quantity but is perceived logarithmi
 Output::f32(0.0, 1.0).logarithmic()
 ```
 
-Half travel gives a gain of 0.1875, which is −14.5 dB.
+Half travel gives a gain of 0.1875, which is −14.5 dB. Without `logarithmic()` the output is proportional to the knob's travel.
 
-Never apply it to a range in dB. Decibels are already logarithmic, so the curve would apply twice: on a −60 to 0 dB range, half travel would give −49 dB. Use the linear curve there, as in `Output::f32(-60.0, 0.0)` without `logarithmic()`.
+Never apply it to a range in dB. Decibels are already logarithmic, so the curve would apply twice: on a −60 to 0 dB range, half travel would give −49 dB. Leave it off there, as in `Output::f32(-60.0, 0.0)`.
 
 The curve is `(x + 5x³) / 6`, computed in integer arithmetic. The result is within 3/32768 of the exact curve across the whole range, and exact at both ends.
 
