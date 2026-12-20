@@ -1,14 +1,16 @@
 //! Response curves, applied to the Q15 value after the change threshold.
 
+use core::fmt;
+
 use crate::fixed::ONE;
 
 /// The configured response curve.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub(crate) enum Curve {
     /// Output equals input.
     Linear,
-    /// Audio taper: `(e^(3x) − 1) / (e^3 − 1)`, from a table with linear interpolation.
-    Logarithmic,
+    /// Audio taper: `(e^(3x) − 1) / (e^3 − 1)`, from a table with linear interpolation. The configuration refers to the table, so a build links it only if one of its configurations uses it.
+    Logarithmic(&'static Table),
 }
 
 impl Curve {
@@ -16,8 +18,18 @@ impl Curve {
     pub(crate) fn apply(self, x: u16) -> u16 {
         match self {
             Curve::Linear => x,
-            Curve::Logarithmic => logarithmic(x),
+            Curve::Logarithmic(table) => interpolate(table, x),
         }
+    }
+}
+
+/// Names the curve, where a derived `Debug` would print every table entry.
+impl fmt::Debug for Curve {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Curve::Linear => "Linear",
+            Curve::Logarithmic(_) => "Logarithmic",
+        })
     }
 }
 
@@ -27,24 +39,27 @@ const SEGMENTS: usize = 1 << SEGMENT_BITS;
 /// Bits of a Q15 value below the segment index.
 const FRACTION_BITS: u32 = 15 - SEGMENT_BITS;
 
-/// The curve at each segment boundary, in Q15.
-static LOG_TABLE: [u16; SEGMENTS + 1] = log_table();
+/// A rising curve at each segment boundary, in Q15.
+type Table = [u16; SEGMENTS + 1];
+
+/// The logarithmic curve.
+pub(crate) static LOG_TABLE: Table = log_table();
 
 #[inline]
-fn logarithmic(x: u16) -> u16 {
+fn interpolate(table: &Table, x: u16) -> u16 {
     debug_assert!(x <= ONE);
     let i = (x >> FRACTION_BITS) as usize;
     if i >= SEGMENTS {
         return ONE;
     }
-    let low = LOG_TABLE[i] as u32;
-    let high = LOG_TABLE[i + 1] as u32;
+    let low = table[i] as u32;
+    let high = table[i + 1] as u32;
     let fraction = (x & ((1 << FRACTION_BITS) - 1)) as u32;
     // The curve rises, so `high - low` cannot underflow.
     (low + (((high - low) * fraction + (1 << (FRACTION_BITS - 1))) >> FRACTION_BITS)) as u16
 }
 
-const fn log_table() -> [u16; SEGMENTS + 1] {
+const fn log_table() -> Table {
     let top = exp(3.0) - 1.0;
     let mut table = [0u16; SEGMENTS + 1];
     let mut i = 0;
@@ -74,6 +89,8 @@ mod tests {
     extern crate std;
     use super::*;
 
+    const LOGARITHMIC: Curve = Curve::Logarithmic(&LOG_TABLE);
+
     fn exact(x: u16) -> f64 {
         let x = x as f64 / ONE as f64;
         ((3.0 * x).exp() - 1.0) / (3.0f64.exp() - 1.0) * ONE as f64
@@ -99,18 +116,18 @@ mod tests {
     #[test]
     fn logarithmic_is_within_3_lsb_everywhere() {
         for x in 0..=ONE {
-            let error = (Curve::Logarithmic.apply(x) as f64 - exact(x)).abs();
+            let error = (LOGARITHMIC.apply(x) as f64 - exact(x)).abs();
             assert!(error < 3.0, "{x}: off by {error}");
         }
     }
 
     #[test]
     fn logarithmic_is_monotonic_and_maps_the_ends_exactly() {
-        assert_eq!(Curve::Logarithmic.apply(0), 0);
-        assert_eq!(Curve::Logarithmic.apply(ONE), ONE);
+        assert_eq!(LOGARITHMIC.apply(0), 0);
+        assert_eq!(LOGARITHMIC.apply(ONE), ONE);
         let mut last = 0;
         for x in 0..=ONE {
-            let y = Curve::Logarithmic.apply(x);
+            let y = LOGARITHMIC.apply(x);
             assert!(y >= last);
             last = y;
         }
@@ -118,7 +135,7 @@ mod tests {
 
     #[test]
     fn logarithmic_spreads_the_bottom() {
-        assert!(Curve::Logarithmic.apply(ONE / 4) < ONE / 8);
-        assert!(Curve::Logarithmic.apply(ONE / 2) < ONE / 4);
+        assert!(LOGARITHMIC.apply(ONE / 4) < ONE / 8);
+        assert!(LOGARITHMIC.apply(ONE / 2) < ONE / 4);
     }
 }
