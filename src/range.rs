@@ -178,13 +178,16 @@ macro_rules! integer_output_type {
             }
 
             fn normalize_output(self, output: &Output<Self>) -> u16 {
-                let mut offset = (self as i64 - output.min as i64) * ONE as i64;
-                let mut span = output.max as i64 - output.min as i64;
+                // With an `i32`, a full 16-bit span reaches exactly `i32::MAX` in the rounded sum, so there is no room for another bit of scale.
+                let mut offset = (self as $wide - output.min as $wide) * ONE as $wide;
+                let mut span = output.max as $wide - output.min as $wide;
                 if span < 0 {
                     offset = -offset;
                     span = -span;
                 }
-                (offset + span / 2).div_euclid(span).clamp(0, ONE as i64) as u16
+                (offset + span / 2)
+                    .div_euclid(span)
+                    .clamp(0, ONE as $wide) as u16
             }
 
             /// Compares the denormalized values, since neighbouring levels can round to the same integer.
@@ -306,5 +309,27 @@ mod tests {
         assert_eq!(1000i16.normalize_output(&output), 0);
         assert_eq!((-1000i16).normalize_output(&output), ONE);
         assert_eq!(0i16.normalize_output(&output), ONE / 2);
+    }
+
+    #[test]
+    fn full_16_bit_output_spans_do_not_overflow() {
+        for (min, max) in [(0, u16::MAX), (u16::MAX, 0)] {
+            let output = Output::u16(min, max);
+            assert_eq!(min.normalize_output(&output), 0);
+            assert_eq!(max.normalize_output(&output), ONE);
+        }
+        for (min, max) in [(i16::MIN, i16::MAX), (i16::MAX, i16::MIN)] {
+            let output = Output::i16(min, max);
+            assert_eq!(min.normalize_output(&output), 0);
+            assert_eq!(max.normalize_output(&output), ONE);
+        }
+
+        // The values farthest outside a narrow range.
+        let output = Output::i16(i16::MAX - 1, i16::MAX);
+        assert_eq!(i16::MIN.normalize_output(&output), 0);
+        let output = Output::i16(i16::MIN + 1, i16::MIN);
+        assert_eq!(i16::MAX.normalize_output(&output), 0);
+        let output = Output::i16(i16::MIN, i16::MIN + 1);
+        assert_eq!(i16::MAX.normalize_output(&output), ONE);
     }
 }
