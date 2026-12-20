@@ -27,7 +27,6 @@ mod fixed;
 mod pothead;
 mod range;
 mod snap_zones;
-mod state;
 
 pub use config::Config;
 pub use pothead::PotHead;

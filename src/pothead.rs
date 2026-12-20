@@ -1,7 +1,6 @@
 use crate::change_threshold;
 use crate::config::Config;
 use crate::range::{OutputType, ReadingType};
-use crate::state::{Grab, State};
 
 /// One pot: a reference to its shared `Config` and its runtime state.
 ///
@@ -119,4 +118,45 @@ impl<TIn: ReadingType, TOut: OutputType> PotHead<TIn, TOut> {
     pub fn release(&mut self) {
         self.state.grab = Grab::Released;
     }
+}
+
+/// A pot's runtime state. Every value is in Q15.
+#[derive(Debug, Clone, Copy)]
+struct State {
+    /// The knob's position after the change threshold, which moves it only when the curve's output differs from it by more than the threshold or is an end of the range.
+    held: u16,
+
+    /// The last output, which the next output is compared with. With grabbing it is also the held output, which stays until the knob grabs it.
+    last_output: u16,
+
+    /// Whether `process()` has run, so that its first output is always reported.
+    has_output: bool,
+
+    /// Grabbing: whether the knob controls the parameter and, if not, where it was last seen.
+    grab: Grab,
+}
+
+impl State {
+    /// The state of a pot that has processed nothing.
+    const fn new() -> Self {
+        Self {
+            held: 0,
+            last_output: 0,
+            has_output: false,
+            grab: Grab::Released,
+        }
+    }
+}
+
+/// Whether the knob has grabbed the parameter. While it has not, this records the side of the held output the knob is on, which is enough to detect a crossing because the held output changes only with a release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Grab {
+    /// No reading since the release, so the knob's side is unknown.
+    Released,
+    /// The last reading was below the held output.
+    Below,
+    /// The last reading was above the held output.
+    Above,
+    /// The knob controls the parameter.
+    Grabbed,
 }
