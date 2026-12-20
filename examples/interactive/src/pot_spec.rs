@@ -24,7 +24,7 @@ pub const DEFAULT_COLOR_SCHEME: ColorScheme = ColorScheme {
         g: 165,
         b: 0,
     },
-    threshold_color: Color::Rgb {
+    slack_color: Color::Rgb {
         r: 150,
         g: 150,
         b: 150,
@@ -46,7 +46,7 @@ pub struct PotSpec<TOut: 'static + OutputType> {
     /// The reading at the bottom of the knob's travel and the one at the top, which is the lower of the two on a reversed pot.
     pub input_range: (u16, u16),
     pub output_range: (TOut, TOut),
-    pub change_threshold: Option<f32>,
+    pub slack: Option<f32>,
     pub zones: &'static [ZoneSpec<TOut>],
     /// The parameter's value at startup, for a pot that holds its output until the knob grabs it. `None` for a pot that follows the knob whenever it is selected.
     pub stored_output: Option<TOut>,
@@ -75,22 +75,19 @@ static RAW_POT_CONFIG: Config<f32> = Config::new(
 const REVERSED: (u16, u16) = (INPUT.1, INPUT.0);
 static REVERSED_POT_CONFIG: Config<f32> = Config::new(
     Input::new(REVERSED.0 as i32, REVERSED.1 as i32),
-    Output::f32(UNIT.0, UNIT.1),
-)
-.logarithmic();
+    Output::f32(UNIT.0, UNIT.1).logarithmic(),
+);
 
 static LOG_POT_CONFIG: Config<f32> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32),
-    Output::f32(UNIT.0, UNIT.1),
-)
-.logarithmic();
+    Output::f32(UNIT.0, UNIT.1).logarithmic(),
+);
 
-const THRESHOLD: f32 = 0.05;
-static THRESHOLD_POT_CONFIG: Config<f32> = Config::new(
-    Input::new(INPUT.0 as i32, INPUT.1 as i32),
+const SLACK: f32 = 0.1;
+static SLACK_POT_CONFIG: Config<f32> = Config::new(
+    Input::new(INPUT.0 as i32, INPUT.1 as i32).slack(SLACK),
     Output::f32(UNIT.0, UNIT.1),
-)
-.change_threshold(THRESHOLD);
+);
 
 // A volume in dB that snaps to 0 dB, and to both ends of the range
 const VOLUME_DB: (f32, f32) = (-60.0, 6.0);
@@ -102,9 +99,8 @@ static SNAP_POT_ZONES: [SnapZone<f32>; 3] = [
 ];
 static SNAP_POT_CONFIG: Config<f32> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32),
-    Output::f32(VOLUME_DB.0, VOLUME_DB.1),
-)
-.snap_zones(&SNAP_POT_ZONES);
+    Output::f32(VOLUME_DB.0, VOLUME_DB.1).snap_zones(&SNAP_POT_ZONES),
+);
 
 const MIDI: (u8, u8) = (0, 127);
 static GRABBING_POT_CONFIG: Config<u8> = Config::new(
@@ -118,7 +114,7 @@ pub const RAW_POT: PotSpec<f32> = PotSpec {
     config: &RAW_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
-    change_threshold: None,
+    slack: None,
     zones: &[],
     stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
@@ -130,7 +126,7 @@ pub const REVERSED_POT: PotSpec<f32> = PotSpec {
     config: &REVERSED_POT_CONFIG,
     input_range: REVERSED,
     output_range: UNIT,
-    change_threshold: None,
+    slack: None,
     zones: &[],
     stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
@@ -142,19 +138,19 @@ pub const LOG_POT: PotSpec<f32> = PotSpec {
     config: &LOG_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
-    change_threshold: None,
+    slack: None,
     zones: &[],
     stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
 };
 
-pub const THRESHOLD_POT: PotSpec<f32> = PotSpec {
-    label: "Change Threshold Pot",
-    config: &THRESHOLD_POT_CONFIG,
+pub const SLACK_POT: PotSpec<f32> = PotSpec {
+    label: "Slack Pot",
+    config: &SLACK_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
-    change_threshold: Some(THRESHOLD),
+    slack: Some(SLACK),
     zones: &[],
     stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
@@ -166,7 +162,7 @@ pub const SNAP_POT: PotSpec<f32> = PotSpec {
     config: &SNAP_POT_CONFIG,
     input_range: INPUT,
     output_range: VOLUME_DB,
-    change_threshold: None,
+    slack: None,
     zones: &SNAP_ZONES,
     stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
@@ -178,7 +174,7 @@ pub const GRABBING_POT: PotSpec<u8> = PotSpec {
     config: &GRABBING_POT_CONFIG,
     input_range: INPUT,
     output_range: MIDI,
-    change_threshold: None,
+    slack: None,
     zones: &[],
     stored_output: Some(MIDI.0),
     color_scheme: DEFAULT_COLOR_SCHEME,

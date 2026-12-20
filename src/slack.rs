@@ -1,12 +1,12 @@
-//! The change threshold, applied to the normalized Q15 value before the curve.
+//! The slack, applied to the normalized Q15 value before the curve.
 
 use crate::fixed::ONE;
 
-/// Whether `input` moves the knob from `position`, where it last moved the output: the two differ by more than `threshold`, or they differ at all and `input` is an end of the range. A threshold of 0 passes every change through.
+/// Whether `input` moves the knob from `position`, where it last moved the output: the two differ by more than `half_slack`, or they differ at all and `input` is an end of the range. A slack of 0 passes every change through.
 ///
-/// Without the exception for the ends, a slow sweep would stop short of them by up to `threshold`. Noise at an end is still held, since leaving it takes a change above `threshold`.
-pub(crate) fn moves(threshold: u16, input: u16, position: u16) -> bool {
-    input != position && (input.abs_diff(position) > threshold || input == 0 || input == ONE)
+/// Without the exception for the ends, a slow sweep would stop short of them by up to `half_slack`. Noise at an end is still held, since leaving it takes a change above `half_slack`.
+pub(crate) fn moves(half_slack: u16, input: u16, position: u16) -> bool {
+    input != position && (input.abs_diff(position) > half_slack || input == 0 || input == ONE)
 }
 
 /// Convert a fraction in 0.0..=1.0 to Q15, rounding to nearest. Callers validate the range first.

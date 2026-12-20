@@ -1,14 +1,17 @@
-//! The reading and output ranges: the only places a reading and `TOut` meet the pipeline.
+//! The reading and output ranges: the only places a reading and `TOut` meet the pipeline. Each also holds the settings in its units.
 //!
 //! Each range is built by a `const fn` that validates it and precomputes what the conversion needs. A generic `const fn` can store a `TOut` but not compare or convert one, so an output range is built by a `const fn` on its concrete type, such as `Output::f32`, and converted through a sealed trait at run time.
 
+use crate::curves::{Curve, LOG_TABLE};
 use crate::fixed::ONE;
+use crate::slack::{from_fraction, is_fraction};
+use crate::snap_zones::SnapZone;
 
 pub(crate) mod sealed {
     use super::Output;
 
     /// Maps Q15 into an output value, and compares output values with snap zones.
-    pub trait Scale: Copy + PartialOrd {
+    pub trait Scale: 'static + Copy + PartialOrd {
         /// What the output range precomputes for the conversion.
         type Step: Copy + core::fmt::Debug;
         fn denormalize(n: u16, output: &Output<Self>) -> Self;
@@ -29,6 +32,8 @@ pub struct Input {
     max: i32,
     /// The multiplier `round(2^31 / span)`.
     mul: u32,
+    /// Half the slack in Q15; 0 when the stage is off.
+    pub(crate) half_slack: u16,
 }
 
 impl Input {
@@ -48,7 +53,23 @@ impl Input {
             min,
             max,
             mul: ((1 << 31) + span / 2) / span,
+            half_slack: 0,
         }
+    }
+
+    /// Hold the output while the knob stays within a band `slack` wide, centered on where it last moved the output. The knob moves the output again by leaving the band or by reaching either end of the range. `slack` is a fraction of the knob's travel across this range and applies before the curve. 0.0 passes every change through, as without this call.
+    ///
+    /// Panics unless `slack` is in 0.0..=1.0.
+    ///
+    /// ```compile_fail,E0080
+    /// use pot_head::Input;
+    ///
+    /// static BAD: Input = Input::new(0, 4095).slack(1.5);
+    /// ```
+    pub const fn slack(mut self, slack: f32) -> Self {
+        assert!(is_fraction(slack), "slack must be in 0.0..=1.0");
+        self.half_slack = from_fraction(slack / 2.0);
+        self
     }
 
     /// Maps a reading into Q15.
@@ -80,6 +101,8 @@ pub struct Output<T: sealed::Scale> {
     min: T,
     max: T,
     step: <T as sealed::Scale>::Step,
+    pub(crate) curve: Curve,
+    pub(crate) snap_zones: &'static [SnapZone<T>],
 }
 
 impl<T: sealed::Scale> Output<T> {
@@ -88,9 +111,10 @@ impl<T: sealed::Scale> Output<T> {
         self.min
     }
 
-    /// The output at the top of the knob's travel.
-    pub(crate) const fn max(&self) -> T {
-        self.max
+    /// Apply an audio taper, `(e^(3x) − 1) / (e^3 − 1)`. Computed from a 258-byte table, within 3/32768 of the exact curve.
+    pub const fn logarithmic(mut self) -> Self {
+        self.curve = Curve::Logarithmic(&LOG_TABLE);
+        self
     }
 
     /// The nearest value in the range, and `min` for NaN.
@@ -129,6 +153,8 @@ impl Output<f32> {
             min,
             max,
             step: span / ONE as f32,
+            curve: Curve::Linear,
+            snap_zones: &[],
         }
     }
 }
@@ -161,7 +187,13 @@ macro_rules! integer_output_type {
             #[doc = concat!("A `", stringify!($t), "` output range. Panics unless `min < max`.")]
             pub const fn $t(min: $t, max: $t) -> Self {
                 assert!(min < max, "min must be below max");
-                Self { min, max, step: () }
+                Self {
+                    min,
+                    max,
+                    step: (),
+                    curve: Curve::Linear,
+                    snap_zones: &[],
+                }
             }
         }
 
@@ -194,6 +226,33 @@ integer_output_type!(u16, i32);
 integer_output_type!(i16, i32);
 integer_output_type!(u32, i64);
 integer_output_type!(i32, i64);
+
+// A generic `const fn` cannot compare a `T`, so each output type has its own.
+macro_rules! snap_zones_method {
+    ($($t:ident),*) => {$(
+        impl Output<$t> {
+            /// Output a zone's target for a value inside it, in output units, after the curve. Zones are checked in order and the first one containing the value applies, so zones may overlap.
+            ///
+            /// Panics unless every target is in this range and every margin is 0 or more.
+            pub const fn snap_zones(mut self, zones: &'static [SnapZone<$t>]) -> Self {
+                let mut i = 0;
+                while i < zones.len() {
+                    let SnapZone { target, margin } = zones[i];
+                    assert!(
+                        self.min <= target && target <= self.max,
+                        "snap zone target must be in the output range"
+                    );
+                    assert!(margin >= 0 as $t, "snap zone margin must be 0 or more");
+                    i += 1;
+                }
+                self.snap_zones = zones;
+                self
+            }
+        }
+    )*};
+}
+
+snap_zones_method!(u8, u16, u32, i8, i16, i32, f32);
 
 #[cfg(test)]
 mod tests {
@@ -242,10 +301,7 @@ mod tests {
         }
         // The reading at 70% lands on the level nearest 0.7.
         let input = Input::new(0, 1000);
-        assert_eq!(
-            input.normalize(700),
-            crate::change_threshold::from_fraction(0.7)
-        );
+        assert_eq!(input.normalize(700), from_fraction(0.7));
     }
 
     #[test]

@@ -1,6 +1,6 @@
-use crate::change_threshold;
 use crate::config::Config;
 use crate::range::OutputType;
+use crate::slack;
 
 /// One pot: a reference to its shared `Config` and its runtime state.
 ///
@@ -10,7 +10,7 @@ use crate::range::OutputType;
 ///
 /// Not `Copy`: `let mut pot = pots[0]` would compile and process readings on a copy, leaving the pot in the array unchanged.
 #[derive(Debug, Clone)]
-pub struct PotHead<TOut: 'static + OutputType> {
+pub struct PotHead<TOut: OutputType> {
     config: &'static Config<TOut>,
     state: State<TOut>,
 }
@@ -18,7 +18,7 @@ pub struct PotHead<TOut: 'static + OutputType> {
 impl<TOut: OutputType> PotHead<TOut> {
     /// A pot in its initial state. The `Config` was validated when it was built, so this cannot fail.
     ///
-    /// The knob controls the output from the first reading, until [`release`](Self::release) or [`set_output`](Self::set_output) is called. That reading is taken as it is, whatever the change threshold.
+    /// The knob controls the output from the first reading, until [`release`](Self::release) or [`set_output`](Self::set_output) is called. That reading is taken as it is, whatever the slack.
     pub const fn new(config: &'static Config<TOut>) -> Self {
         Self {
             config,
@@ -28,17 +28,17 @@ impl<TOut: OutputType> PotHead<TOut> {
 
     /// Run one reading through the pipeline and return the output if it changed.
     ///
-    /// Returns `Some` whenever the output changed, and for a new pot's first reading whatever its output. Outputs are compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the change threshold or grabbing holds the output; [`output`](Self::output) reads it then.
+    /// Returns `Some` whenever the output changed, and for a new pot's first reading whatever its output. Outputs are compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the slack or grabbing holds the output; [`output`](Self::output) reads it then.
     ///
     /// `reading` is in the units of the `Input` range, in any type that converts to `i32` without loss, such as `u16`. A reading outside the range is clamped. Never fails, allocates nothing, and costs one check per snap zone, plus the [floating-point work of an `f32` output](https://github.com/HybridChild/pot-head/blob/main/docs/FEATURES.md#input-and-output-types).
     pub fn process(&mut self, reading: impl Into<i32>) -> Option<TOut> {
         let normalized = self.config.input.normalize(reading.into());
 
         let new = self.state.grab == Grab::New;
-        // Before the first reading there is no position for the change threshold to measure from.
+        // Before the first reading there is no position for the slack to measure from.
         if !self.state.has_reading()
-            || change_threshold::moves(
-                self.config.change_threshold,
+            || slack::moves(
+                self.config.input.half_slack,
                 normalized,
                 self.state.position,
             )
@@ -81,18 +81,19 @@ impl<TOut: OutputType> PotHead<TOut> {
     /// The target of the snap zone `value` falls in, or `value` outside every zone. Zones are checked in order and the first match wins.
     fn apply_snap_zones(&self, value: TOut) -> TOut {
         self.config
+            .output
             .snap_zones
             .iter()
             .find(|zone| zone.contains(value))
             .map_or(value, |zone| zone.target)
     }
 
-    /// Where the knob is, in the same output space as [`output`](Self::output): the value after the change threshold and the curve, before snap zones and grabbing.
+    /// Where the knob is, in the same output space as [`output`](Self::output): the value after the slack and the curve, before snap zones and grabbing.
     ///
     /// For a display that shows the knob beside the held output while the pot waits for a grab.
     pub fn physical_position(&self) -> TOut {
         TOut::denormalize(
-            self.config.curve.apply(self.state.position),
+            self.config.output.curve.apply(self.state.position),
             &self.config.output,
         )
     }
@@ -142,7 +143,7 @@ impl<TOut: OutputType> PotHead<TOut> {
 /// A pot's runtime state.
 #[derive(Debug, Clone)]
 struct State<TOut> {
-    /// The knob's position in Q15, after the change threshold and before the curve. The pot's first reading sets it. After that it moves only when the normalized reading differs from it by more than the threshold or is an end of the range.
+    /// The knob's position in Q15, after the slack and before the curve. The pot's first reading sets it. After that it moves only when the normalized reading differs from it by more than half the slack or is an end of the range.
     position: u16,
 
     /// The last output, which the next output is compared with. While the pot waits for a grab it is also the held output.

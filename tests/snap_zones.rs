@@ -7,12 +7,18 @@ use pot_head::{Config, Input, Output, PotHead, SnapZone};
 fn a_zone_outputs_its_target_exactly() {
     // 0 dB lies between two of the pipeline's levels on each of these ranges
     static ZERO_DB: [SnapZone<f32>; 1] = [SnapZone::new(0.0, 1.0)];
-    static NARROW: Config<f32> =
-        Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0)).snap_zones(&ZERO_DB);
-    static WIDE: Config<f32> =
-        Config::new(Input::new(0, 4095), Output::f32(-80.0, 6.0)).snap_zones(&ZERO_DB);
-    static REVERSED: Config<f32> =
-        Config::new(Input::new(4095, 0), Output::f32(-60.0, 6.0)).snap_zones(&ZERO_DB);
+    static NARROW: Config<f32> = Config::new(
+        Input::new(0, 4095),
+        Output::f32(-60.0, 6.0).snap_zones(&ZERO_DB),
+    );
+    static WIDE: Config<f32> = Config::new(
+        Input::new(0, 4095),
+        Output::f32(-80.0, 6.0).snap_zones(&ZERO_DB),
+    );
+    static REVERSED: Config<f32> = Config::new(
+        Input::new(4095, 0),
+        Output::f32(-60.0, 6.0).snap_zones(&ZERO_DB),
+    );
 
     for config in [&NARROW, &WIDE, &REVERSED] {
         let mut pot = PotHead::new(config);
@@ -32,10 +38,14 @@ fn a_zone_outputs_its_target_exactly() {
 
 #[test]
 fn an_integer_zone_covers_the_values_within_its_margin() {
-    static MIDI: Config<u8> = Config::new(Input::new(0, 127), Output::u8(0, 127))
-        .snap_zones(&[SnapZone::new(64, 2), SnapZone::new(127, 3)]);
-    static REVERSED: Config<i8> = Config::new(Input::new(200, 0), Output::i8(-100, 100))
-        .snap_zones(&[SnapZone::new(0, 5), SnapZone::new(-100, 5)]);
+    static MIDI: Config<u8> = Config::new(
+        Input::new(0, 127),
+        Output::u8(0, 127).snap_zones(&[SnapZone::new(64, 2), SnapZone::new(127, 3)]),
+    );
+    static REVERSED: Config<i8> = Config::new(
+        Input::new(200, 0),
+        Output::i8(-100, 100).snap_zones(&[SnapZone::new(0, 5), SnapZone::new(-100, 5)]),
+    );
 
     let mut pot = PotHead::new(&MIDI);
     for reading in 0..=127 {
@@ -66,8 +76,10 @@ fn overlapping_zones_first_match_wins() {
         SnapZone::new(0.05, 0.03), // 5% ±3% (range: 0.02 to 0.08, overlaps!)
     ];
 
-    static CONFIG: Config<f32> =
-        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0)).snap_zones(&SNAP_ZONES);
+    static CONFIG: Config<f32> = Config::new(
+        Input::new(0, 100),
+        Output::f32(0.0, 1.0).snap_zones(&SNAP_ZONES),
+    );
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -81,20 +93,23 @@ fn overlapping_zones_first_match_wins() {
 }
 
 #[test]
-fn a_zone_wider_than_the_change_threshold_is_never_missed() {
-    // 2% of this range is 1.32 dB.
-    static LINEAR: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(-60.0, 6.0))
-        .change_threshold(0.02)
-        .snap_zones(&[SnapZone::new(0.0, 1.35)]);
+fn a_zone_wider_than_half_the_slack_is_never_missed() {
+    // Half the slack, 2% of this range, is 1.32 dB.
+    static LINEAR: Config<f32> = Config::new(
+        Input::new(0, 4095).slack(0.04),
+        Output::f32(-60.0, 6.0).snap_zones(&[SnapZone::new(0.0, 1.35)]),
+    );
     // The curve is up to 3.2 times as steep as a linear pot.
-    static LOGARITHMIC: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0))
-        .logarithmic()
-        .change_threshold(0.02)
-        .snap_zones(&[SnapZone::new(0.9, 0.065)]);
+    static LOGARITHMIC: Config<f32> = Config::new(
+        Input::new(0, 4095).slack(0.04),
+        Output::f32(0.0, 1.0)
+            .logarithmic()
+            .snap_zones(&[SnapZone::new(0.9, 0.065)]),
+    );
 
     // The reading at which the pot gives the target: 0 dB is at 90.91% of travel, and 0.9 at 96.67%.
     for (config, resting, target) in [(&LINEAR, 3723, 0.0), (&LOGARITHMIC, 3959, 0.9)] {
-        // Starting everywhere covers every position the threshold can hold while the knob rests.
+        // Starting everywhere covers every position the slack can hold while the knob rests.
         for start in 0..=4095 {
             let mut pot = PotHead::new(config);
             pot.process(start);

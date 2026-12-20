@@ -7,7 +7,7 @@ A `no_std` Rust library for processing raw potentiometer inputs in embedded syst
 
 ## Overview
 
-**pot-head** turns a potentiometer's ADC reading into the value the knob controls, such as a volume in dB, a MIDI value or a PWM duty. It maps the reading to your output range through a response curve, holds the output still until the knob moves it far enough, snaps to exact values such as 0 dB, and keeps a parameter from jumping when the knob is not where the parameter is.
+**pot-head** turns a potentiometer's ADC reading into the value the knob controls, such as a volume in dB, a MIDI value or a PWM duty. It maps the reading to your output range through a response curve, holds the output still until the knob moves far enough, snaps to exact values such as 0 dB, and keeps a parameter from jumping when the knob is not where the parameter is.
 
 A reading goes in as a number and the output comes out as a number, so the same code runs on any microcontroller and in a host test. The library does only what has to happen between the two: reading the ADC and filtering its noise come before it, and acting on the output comes after. [DESIGN.md](docs/DESIGN.md#non-goals) explains where that line is drawn.
 
@@ -18,8 +18,8 @@ A reading goes in as a number and the output comes out as a number, so the same 
 ### Core Functionality
 
 - ✅ **Typed output** - An integer or `f32` output (`PotHead<f32>`) from a reading of any integer type that converts to `i32`
+- ✅ **Slack** - Hysteresis that holds the output still until the knob moves by more than a set amount
 - ✅ **Response curves** - Linear and logarithmic
-- ✅ **Change threshold** - Hysteresis that holds the output still until the knob moves by more than a set amount
 - ✅ **Snap zones** - Output an exact value, such as 0 dB or the center, anywhere near it
 - ✅ **Grabbing** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump
 - ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
@@ -30,7 +30,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 - ❌ Hardware I/O - no ADC reads, timers, interrupts or HAL integration
 - ❌ Dynamic memory allocation
 - ❌ Noise filtering - one filter per ADC channel belongs before `process()`; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe
-- ❌ Switching on a threshold - compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#change-threshold) shows how
+- ❌ Switching on a threshold - compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#slack) shows how
 
 ### Processing Pipeline
 
@@ -54,16 +54,16 @@ use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 // Define static configuration (stored in flash)
 static VOLUME_CONFIG: Config<f32> = Config::new(
-    Input::new(0, 4095),       // 12-bit ADC
-    Output::f32(0.0, 1.0),     // Gain, from silence to unity
-)
-.logarithmic()
-.change_threshold(0.005)       // 0.5% of knob travel
-// Each zone is a target and a margin in output units, here gain
-.snap_zones(&[
-    SnapZone::new(0.0, 0.002), // 0.000-0.002 snaps to silence
-    SnapZone::new(1.0, 0.02),  // 0.98-1.00 snaps to unity gain
-]);
+    Input::new(0, 4095)                // 12-bit ADC
+        .slack(0.01),                  // 1% of knob travel
+    Output::f32(0.0, 1.0)              // Gain, from silence to unity
+        .logarithmic()
+        // Each zone is a target and a margin in output units, here gain
+        .snap_zones(&[
+            SnapZone::new(0.0, 0.002), // 0.000-0.002 snaps to silence
+            SnapZone::new(1.0, 0.02),  // 0.98-1.00 snaps to unity gain
+        ]),
+);
 
 // Create potentiometer instance; `new` is const and cannot fail
 let mut volume_pot = PotHead::new(&VOLUME_CONFIG);
@@ -96,7 +96,7 @@ On a 32-bit target:
 | | Size |
 |---|------|
 | `PotHead` in RAM, per pot | 12 bytes, or 8 with a `u8` or `i8` output |
-| `Config` in flash, shared by any number of pots | 28 to 40 bytes, depending on its output type |
+| `Config` in flash, shared by any number of pots | 32 to 40 bytes, depending on its output type |
 
 **Code in flash**, for a pot with an `f32` output and every stage in use:
 
@@ -128,7 +128,7 @@ The difference between the targets is the soft-float routines that an `f32` outp
 | | Full featured, waiting for a grab | 1.33µs | 199 |
 | | Baseline, integer output | 0.82µs | 123 |
 
-The output is `f32` unless the row says otherwise, and it changes on every call except while the pot waits for a grab. A call in which the change threshold holds the output costs less, because it stops before the curve.
+The output is `f32` unless the row says otherwise, and it changes on every call except while the pot waits for a grab. A call in which the slack holds the output costs less, because it stops before the curve.
 
 *See [`reports/rp2040_benchmarks.md`](reports/rp2040_benchmarks.md) and [`reports/rp2350_benchmarks.md`](reports/rp2350_benchmarks.md) for complete benchmark data.*
 

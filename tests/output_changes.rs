@@ -28,9 +28,8 @@ fn repeated_reading_reports_nothing() {
 }
 
 #[test]
-fn change_threshold_hold_reports_nothing() {
-    static CONFIG: Config<u16> =
-        Config::new(Input::new(0, 1000), Output::u16(0, 1000)).change_threshold(0.05);
+fn a_change_within_the_slack_reports_nothing() {
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000).slack(0.1), Output::u16(0, 1000));
     let mut pot = PotHead::new(&CONFIG);
     assert_eq!(pot.process(500), Some(500));
     assert_eq!(pot.process(520), None);
@@ -40,8 +39,10 @@ fn change_threshold_hold_reports_nothing() {
 
 #[test]
 fn snap_zone_reports_its_target_once() {
-    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(0, 1000))
-        .snap_zones(&[SnapZone::new(500, 100)]);
+    static CONFIG: Config<u16> = Config::new(
+        Input::new(0, 1000),
+        Output::u16(0, 1000).snap_zones(&[SnapZone::new(500, 100)]),
+    );
     let mut pot = PotHead::new(&CONFIG);
     assert_eq!(pot.process(300), Some(300));
     assert_eq!(pot.process(450), Some(500));
@@ -169,14 +170,13 @@ fn f32_output_never_reports_the_same_value_twice() {
 }
 
 #[test]
-fn first_reading_passes_the_change_threshold() {
-    static CONFIG: Config<u16> =
-        Config::new(Input::new(0, 1000), Output::u16(0, 1000)).change_threshold(0.05);
+fn first_reading_passes_the_slack() {
+    static CONFIG: Config<u16> = Config::new(Input::new(0, 1000).slack(0.1), Output::u16(0, 1000));
     let mut pot = PotHead::new(&CONFIG);
     assert_eq!(pot.process(20), Some(20));
     assert_eq!(pot.process(20), None);
 
-    // The threshold measures from that reading, not from the bottom of the range.
+    // The slack measures from that reading, not from the bottom of the range.
     assert_eq!(pot.process(60), None);
     assert_eq!(pot.process(80), Some(80));
 }

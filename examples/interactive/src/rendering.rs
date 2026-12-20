@@ -20,7 +20,7 @@ pub fn render_bar(
     waiting_for_grab: bool,
     width: usize,
     colors: &ColorScheme,
-    threshold_positions: &[f32],
+    slack_positions: &[f32],
     snap_zones: &[SnapZoneRange],
 ) -> String {
     let processed_normalized = processed_position.clamp(0.0, 1.0);
@@ -33,8 +33,8 @@ pub fn render_bar(
     let processed_pos = (processed_normalized * (inner_width - 1) as f32).round() as usize;
     let physical_pos = (physical_normalized * (inner_width - 1) as f32).round() as usize;
 
-    // Calculate threshold positions (already normalized 0.0-1.0)
-    let threshold_positions_idx: Vec<usize> = threshold_positions
+    // Calculate slack positions (already normalized 0.0-1.0)
+    let slack_positions_idx: Vec<usize> = slack_positions
         .iter()
         .map(|&t| (t.clamp(0.0, 1.0) * (inner_width - 1) as f32).round() as usize)
         .collect();
@@ -72,8 +72,8 @@ pub fn render_bar(
         // Check if we need to render the physical indicator "|" at this position
         let is_physical = i == physical_pos;
 
-        // Check if we need to render a threshold marker at this position
-        let is_threshold = threshold_positions_idx.contains(&i);
+        // Check if we need to render a slack marker at this position
+        let is_slack = slack_positions_idx.contains(&i);
 
         // Check if this position is in a snap zone
         let in_snap_zone = snap_zones
@@ -97,8 +97,8 @@ pub fn render_bar(
             bar.push_str(&set_color(processed_color));
             bar.push('>');
             bar.push_str(&set_color(colors.bar_color));
-        } else if is_threshold {
-            bar.push_str(&set_color(colors.threshold_color));
+        } else if is_slack {
+            bar.push_str(&set_color(colors.slack_color));
             bar.push('┊');
             bar.push_str(&set_color(colors.bar_color));
         } else if in_snap_zone {
@@ -229,8 +229,8 @@ pub fn render(state: &mut AppState) -> Result<()> {
             stdout,
             MoveTo(0, line),
             Print(format!(
-                "     Input  [{} - {}]: {}  (Change threshold: {})",
-                info.input_range.0, info.input_range.1, info.input_value, info.threshold_info,
+                "     Input  [{} - {}]: {}  (Slack: {})",
+                info.input_range.0, info.input_range.1, info.input_value, info.slack_info,
             )),
         )?;
         line += 1;
@@ -274,7 +274,7 @@ pub fn render(state: &mut AppState) -> Result<()> {
                     info.waiting_for_grab,
                     BAR_WIDTH,
                     &colors,
-                    &info.threshold_positions,
+                    &info.slack_positions,
                     &info.snap_zones
                 )
             )),
@@ -306,10 +306,10 @@ pub fn render(state: &mut AppState) -> Result<()> {
         Print("<◯>"),
         SetForegroundColor(Color::Blue),
         Print(" Processed  "),
-        SetForegroundColor(DEFAULT_COLOR_SCHEME.threshold_color),
+        SetForegroundColor(DEFAULT_COLOR_SCHEME.slack_color),
         Print("┊"),
         SetForegroundColor(Color::Blue),
-        Print(" Threshold  "),
+        Print(" Slack  "),
         SetForegroundColor(DEFAULT_COLOR_SCHEME.snap_zone_color),
         Print("-"),
         SetForegroundColor(Color::Blue),

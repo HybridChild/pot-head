@@ -5,8 +5,10 @@
 //! ```
 //! use pot_head::{Config, Input, Output, PotHead};
 //!
-//! static VOLUME: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 100.0))
-//!     .change_threshold(0.01);
+//! static VOLUME: Config<f32> = Config::new(
+//!     Input::new(0, 4095).slack(0.02),
+//!     Output::f32(0.0, 100.0),
+//! );
 //!
 //! let mut pot = PotHead::new(&VOLUME);
 //! if let Some(volume) = pot.process(2048) {
@@ -20,12 +22,12 @@
 #![no_std]
 #![warn(missing_docs)]
 
-mod change_threshold;
 mod config;
 mod curves;
 mod fixed;
 mod pothead;
 mod range;
+mod slack;
 mod snap_zones;
 
 pub use config::Config;

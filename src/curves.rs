@@ -1,4 +1,4 @@
-//! Response curves, applied to the Q15 value after the change threshold.
+//! Response curves, applied to the Q15 value after the slack.
 
 use core::fmt;
 

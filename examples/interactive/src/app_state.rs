@@ -1,7 +1,5 @@
 use crate::ema::Ema;
-use crate::pot_spec::{
-    GRABBING_POT, INPUT, LOG_POT, RAW_POT, REVERSED_POT, SNAP_POT, THRESHOLD_POT,
-};
+use crate::pot_spec::{GRABBING_POT, INPUT, LOG_POT, RAW_POT, REVERSED_POT, SLACK_POT, SNAP_POT};
 use crate::renderable_pot::RenderablePot;
 use crate::rendering::BAR_WIDTH;
 use rand_distr::{Distribution, Normal};
@@ -24,7 +22,7 @@ impl AppState {
     pub fn new() -> Self {
         let mut pots: Vec<Box<dyn RenderablePot>> = vec![
             RAW_POT.build(),
-            THRESHOLD_POT.build(),
+            SLACK_POT.build(),
             LOG_POT.build(),
             SNAP_POT.build(),
             GRABBING_POT.build(),
