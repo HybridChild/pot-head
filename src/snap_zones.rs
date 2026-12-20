@@ -1,6 +1,6 @@
 //! Snap zones, applied to the output value after denormalize.
 
-use crate::range::OutputType;
+use crate::output::OutputType;
 
 /// A zone covering `target ± margin` in which a pot outputs exactly `target`, both in output units.
 ///

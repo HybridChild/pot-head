@@ -1,4 +1,5 @@
-use crate::range::{Input, Output, OutputType};
+use crate::input::Input;
+use crate::output::{Output, OutputType};
 
 /// A pot's configuration, built at compile time and shared by every `PotHead` that borrows it.
 ///
