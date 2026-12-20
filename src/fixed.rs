@@ -4,3 +4,29 @@
 
 /// 1.0 in Q15.
 pub(crate) const ONE: u16 = 0x8000;
+
+/// Convert a fraction in 0.0..=1.0 to Q15, rounding to nearest. Callers validate the range first.
+pub(crate) const fn from_fraction(x: f32) -> u16 {
+    debug_assert!(x >= 0.0 && x <= 1.0);
+    (x * ONE as f32 + 0.5) as u16
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_the_ends_exactly() {
+        assert_eq!(from_fraction(0.0), 0);
+        assert_eq!(from_fraction(1.0), ONE);
+        assert_eq!(from_fraction(0.5), ONE / 2);
+    }
+
+    #[test]
+    fn rounds_to_nearest() {
+        // 0.3 · 32768 = 9830.4
+        assert_eq!(from_fraction(0.3), 9830);
+        // 0.01 · 32768 = 327.68
+        assert_eq!(from_fraction(0.01), 328);
+    }
+}

@@ -80,6 +80,18 @@ fn slack_above_one() {
 }
 
 #[test]
+#[should_panic(expected = "slack must be in 0.0..=1.0")]
+fn slack_negative() {
+    Input::new(0, 4095).slack(-0.01);
+}
+
+#[test]
+#[should_panic(expected = "slack must be in 0.0..=1.0")]
+fn slack_nan() {
+    Input::new(0, 4095).slack(f32::NAN);
+}
+
+#[test]
 #[should_panic(expected = "snap zone target must be in the output range")]
 fn snap_zone_target_above_the_range() {
     Output::f32(-60.0, 6.0)

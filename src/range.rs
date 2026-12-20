@@ -3,8 +3,7 @@
 //! Each range is built by a `const fn` that validates it and precomputes what the conversion needs. A generic `const fn` can store a `TOut` but not compare or convert one, so an output range is built by a `const fn` on its concrete type, such as `Output::f32`, and converted through a sealed trait at run time.
 
 use crate::curves::Curve;
-use crate::fixed::ONE;
-use crate::slack::{from_fraction, is_fraction};
+use crate::fixed::{ONE, from_fraction};
 use crate::snap_zones::SnapZone;
 
 pub(crate) mod sealed {
@@ -67,7 +66,7 @@ impl Input {
     /// static BAD: Input = Input::new(0, 4095).slack(1.5);
     /// ```
     pub const fn slack(mut self, slack: f32) -> Self {
-        assert!(is_fraction(slack), "slack must be in 0.0..=1.0");
+        assert!(slack >= 0.0 && slack <= 1.0, "slack must be in 0.0..=1.0");
         self.half_slack = from_fraction(slack / 2.0);
         self
     }
