@@ -21,8 +21,8 @@ fn logarithmic_applies_the_audio_taper() {
 
     let mut pot = PotHead::new(&CONFIG);
 
-    let taper = (1.5f32.exp() - 1.0) / (3.0f32.exp() - 1.0);
-    assert_near(output_after(&mut pot, 50), taper);
+    // (0.5 + 5 · 0.5³) / 6
+    assert_near(output_after(&mut pot, 50), 0.1875);
 }
 
 #[test]

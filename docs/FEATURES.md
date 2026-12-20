@@ -136,11 +136,11 @@ Audio taper, for an output that is a linear quantity but is perceived logarithmi
 Output::f32(0.0, 1.0).logarithmic()
 ```
 
-Half travel gives a gain of 0.18, which is −15 dB.
+Half travel gives a gain of 0.1875, which is −14.5 dB.
 
 Never apply it to a range in dB. Decibels are already logarithmic, so the curve would apply twice: on a −60 to 0 dB range, half travel would give −49 dB. Use the linear curve there, as in `Output::f32(-60.0, 0.0)` without `logarithmic()`.
 
-The curve is `(e^{3x} − 1)/(e^3 − 1)`, read from a 129-entry table built at compile time and interpolated linearly. The table takes 258 bytes of flash, and only in a build with a logarithmic configuration. It is within 3/32768 of the exact curve across the whole range.
+The curve is `(x + 5x³) / 6`, computed in integer arithmetic. The result is within 3/32768 of the exact curve across the whole range, and exact at both ends.
 
 ## Noisy Readings
 
@@ -198,7 +198,7 @@ The slack is how far the knob can turn back before the output follows, as a frac
 - The slack does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 values of a MIDI pot.
 - A resting knob holds the output still if the slack is at least as wide as the noise, peak to peak. Just after a turn, noise can still nudge the output a little further in the direction of the turn.
 - A turning `f32` pot reports on nearly every reading: about 4,050 times on a slow sweep of a 12-bit range with a slack of 0.02. An application that sends a message per report should limit how often it sends, or use an integer output as coarse as the message.
-- The slack applies before the curve, so through the logarithmic one the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.16% of the output range at the bottom and 3% at the top.
+- The slack applies before the curve, so through the logarithmic one the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.17% of the output range at the bottom and 2.6% at the top.
 
 A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it. The first reading after a `release()` passes too, if it is more than half the slack from where the pot last placed the knob.
 
@@ -232,7 +232,7 @@ static PAN: Config<u8> = Config::new(
 
 - Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
 - A zone can reach past the end of the range.
-- A zone acts after the curve. Through the logarithmic one, a zone 0.02 wide at the bottom of a 0.0–1.0 range is about the first 10% of knob travel, and one at the top about the last 0.6%.
+- A zone acts after the curve. Through the logarithmic one, a zone 0.02 wide at the bottom of a 0.0–1.0 range is about the first 11% of knob travel, and one at the top about the last 0.8%.
 - Changing the `Output` range leaves a zone at its value, but changes how much of the knob's travel it covers.
 - On an integer output a zone sees the rounded value.
 
@@ -245,12 +245,12 @@ Multiply by the span of the `Output` range, `max - min`, to get the margin in ou
 | Curve | Zone `margin`, more than |
 |-------|--------------------------|
 | Linear | 0.5 × the slack × the span |
-| Logarithmic | 1.6 × the slack × the span |
+| Logarithmic | 1.34 × the slack × the span |
 
-- A slack of 0.02 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a logarithmic pot from 0.0 to 1.0 it takes margins above 0.032.
+- A slack of 0.02 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a logarithmic pot from 0.0 to 1.0 it takes margins above 0.027.
 - Leave some room above the minimum: rounding to the pipeline's levels can put the held position 1/32768 of the range further away.
-- The logarithmic factor is half the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 0.9 halfway up the output range and 0.25 a tenth of the way up.
-- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack before multiplying: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.048 × the span on a logarithmic one.
+- The logarithmic factor is half the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 0.9 halfway up the output range and 0.3 a tenth of the way up.
+- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack before multiplying: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.041 × the span on a logarithmic one.
 
 ## Grabbing
 

@@ -732,8 +732,8 @@ fn physical_position_is_after_the_curve() {
 
     pot.process(500);
     assert!(pot.is_waiting_for_grab());
-    // (e^1.5 − 1) / (e^3 − 1), with the curve table's error on top of the rounding
-    assert!((pot.physical_position() - 0.182_426).abs() < 4.0 / 32768.0);
+    // (0.5 + 5 · 0.5³) / 6
+    assert_near(pot.physical_position(), 0.1875);
 
     // Grabbed, the knob is where the output is.
     pot.process(950);

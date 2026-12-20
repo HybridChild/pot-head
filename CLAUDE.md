@@ -33,7 +33,7 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 FEATURES.md is the reference. The mistakes most easily made:
 
 - `slack` is the knob travel that turning back takes up before the output follows. The output trails the knob by half of it, so with a slack of 0.1 a turn from 0.5 to 0.8 gives 0.75, and only the ends of the range, a pot's first reading and the first one after a `release()` with the knob moved come through as they are.
-- `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 10% of knob travel and 0.02 at the top about the last 0.6%.
+- `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 11% of knob travel and 0.02 at the top about the last 0.8%.
 - A `Config` is built with `Config::new(Input::new(..), Output::f32(..))`, with `slack` chained on the `Input` and `logarithmic` and `snap_zones` on the `Output`, never a struct literal; every stage is off until its method is called.
 - The slack and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact value uses `tests/common`'s `assert_near`. A snap target, a value from `set_output` and both ends of the range are exact.
 - `process()` returns `Some` only when the output changed, so `unwrap()` on it is a bug; `output()` reads the value on any call. A test about a value rather than its reporting uses `tests/common`'s `output_after`.
@@ -47,7 +47,7 @@ FEATURES.md is the reference. The mistakes most easily made:
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
 - Without an FPU only an `f32` output costs soft-float; [FEATURES.md](docs/FEATURES.md#input-and-output-types) lists the operations and the calls that pay for them. The `Baseline` and `u16→u16` scenarios in [`reports/`](reports/) measure the difference on each chip.
-- The logarithmic curve is a table lookup and a linear interpolation, cheap on either chip. `With Log Curve` measures it, `Full Featured` every stage together, and `Waiting for Grab` what a pot that waits for a grab costs.
+- The logarithmic curve is a few integer multiplies and shifts, cheap on either chip. `With Log Curve` measures it, `Full Featured` every stage together, and `Waiting for Grab` what a pot that waits for a grab costs.
 
 ## Testing
 

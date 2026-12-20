@@ -99,16 +99,16 @@ fn a_zone_wider_than_half_the_slack_is_never_missed() {
         Input::new(0, 4095).slack(0.04),
         Output::f32(-60.0, 6.0).snap_zones(&[SnapZone::new(0.0, 1.35)]),
     );
-    // The curve is up to 3.2 times as steep as a linear pot.
+    // The curve is up to 2.7 times as steep as a linear pot.
     static LOGARITHMIC: Config<f32> = Config::new(
         Input::new(0, 4095).slack(0.04),
         Output::f32(0.0, 1.0)
             .logarithmic()
-            .snap_zones(&[SnapZone::new(0.9, 0.065)]),
+            .snap_zones(&[SnapZone::new(0.9, 0.055)]),
     );
 
-    // The reading at which the pot gives the target: 0 dB is at 90.91% of travel, and 0.9 at 96.67%.
-    for (config, resting, target) in [(&LINEAR, 3723, 0.0), (&LOGARITHMIC, 3959, 0.9)] {
+    // The reading at which the pot gives the target: 0 dB is at 90.91% of travel, and 0.9 at 96.11%.
+    for (config, resting, target) in [(&LINEAR, 3723, 0.0), (&LOGARITHMIC, 3936, 0.9)] {
         // Starting everywhere covers every position the slack can hold while the knob rests.
         for start in 0..=4095 {
             let mut pot = PotHead::new(config);

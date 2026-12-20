@@ -41,7 +41,7 @@ A stage that is not configured passes its value through unchanged. The order is 
 
 **The slack comes before the curve.** It holds the output still against the noise in the readings, and that noise is the same size in knob travel wherever the knob is, so one slack fits the whole range.
 
-**Never apply the slack after the curve.** The logarithmic curve multiplies noise by 3.2 at the top of the range and by 0.16 at the bottom. A slack there would have to cover the noise at the top, and at the bottom the knob would then have to turn back by some 20 times the noise before the output moved.
+**Never apply the slack after the curve.** The logarithmic curve multiplies noise by 2.7 at the top of the range and by 0.17 at the bottom. A slack there would have to cover the noise at the top, and at the bottom the knob would then have to turn back by some 16 times the noise before the output moved.
 
 **The position trails the knob.** It follows half the slack behind, like a gear with play, and turning back takes up the whole slack before it moves again. The slack therefore does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 MIDI values, and a knob that grabs a parameter on the way moves it by about 0.01% of the range. The price is that the output rests half the slack behind the knob after a turn, and that a turning `f32` pot reports on nearly every reading, with the soft-float calls that go with it.
 
@@ -75,7 +75,7 @@ The slack and the curve, the two stages between normalize and denormalize, work 
 
 **A pot is reversed on its `Input`.** Which way the readings run is a matter of wiring, so normalize undoes it, and 0.0 is the bottom of the knob's travel for every later stage. An `Output` always rises.
 
-**Never reverse a pot after the curve.** The taper would be mirrored with it: a logarithmic gain would be 0.82 at half travel instead of 0.18. The price is that an output that falls along a mirrored taper cannot be configured. On a linear pot the two ways of reversing are the same.
+**Never reverse a pot after the curve.** The taper would be mirrored with it: a logarithmic gain would be 0.81 at half travel instead of 0.19. The price is that an output that falls along a mirrored taper cannot be configured. On a linear pot the two ways of reversing are the same.
 
 **The slack is a fraction of knob travel.** It covers the noise in the readings, which belongs to the knob and not to what the knob controls. A slack of 0.02 is 2% of the travel for a 12-bit ADC feeding a dB value and for a 10-bit ADC feeding a MIDI value, and changing either range does not retune it.
 
@@ -97,7 +97,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **A reading range spans at most 16 bits.** Normalizing is then one `u32` multiply and a shift. A wider span would need 64-bit arithmetic, for precision that the 32769 levels cannot hold.
 
-**The logarithmic curve is a table.** A 129-entry table of the curve, computed by a `const fn` and interpolated linearly, replaces a run-time `expf`. It costs 258 bytes of flash, is within 3/32768 of the exact curve, and needs no math library.
+**The logarithmic curve is a cubic.** `(x + 5x³) / 6` takes a few integer multiplies and shifts, with no table and no math library. An audio taper has no exact shape to match, only a bottom that is spread out and a rise without a flat spot, and the cubic has both. It stays within 0.65 dB of the exponential `(e^(3x) − 1) / (e^3 − 1)`.
 
 ## Configuration
 
@@ -113,7 +113,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **The reading type is not part of the configuration.** `Input` holds its range as `i32`, and `process()` takes any type that converts to `i32` without loss, so the output type is the only type parameter. The price is 4 bytes of flash per configuration over a range held as `u16`, and that the compiler does not check that the readings have the type the range was written for.
 
-**Every stage is always compiled in.** The configuration, and for grabbing the calls on the pot, decide which stages run, so one build of the crate serves every pot, and the API, the tests and the measurements have a single variant. The price is paid for stages no pot uses. In RAM, a pot that is never released still carries its grab state, 1 of the pot's 12 bytes. In flash, a build can link the code of unused stages: the compiler drops it only where it can work out the configuration of each `process()` call. It often can for a single pot, but not for several pots at `opt-level = "s"` or `"z"`, even when they share one configuration. The 258-byte curve table is the exception: a logarithmic configuration refers to it and nothing else does, so the linker drops it from a build without one. That reference is 4 bytes of every configuration.
+**Every stage is always compiled in.** The configuration, and for grabbing the calls on the pot, decide which stages run, so one build of the crate serves every pot, and the API, the tests and the measurements have a single variant. The price is paid for stages no pot uses. In RAM, a pot that is never released still carries its grab state, 1 of the pot's 12 bytes. In flash, a build can link the code of unused stages: the compiler drops it only where it can work out the configuration of each `process()` call. It often can for a single pot, but not for several pots at `opt-level = "s"` or `"z"`, even when they share one configuration.
 
 ## Grabbing
 
