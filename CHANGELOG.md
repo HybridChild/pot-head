@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `Input` and `Output` ranges, as in `Input::new(0, 4095)` and `Output::f32(0.0, 100.0)`. A reading range is given as `i32` and spans at most 65535. An output range is built by a `const fn` named after its type: `u8`, `u16`, `u32`, `i8`, `i16`, `i32` or `f32`.
-- `PotHead` and `Config` derive `Clone`, `Copy` and `Debug`.
+- `PotHead` derives `Clone` and `Debug`, and `Config` derives `Clone`, `Copy` and `Debug`.
 - `PotHead::output()` returns the pot's current output.
 - `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters.
 

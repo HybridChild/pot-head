@@ -84,8 +84,17 @@ fn pot_head_lives_in_a_static() {
     static CONFIG: Config<u8> = Config::new(Input::new(0, 255), Output::u8(0, 100));
     static POT: PotHead<u8> = PotHead::new(&CONFIG);
 
-    let mut pot = POT;
+    let mut pot = POT.clone();
     assert_eq!(output_after(&mut pot, 255), 100);
+}
+
+#[test]
+fn pots_in_an_array_share_a_config_and_keep_their_own_state() {
+    static CONFIG: Config<u8> = Config::new(Input::new(0, 255), Output::u8(0, 100));
+    let mut pots = [const { PotHead::new(&CONFIG) }; 3];
+
+    pots[1].process(255);
+    assert_eq!(pots.each_ref().map(PotHead::output), [0, 100, 0]);
 }
 
 #[test]
