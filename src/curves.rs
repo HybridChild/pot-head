@@ -1,6 +1,6 @@
 //! Response curves, applied to the Q15 position after the slack.
 //!
-//! The logarithmic curve maps a fraction to a fraction. The exponential one gives a factor to multiply the bottom of the output range by, and so takes the place of the linear conversion to `TOut`.
+//! The audio taper maps a fraction to a fraction. The exponential curve gives a factor to multiply the bottom of the output range by, and so takes the place of the linear conversion to `TOut`.
 
 use crate::fixed::ONE;
 
@@ -9,8 +9,8 @@ use crate::fixed::ONE;
 pub(crate) enum Curve {
     /// The output rises in proportion to the position.
     Linear,
-    /// Audio taper: `(x + 5x³) / 6`.
-    Logarithmic,
+    /// `(x + 5x³) / 6`.
+    AudioTaper,
     /// The output rises by the same factor over every equal part of the travel.
     Exponential(Octaves),
 }
@@ -118,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn logarithmic_is_within_3_lsb_everywhere() {
+    fn audio_taper_is_within_3_lsb_everywhere() {
         for x in 0..=ONE {
             let error = (audio_taper(x) as f64 - exact(x)).abs();
             assert!(error < 3.0, "{x}: off by {error}");
@@ -126,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn logarithmic_is_monotonic_and_maps_the_ends_exactly() {
+    fn audio_taper_is_monotonic_and_maps_the_ends_exactly() {
         assert_eq!(audio_taper(0), 0);
         assert_eq!(audio_taper(ONE), ONE);
         let mut last = 0;
@@ -138,7 +138,7 @@ mod tests {
     }
 
     #[test]
-    fn logarithmic_spreads_the_bottom() {
+    fn audio_taper_spreads_the_bottom() {
         assert!(audio_taper(ONE / 4) < ONE / 8);
         assert!(audio_taper(ONE / 2) < ONE / 4);
     }

@@ -725,7 +725,7 @@ fn physical_position_trails_the_knob_by_half_the_slack() {
 fn physical_position_is_after_the_curve() {
     static CONFIG: Config<f32> = Config::new(
         Input::new(0, 1000).slack(0.1),
-        Output::f32(0.0, 1.0).logarithmic(),
+        Output::f32(0.0, 1.0).audio_taper(),
     );
     let mut pot = PotHead::new(&CONFIG);
     pot.set_output(0.7);

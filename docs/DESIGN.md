@@ -35,7 +35,7 @@ Every reading passes through the same stages in the same order, and a stage that
 
 **The slack comes before the curve.** The noise in the readings is the same size in knob travel wherever the knob is, so one slack fits the whole range.
 
-**Never apply the slack after the curve.** The logarithmic curve multiplies noise by 2.7 at the top of the range and by 0.17 at the bottom. A slack that covers the noise at the top would make a knob at the bottom turn back by some 16 times the noise before the output moved.
+**Never apply the slack after the curve.** The audio taper multiplies noise by 2.7 at the top of the range and by 0.17 at the bottom. A slack that covers the noise at the top would make a knob at the bottom turn back by some 16 times the noise before the output moved.
 
 **The position trails the knob.** It follows half the slack behind, like a gear with play, so the slack does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 MIDI values, and a grab on the way moves the parameter by about 0.01% of the range. The price is that the output rests half the slack behind the knob after a turn, and that a turning `f32` pot reports on nearly every reading.
 
@@ -69,7 +69,7 @@ The slack and the curve work on a fraction of the range, 0.0 at the bottom and 1
 
 **A pot is reversed on its `Input`.** Which way the readings run is a matter of wiring, so normalize undoes it, and 0.0 is the bottom of the knob's travel for every later stage. An `Output` always rises.
 
-**Never reverse a pot after the curve.** The taper would be mirrored with it: a logarithmic gain would be 0.81 at half travel instead of 0.19. The price is that an output that falls along a mirrored taper cannot be configured.
+**Never reverse a pot after the curve.** The taper would be mirrored with it: a gain with an audio taper would be 0.81 at half travel instead of 0.19. The price is that an output that falls along a mirrored taper cannot be configured.
 
 **The slack is a fraction of knob travel.** It covers the noise in the readings, which belongs to the knob and not to what the knob controls, so changing either range does not retune it.
 
@@ -87,7 +87,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **A reading range spans at most 16 bits.** Normalizing is then one `u32` multiply and a shift. A wider span would need 64-bit arithmetic, for precision that the 32769 levels cannot hold.
 
-**The logarithmic curve is a cubic.** `(x + 5x³) / 6` needs no table and no math library. An audio taper has no exact shape to match, only a bottom that is spread out and a rise without a flat spot, and the cubic has both. It stays within 0.65 dB of the exponential `(e^(3x) − 1) / (e^3 − 1)`.
+**The audio taper is a cubic.** `(x + 5x³) / 6` needs no table and no math library. It has no exact shape to match, only a bottom that is spread out and a rise without a flat spot, and the cubic has both. It stays within 0.65 dB of the exponential `(e^(3x) − 1) / (e^3 − 1)`.
 
 **The exponential curve goes straight to the output.** It computes `min · 2^(x · octaves)` from the knob's position, where `octaves` is `log2(max / min)`, found when the configuration is built. The steps then have the same ratio over the whole range: from 20 Hz to 20 kHz each is about 0.02% of the value. The integer part of the exponent is a shift and the fraction a cubic, so it needs no table and no math library, and an `f32` output takes one floating-point multiply. The price is a second conversion to `TOut`, written once for `f32` and once for the integers, that an exponential range has to start above 0, and 4 to 8 bytes of flash in every configuration.
 

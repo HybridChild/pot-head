@@ -3,9 +3,9 @@ use pot_head::*;
 // Scenario 1: Baseline (minimal processing)
 pub static BASELINE: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0));
 
-// Scenario 2: With logarithmic curve
-pub static WITH_LOG_CURVE: Config<f32> =
-    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0).logarithmic());
+// Scenario 2: With audio taper
+pub static WITH_AUDIO_TAPER: Config<f32> =
+    Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0).audio_taper());
 
 // Scenario 3: With exponential curve
 pub static WITH_EXP_CURVE: Config<f32> = Config::new(
@@ -23,7 +23,7 @@ static FULL_FEATURED_ZONES: [SnapZone<f32>; 3] = [
 pub static FULL_FEATURED: Config<f32> = Config::new(
     Input::new(0, 4095).slack(0.02),
     Output::f32(0.0, 1.0)
-        .logarithmic()
+        .audio_taper()
         .snap_zones(&FULL_FEATURED_ZONES),
 );
 

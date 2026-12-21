@@ -10,7 +10,7 @@ use crate::output::{Output, OutputType};
 ///
 /// static VOLUME: Config<f32> = Config::new(
 ///     Input::new(0, 4095).slack(0.01),
-///     Output::f32(0.0, 1.0).logarithmic().snap_zones(&[SnapZone::new(1.0, 0.02)]),
+///     Output::f32(0.0, 1.0).audio_taper().snap_zones(&[SnapZone::new(1.0, 0.02)]),
 /// );
 ///
 /// let mut pot = PotHead::new(&VOLUME);

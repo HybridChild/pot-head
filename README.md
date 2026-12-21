@@ -19,7 +19,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 
 - ✅ **Typed output** - An integer or `f32` output (`PotHead<f32>`) from a reading of any integer type that converts to `i32`
 - ✅ **Slack** - Hysteresis that holds the output still against noise, without limiting its resolution
-- ✅ **Response curves** - Linear, logarithmic for a gain, and exponential for a frequency or a time
+- ✅ **Response curves** - Linear, audio taper for a gain, and exponential for a frequency or a time
 - ✅ **Snap zones** - Output an exact value, such as 0 dB or the center, anywhere near it
 - ✅ **Grabbing** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump
 - ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
@@ -47,7 +47,7 @@ Every reading passes through the same stages in a fixed order. [DESIGN.md](docs/
 pot-head = "0.3"
 ```
 
-### Example - Logarithmic Volume Control
+### Example - Volume Control with an Audio Taper
 
 ```rust
 use pot_head::{Config, Input, Output, PotHead, SnapZone};
@@ -57,7 +57,7 @@ static VOLUME_CONFIG: Config<f32> = Config::new(
     Input::new(0, 4095)                // 12-bit ADC
         .slack(0.01),                  // 1% of knob travel
     Output::f32(0.0, 1.0)              // Gain, from silence to unity
-        .logarithmic()
+        .audio_taper()
         // Each zone is a target and a margin in output units, here gain
         .snap_zones(&[
             SnapZone::new(0.0, 0.002), // 0.000-0.002 snaps to silence
@@ -118,12 +118,12 @@ The difference between the targets is the soft-float routines that an `f32` outp
 | Platform | Configuration | Time | Cycles |
 |----------|--------------|------|--------|
 | **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 4.24µs | 530 |
-| | With logarithmic curve | 4.36µs | 544 |
+| | With audio taper | 4.36µs | 544 |
 | | Full featured | 7.34µs | 917 |
 | | Full featured, waiting for a grab | 7.72µs | 965 |
 | | Baseline, integer output | 1.71µs | 213 |
 | **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 1.08µs | 162 |
-| | With logarithmic curve | 1.17µs | 175 |
+| | With audio taper | 1.17µs | 175 |
 | | Full featured | 1.39µs | 209 |
 | | Full featured, waiting for a grab | 1.39µs | 208 |
 | | Baseline, integer output | 0.96µs | 144 |

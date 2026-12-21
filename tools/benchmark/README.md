@@ -49,9 +49,9 @@ Generates: `reports/rp2350_benchmarks.md`
 The scenarios, shared by both platforms in `scenarios.rs`:
 
 1. **Baseline** - Linear curve, every stage off (minimal processing)
-2. **With Log Curve** - Logarithmic curve
+2. **With Audio Taper** - Audio taper
 3. **With Exp Curve** - Exponential curve, 20 to 20000
-4. **Full Featured** - Log + slack + snap zones, after the knob has grabbed the parameter
+4. **Full Featured** - Audio taper + slack + snap zones, after the knob has grabbed the parameter
 5. **Waiting for Grab** - The full-featured pot while it waits for a grab, which adds the comparisons with the held output
 6. **u16→u16** - Integer-only path (u16→u16 vs u16→f32)
 

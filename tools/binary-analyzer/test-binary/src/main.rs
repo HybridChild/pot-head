@@ -9,7 +9,7 @@ use pot_head::*;
 static CONFIG: Config<f32> = Config::new(
     Input::new(0, 4095).slack(0.02),
     Output::f32(-60.0, 6.0)
-        .logarithmic()
+        .audio_taper()
         .snap_zones(&[SnapZone::new(-27.0, 1.32)]),
 );
 

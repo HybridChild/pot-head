@@ -47,9 +47,9 @@ pub struct Output<T: OutputType> {
 }
 
 impl<T: OutputType> Output<T> {
-    /// Apply an audio taper, `(x + 5x³) / 6`. Computed in integer arithmetic, within 3/32768 of the exact curve.
-    pub const fn logarithmic(mut self) -> Self {
-        self.curve = Curve::Logarithmic;
+    /// Apply an audio taper, `(x + 5x³) / 6`, the curve of a pot sold as logarithmic. Computed in integer arithmetic, within 3/32768 of the exact curve.
+    pub const fn audio_taper(mut self) -> Self {
+        self.curve = Curve::AudioTaper;
         self
     }
 
@@ -57,7 +57,7 @@ impl<T: OutputType> Output<T> {
     pub(crate) fn physical(&self, position: u16) -> T {
         let level = match self.curve {
             Curve::Linear => position,
-            Curve::Logarithmic => audio_taper(position),
+            Curve::AudioTaper => audio_taper(position),
             Curve::Exponential(octaves) => {
                 // The factor is rounded and can miss `max`.
                 if position == ONE {
