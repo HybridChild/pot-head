@@ -83,6 +83,13 @@ static LOG_POT_CONFIG: Config<f32> = Config::new(
     Output::f32(UNIT.0, UNIT.1).logarithmic(),
 );
 
+// A filter cutoff in Hz, which rises by the same musical interval over every equal part of the travel
+const CUTOFF_HZ: (f32, f32) = (20.0, 20_000.0);
+static EXP_POT_CONFIG: Config<f32> = Config::new(
+    Input::new(INPUT.0 as i32, INPUT.1 as i32),
+    Output::f32(CUTOFF_HZ.0, CUTOFF_HZ.1).exponential(),
+);
+
 const SLACK: f32 = 0.1;
 static SLACK_POT_CONFIG: Config<f32> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32).slack(SLACK),
@@ -143,6 +150,18 @@ pub const LOG_POT: PotSpec<f32> = PotSpec {
     stored_output: None,
     color_scheme: DEFAULT_COLOR_SCHEME,
     precision: 3,
+};
+
+pub const EXP_POT: PotSpec<f32> = PotSpec {
+    label: "Exponential Pot (Hz)",
+    config: &EXP_POT_CONFIG,
+    input_range: INPUT,
+    output_range: CUTOFF_HZ,
+    slack: None,
+    zones: &[],
+    stored_output: None,
+    color_scheme: DEFAULT_COLOR_SCHEME,
+    precision: 1,
 };
 
 pub const SLACK_POT: PotSpec<f32> = PotSpec {

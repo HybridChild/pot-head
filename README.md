@@ -19,7 +19,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 
 - ✅ **Typed output** - An integer or `f32` output (`PotHead<f32>`) from a reading of any integer type that converts to `i32`
 - ✅ **Slack** - Hysteresis that holds the output still against noise, without limiting its resolution
-- ✅ **Response curves** - Linear and logarithmic
+- ✅ **Response curves** - Linear, logarithmic for a gain, and exponential for a frequency or a time
 - ✅ **Snap zones** - Output an exact value, such as 0 dB or the center, anywhere near it
 - ✅ **Grabbing** - Holds a parameter's value until the knob reaches it, so a preset change causes no output jump
 - ✅ **Static ROM config** - Zero-copy configuration in flash memory, checked at compile time
@@ -96,7 +96,7 @@ On a 32-bit target:
 | | Size |
 |---|------|
 | `PotHead` in RAM, per pot | 12 bytes, or 8 with a `u8` or `i8` output |
-| `Config` in flash, shared by any number of pots | 28 to 40 bytes, depending on its output type |
+| `Config` in flash, shared by any number of pots | 36 to 44 bytes, depending on its output type |
 
 **Code in flash**, for a pot with an `f32` output and every stage in use:
 

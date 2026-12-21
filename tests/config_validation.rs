@@ -66,6 +66,30 @@ fn falling_integer_output_range() {
 }
 
 #[test]
+#[should_panic(expected = "an exponential curve needs a min above 0")]
+fn exponential_from_zero() {
+    Output::f32(0.0, 1.0).exponential();
+}
+
+#[test]
+#[should_panic(expected = "an exponential curve needs a min above 0")]
+fn exponential_from_a_negative_integer() {
+    Output::i16(-100, 100).exponential();
+}
+
+#[test]
+#[should_panic(expected = "an exponential curve needs a max at most 2^32 times min")]
+fn exponential_over_more_than_32_octaves() {
+    Output::f32(1.0, 4.3e9).exponential();
+}
+
+#[test]
+#[should_panic(expected = "an exponential curve needs a max at most 2^32 times min")]
+fn exponential_whose_ratio_overflows() {
+    Output::f32(1e-40, 1e38).exponential();
+}
+
+#[test]
 fn reversed_input_range_is_allowed() {
     static CONFIG: Config<i16> = Config::new(Input::new(100, 0), Output::i16(-100, 100));
     let mut pot = PotHead::new(&CONFIG);

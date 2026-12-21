@@ -24,7 +24,7 @@ The application reads its ADC and passes the reading to `process()`, which retur
 
 ## The pipeline
 
-Every reading passes through the same stages in the same order, and a stage that is off passes its value through unchanged:
+Every reading passes through the same stages in the same order, and a stage that is off passes its value through unchanged. The exponential curve takes the place of both the curve and denormalize:
 
 ```text
   i32 ──► normalize ──► slack ──► curve ──► denormalize ──► snap zones ──► grabbing ──► TOut
@@ -65,7 +65,7 @@ Every reading passes through the same stages in the same order, and a stage that
 
 ## Normalized space
 
-The slack and the curve work on a fraction of the range, 0.0 at the bottom and 1.0 at the top, so each is written once for every reading and output type.
+The slack and the curve work on a fraction of the range, 0.0 at the bottom and 1.0 at the top, so each is written once for every reading and output type. The exponential curve is the exception, because it [has to know the output range](#fixed-point).
 
 **A pot is reversed on its `Input`.** Which way the readings run is a matter of wiring, so normalize undoes it, and 0.0 is the bottom of the knob's travel for every later stage. An `Output` always rises.
 
@@ -89,6 +89,10 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **The logarithmic curve is a cubic.** `(x + 5x³) / 6` needs no table and no math library. An audio taper has no exact shape to match, only a bottom that is spread out and a rise without a flat spot, and the cubic has both. It stays within 0.65 dB of the exponential `(e^(3x) − 1) / (e^3 − 1)`.
 
+**The exponential curve goes straight to the output.** It computes `min · 2^(x · octaves)` from the knob's position, where `octaves` is `log2(max / min)`, found when the configuration is built. The steps then have the same ratio over the whole range: from 20 Hz to 20 kHz each is about 0.02% of the value. The integer part of the exponent is a shift and the fraction a cubic, so it needs no table and no math library, and an `f32` output takes one floating-point multiply. The price is a second conversion to `TOut`, written once for `f32` and once for the integers, that an exponential range has to start above 0, and 4 to 8 bytes of flash in every configuration.
+
+**Never compute the exponential as a fraction of the range.** Rounding it to one of the 32769 levels loses what the position knows about the bottom: from 20 Hz to 20 kHz one level is 0.6 Hz, which is 3% at 20 Hz, and some 18 steps of a 12-bit knob would give the same output. A finer fraction would need 64-bit arithmetic for the integer outputs.
+
 ## Configuration
 
 **The configuration is a `&'static Config`.** It sits in flash and any number of pots share it, so a pot holds only the reference and its runtime state.
@@ -97,7 +101,7 @@ The normalized value is a `u16` in which `0x8000` is 1.0.
 
 **Only building a configuration can fail.** It is checked where it is built, which in a `static` is at compile time, and then stays valid, because it is immutable and borrowed for `'static`. `PotHead::new` is therefore `const` and infallible, a pot can itself be a `static`, and `process()` has no error to return on any sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
 
-**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TOut`, so an output range is checked by a constructor named after its concrete type, `Output::f32(0.0, 1.0)`, and `Output::snap_zones` is written once per output type. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
+**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TOut`, so an output range is checked by a constructor named after its concrete type, `Output::f32(0.0, 1.0)`, and `Output::exponential` and `Output::snap_zones` are written once per output type. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
 
 **The reading type is not part of the configuration.** `Input` holds its range as `i32`, and `process()` takes any type that converts to `i32` without loss, so the output type is the only type parameter. The price is 4 bytes of flash per configuration over a range held as `u16`, and that the compiler does not check that the readings have the type the range was written for.
 
