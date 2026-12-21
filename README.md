@@ -102,8 +102,8 @@ On a 32-bit target:
 
 | Target | Size |
 |--------|------|
-| Cortex-M0+ (no FPU) | 2.1KB |
-| Cortex-M4F (with FPU) | 710B |
+| Cortex-M0+ (no FPU) | 1.8KB |
+| Cortex-M4F (with FPU) | 452B |
 
 The difference between the targets is the soft-float routines that an `f32` output links on a target without an FPU.
 
