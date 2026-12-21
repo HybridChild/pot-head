@@ -15,9 +15,9 @@ fn a_new_config_is_linear() {
 }
 
 #[test]
-fn logarithmic_applies_the_audio_taper() {
+fn audio_taper_shapes_the_output() {
     static CONFIG: Config<f32> =
-        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0).logarithmic());
+        Config::new(Input::new(0, 100), Output::f32(0.0, 1.0).audio_taper());
 
     let mut pot = PotHead::new(&CONFIG);
 
@@ -122,9 +122,9 @@ fn a_zone_as_wide_as_the_slack_needs_always_snaps() {
 #[test]
 fn a_reversed_pot_keeps_the_taper() {
     static RISING: Config<f32> =
-        Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0).logarithmic());
+        Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0).audio_taper());
     static REVERSED: Config<f32> =
-        Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0).logarithmic());
+        Config::new(Input::new(4095, 0), Output::f32(0.0, 1.0).audio_taper());
 
     let mut rising = PotHead::new(&RISING);
     let mut reversed = PotHead::new(&REVERSED);

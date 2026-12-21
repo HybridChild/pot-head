@@ -110,12 +110,12 @@ fn a_slack_as_wide_as_the_noise_holds_a_resting_knob() {
 #[test]
 fn a_slow_sweep_reaches_both_ends() {
     static LINEAR: Config<u8> = Config::new(Input::new(0, 4095).slack(0.02), Output::u8(0, 127));
-    static LOGARITHMIC: Config<u8> = Config::new(
+    static AUDIO_TAPER: Config<u8> = Config::new(
         Input::new(0, 4095).slack(0.02),
-        Output::u8(0, 127).logarithmic(),
+        Output::u8(0, 127).audio_taper(),
     );
 
-    for config in [&LINEAR, &LOGARITHMIC] {
+    for config in [&LINEAR, &AUDIO_TAPER] {
         let mut pot = PotHead::new(config);
         for reading in 0..=4095 {
             pot.process(reading);
@@ -186,7 +186,7 @@ fn turning_back_from_an_end_takes_the_whole_slack() {
 fn the_slack_measures_knob_travel_through_a_curve() {
     static CONFIG: Config<f32> = Config::new(
         Input::new(0, 1000).slack(0.1),
-        Output::f32(0.0, 1.0).logarithmic(),
+        Output::f32(0.0, 1.0).audio_taper(),
     );
 
     let mut pot = PotHead::new(&CONFIG);

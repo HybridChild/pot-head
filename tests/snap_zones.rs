@@ -100,15 +100,15 @@ fn a_zone_wider_than_half_the_slack_is_never_missed() {
         Output::f32(-60.0, 6.0).snap_zones(&[SnapZone::new(0.0, 1.35)]),
     );
     // The curve is up to 2.7 times as steep as a linear pot.
-    static LOGARITHMIC: Config<f32> = Config::new(
+    static AUDIO_TAPER: Config<f32> = Config::new(
         Input::new(0, 4095).slack(0.04),
         Output::f32(0.0, 1.0)
-            .logarithmic()
+            .audio_taper()
             .snap_zones(&[SnapZone::new(0.89, 0.055)]),
     );
 
     // The reading at which the pot gives the target: 0 dB is at 90.91% of travel, and 0.89 at 95.70%, just beyond the slack of the top.
-    for (config, resting, target) in [(&LINEAR, 3723, 0.0), (&LOGARITHMIC, 3919, 0.89)] {
+    for (config, resting, target) in [(&LINEAR, 3723, 0.0), (&AUDIO_TAPER, 3919, 0.89)] {
         // Starting everywhere covers every position the slack can hold while the knob rests.
         for start in 0..=4095 {
             let mut pot = PotHead::new(config);
@@ -123,13 +123,13 @@ fn a_zone_within_the_slack_of_an_end_has_to_cover_it() {
     static SHORT: Config<f32> = Config::new(
         Input::new(0, 4095).slack(0.04),
         Output::f32(0.0, 1.0)
-            .logarithmic()
+            .audio_taper()
             .snap_zones(&[SnapZone::new(0.9, 0.055)]),
     );
     static COVERING: Config<f32> = Config::new(
         Input::new(0, 4095).slack(0.04),
         Output::f32(0.0, 1.0)
-            .logarithmic()
+            .audio_taper()
             .snap_zones(&[SnapZone::new(0.9, 0.11)]),
     );
 

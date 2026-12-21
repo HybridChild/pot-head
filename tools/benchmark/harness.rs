@@ -20,7 +20,7 @@ pub fn run(timer_base: u32, cpu_hz: u32) {
     let measurement = Measurement::new(Timer { base: timer_base }, cpu_hz);
 
     run_benchmark(&measurement, "Baseline", bench_baseline);
-    run_benchmark(&measurement, "With Log Curve", bench_with_log_curve);
+    run_benchmark(&measurement, "With Audio Taper", bench_with_audio_taper);
     run_benchmark(&measurement, "With Exp Curve", bench_with_exp_curve);
     run_benchmark(&measurement, "Full Featured", bench_full_featured);
     run_benchmark(&measurement, "Waiting for Grab", bench_waiting_for_grab);
@@ -158,7 +158,7 @@ macro_rules! bench {
 }
 
 bench!(bench_baseline, OUTPUT_F32: f32, PotHead::new(&BASELINE));
-bench!(bench_with_log_curve, OUTPUT_F32: f32, PotHead::new(&WITH_LOG_CURVE));
+bench!(bench_with_audio_taper, OUTPUT_F32: f32, PotHead::new(&WITH_AUDIO_TAPER));
 bench!(bench_with_exp_curve, OUTPUT_F32: f32, PotHead::new(&WITH_EXP_CURVE));
 bench!(bench_full_featured, OUTPUT_F32: f32, {
     let mut pot = PotHead::new(&FULL_FEATURED);

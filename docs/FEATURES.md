@@ -13,7 +13,7 @@ use pot_head::{Config, Input, Output, PotHead, SnapZone};
 
 static VOLUME: Config<f32> = Config::new(
     Input::new(0, 4095).slack(0.01),
-    Output::f32(0.0, 1.0).logarithmic().snap_zones(&[SnapZone::new(1.0, 0.02)]),
+    Output::f32(0.0, 1.0).audio_taper().snap_zones(&[SnapZone::new(1.0, 0.02)]),
 );
 
 let mut pot = PotHead::new(&VOLUME);
@@ -25,7 +25,7 @@ if let Some(level) = pot.process(adc_value) {
 | Method | Stage | Unit |
 |--------|-------|------|
 | `Input::slack(slack)` | How far the knob turns back before the output follows | Fraction of knob travel |
-| `Output::logarithmic()` | Logarithmic response curve | |
+| `Output::audio_taper()` | Audio taper response curve | |
 | `Output::exponential()` | Exponential response curve | |
 | `Output::snap_zones(zones)` | Exact values the output snaps to | Output units |
 
@@ -48,7 +48,7 @@ Parameters controlled by the same knob can share its `Input`:
 ```rust
 const KNOB: Input = Input::new(0, 4095).slack(0.02);
 
-static GAIN: Config<f32> = Config::new(KNOB, Output::f32(0.0, 1.0).logarithmic());
+static GAIN: Config<f32> = Config::new(KNOB, Output::f32(0.0, 1.0).audio_taper());
 static PAN: Config<u8> = Config::new(KNOB, Output::u8(0, 127));
 ```
 
@@ -122,15 +122,15 @@ Between normalize and denormalize the value is a `u16` fraction in which `0x8000
 - A snap zone's target and a value passed to `set_output` are in output units and never converted, so `output()` returns them exactly.
 - A test comparing any other `f32` output with an exact value should allow 1/32768 of the output range, or 0.02% of the value with the [exponential curve](#exponential-curve).
 
-## Logarithmic Curve
+## Audio Taper
 
-Audio taper, for an output that is a linear quantity but is perceived logarithmically, such as a gain from 0.0 to 1.0:
+The curve of a pot sold as logarithmic, for an output that is a linear quantity but is perceived logarithmically, such as a gain from 0.0 to 1.0:
 
 ```rust
-Output::f32(0.0, 1.0).logarithmic()
+Output::f32(0.0, 1.0).audio_taper()
 ```
 
-Half travel gives a gain of 0.1875, which is −14.5 dB. Without `logarithmic()` the output is proportional to the knob's travel.
+Half travel gives a gain of 0.1875, which is −14.5 dB. Without `audio_taper()` the output is proportional to the knob's travel.
 
 Never apply it to a range in dB. Decibels are already logarithmic, so the curve would apply twice: on a −60 to 0 dB range, half travel would give −49 dB. Leave it off there, as in `Output::f32(-60.0, 0.0)`.
 
@@ -144,11 +144,11 @@ For a parameter that is judged by ratio, such as a frequency, a time or a rate. 
 Output::f32(20.0, 20_000.0).exponential()
 ```
 
-Half travel gives 632 Hz, and each octave takes a tenth of the travel. Without `exponential()` half travel gives 10 kHz, and with `logarithmic()` 3.8 kHz.
+Half travel gives 632 Hz, and each octave takes a tenth of the travel. Without `exponential()` half travel gives 10 kHz, and with `audio_taper()` 3.8 kHz.
 
 | Output | Curve |
 |--------|-------|
-| Gain from 0.0 to 1.0 | `logarithmic()` |
+| Gain from 0.0 to 1.0 | `audio_taper()` |
 | Frequency, time or rate, from above 0 | `exponential()` |
 | dB, pan, MIDI value | None |
 
@@ -214,7 +214,7 @@ The slack is how far the knob can turn back before the output follows, as a frac
 - The slack does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 values of a MIDI pot.
 - A resting knob holds the output still if the slack is at least as wide as the noise, peak to peak. Just after a turn, noise can still nudge the output further in the direction of the turn, by up to the width of the noise.
 - A turning `f32` pot reports on nearly every reading: about 4,050 times on a slow sweep of a 12-bit range with a slack of 0.02. An application that sends a message per report should limit how often it sends, or use an integer output as coarse as the message.
-- The slack applies before the curve, so through the logarithmic one the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.17% of the output range at the bottom and 2.6% at the top. Through the exponential one it trails by the same ratio everywhere: with a slack of 0.02 from 20 Hz to 20 kHz, by about 7% of the value.
+- The slack applies before the curve, so through the audio taper the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.17% of the output range at the bottom and 2.6% at the top. Through the exponential curve it trails by the same ratio everywhere: with a slack of 0.02 from 20 Hz to 20 kHz, by about 7% of the value.
 
 A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it. The first reading after a `release()` passes too, if it is far enough from where the pot last placed the knob for the slack to let it move: more than half the slack, or more than the whole slack from an end.
 
@@ -248,7 +248,7 @@ static PAN: Config<u8> = Config::new(
 
 - Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
 - A zone can reach past the end of the range.
-- A zone acts after the curve. Through the logarithmic one, a zone 0.02 wide at the bottom of a 0.0–1.0 range is about the first 11% of knob travel, and one at the top about the last 0.8%.
+- A zone acts after the curve. Through the audio taper, a zone 0.02 wide at the bottom of a 0.0–1.0 range is about the first 11% of knob travel, and one at the top about the last 0.8%.
 - Changing the `Output` range leaves a zone at its value, but changes how much of the knob's travel it covers.
 - On an integer output a zone sees the rounded value.
 
@@ -256,19 +256,19 @@ static PAN: Config<u8> = Config::new(
 
 With a slack, make each zone wide enough that a knob resting on the target always snaps. The output can rest up to half the slack of knob travel away from the knob, or at an end up to the whole slack away, and if that is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
 
-For the linear and the logarithmic curve, multiply by the span of the `Output` range, `max - min`, to get the margin in output units. For the exponential one the margin grows with the target:
+For the linear curve and the audio taper, multiply by the span of the `Output` range, `max - min`, to get the margin in output units. For the exponential curve the margin grows with the target:
 
 | Curve | Zone `margin`, more than |
 |-------|--------------------------|
 | Linear | 0.5 × the slack × the span |
-| Logarithmic | 1.34 × the slack × the span |
+| Audio taper | 1.34 × the slack × the span |
 | Exponential | the target × ((max / min)^(the slack / 2) − 1) |
 
-- A slack of 0.02 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a logarithmic pot from 0.0 to 1.0 it takes margins above 0.027. On an exponential pot from 20 Hz to 20 kHz it takes more than 72 Hz at 1 kHz and 7.2 Hz at 100 Hz.
+- A slack of 0.02 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a pot with an audio taper from 0.0 to 1.0 it takes margins above 0.027. On an exponential pot from 20 Hz to 20 kHz it takes more than 72 Hz at 1 kHz and 7.2 Hz at 100 Hz.
 - Leave some room above the minimum: rounding to the pipeline's levels can put the held position 1/32768 of the range further away.
-- The logarithmic factor is half the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 0.9 halfway up the output range and 0.3 a tenth of the way up.
-- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack first: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.041 × the span on a logarithmic one.
-- A target within the slack of an end, in knob travel, needs a zone that covers that end, because a knob turned back from the end leaves the output there. With a slack of 0.02 on a logarithmic pot from 0.0 to 1.0, that is any target above 0.947, and on an exponential one from 20 Hz to 20 kHz any below 23 Hz or above 17.4 kHz.
+- The audio taper's factor is half the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 0.9 halfway up the output range and 0.3 a tenth of the way up.
+- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack first: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.041 × the span on one with an audio taper.
+- A target within the slack of an end, in knob travel, needs a zone that covers that end, because a knob turned back from the end leaves the output there. With a slack of 0.02 on a pot with an audio taper from 0.0 to 1.0, that is any target above 0.947, and on an exponential one from 20 Hz to 20 kHz any below 23 Hz or above 17.4 kHz.
 
 ## Grabbing
 

@@ -71,16 +71,16 @@ static RAW_POT_CONFIG: Config<f32> = Config::new(
     Output::f32(UNIT.0, UNIT.1),
 );
 
-// A logarithmic pot wired backwards, whose readings fall as the knob turns up
+// A pot with an audio taper wired backwards, whose readings fall as the knob turns up
 const REVERSED: (u16, u16) = (INPUT.1, INPUT.0);
 static REVERSED_POT_CONFIG: Config<f32> = Config::new(
     Input::new(REVERSED.0 as i32, REVERSED.1 as i32),
-    Output::f32(UNIT.0, UNIT.1).logarithmic(),
+    Output::f32(UNIT.0, UNIT.1).audio_taper(),
 );
 
-static LOG_POT_CONFIG: Config<f32> = Config::new(
+static AUDIO_TAPER_POT_CONFIG: Config<f32> = Config::new(
     Input::new(INPUT.0 as i32, INPUT.1 as i32),
-    Output::f32(UNIT.0, UNIT.1).logarithmic(),
+    Output::f32(UNIT.0, UNIT.1).audio_taper(),
 );
 
 // A filter cutoff in Hz, which rises by the same musical interval over every equal part of the travel
@@ -129,7 +129,7 @@ pub const RAW_POT: PotSpec<f32> = PotSpec {
 };
 
 pub const REVERSED_POT: PotSpec<f32> = PotSpec {
-    label: "Reversed Log Pot",
+    label: "Reversed Audio Taper Pot",
     config: &REVERSED_POT_CONFIG,
     input_range: REVERSED,
     output_range: UNIT,
@@ -140,9 +140,9 @@ pub const REVERSED_POT: PotSpec<f32> = PotSpec {
     precision: 3,
 };
 
-pub const LOG_POT: PotSpec<f32> = PotSpec {
-    label: "Log Pot (Audio Taper)",
-    config: &LOG_POT_CONFIG,
+pub const AUDIO_TAPER_POT: PotSpec<f32> = PotSpec {
+    label: "Audio Taper Pot",
+    config: &AUDIO_TAPER_POT_CONFIG,
     input_range: INPUT,
     output_range: UNIT,
     slack: None,
