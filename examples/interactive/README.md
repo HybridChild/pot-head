@@ -26,7 +26,7 @@ cargo run --release
 
 Each potentiometer showcases different pot-head configurations:
 
-- **Response curves** - Linear and logarithmic
+- **Response curves** - Linear, logarithmic, and exponential for a cutoff from 20 Hz to 20 kHz
 - **Reversed pot** - A logarithmic pot wired backwards, which keeps its taper
 - **Slack** - The output trails the knob by 5% of its travel, and holds still until the knob has turned back by 10%
 - **Snap zones** - A volume from -60 dB to 6 dB that snaps to 0 dB ± 2 dB and to both ends

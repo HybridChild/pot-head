@@ -1,5 +1,7 @@
 use crate::ema::Ema;
-use crate::pot_spec::{GRABBING_POT, INPUT, LOG_POT, RAW_POT, REVERSED_POT, SLACK_POT, SNAP_POT};
+use crate::pot_spec::{
+    EXP_POT, GRABBING_POT, INPUT, LOG_POT, RAW_POT, REVERSED_POT, SLACK_POT, SNAP_POT,
+};
 use crate::renderable_pot::RenderablePot;
 use crate::rendering::BAR_WIDTH;
 use rand_distr::{Distribution, Normal};
@@ -24,6 +26,7 @@ impl AppState {
             RAW_POT.build(),
             SLACK_POT.build(),
             LOG_POT.build(),
+            EXP_POT.build(),
             SNAP_POT.build(),
             GRABBING_POT.build(),
             REVERSED_POT.build(),

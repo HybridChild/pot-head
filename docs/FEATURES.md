@@ -26,6 +26,7 @@ if let Some(level) = pot.process(adc_value) {
 |--------|-------|------|
 | `Input::slack(slack)` | How far the knob turns back before the output follows | Fraction of knob travel |
 | `Output::logarithmic()` | Logarithmic response curve | |
+| `Output::exponential()` | Exponential response curve | |
 | `Output::snap_zones(zones)` | Exact values the output snaps to | Output units |
 
 [Grabbing](#grabbing) has no method here: calling `release()` or `set_output()` on the pot starts it.
@@ -70,6 +71,7 @@ error[E0080]: evaluation panicked: min must be below max
 | `min ≠ max`, and the two at most 65535 apart | `Input::new` |
 | `min < max`; for `f32`, both ends and their difference finite | `Output::*` |
 | `slack` in 0.0–1.0 | `Input::slack` |
+| `min` above 0, and `max` at most 2^32 times `min` | `Output::exponential` |
 | `target` in the `Output` range, `margin` 0 or more | `Output::snap_zones` |
 
 ## Input and Output Types
@@ -94,7 +96,7 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - An `Input` with `min` above `max` reverses the pot, as in `Input::new(4095, 0)` for one whose readings fall as the knob turns up. The response curve keeps its shape. An `Output` range always rises.
 - An integer output is rounded to the nearest step. A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
-- An `f32` output costs floating point only on a call in which the slack lets the knob move the output, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output. `set_output` costs about the same on a pot that has processed a reading since its last release.
+- An `f32` output costs floating point only on a call in which the slack lets the knob move the output, on a pot's first call and on the first one after a release: one conversion, one multiply, one add and a comparison, or only the multiply and the comparison with the exponential curve, plus a subtraction for each snap zone checked and, while the pot waits for a grab, the comparisons with the held output. `set_output` costs about the same on a pot that has processed a reading since its last release.
 
 ## Reading the Output
 
@@ -118,7 +120,7 @@ Between normalize and denormalize the value is a `u16` fraction in which `0x8000
 
 - Readings round to the nearest level, so a 12-bit ADC keeps every step and a 16-bit ADC loses its lowest bit.
 - A snap zone's target and a value passed to `set_output` are in output units and never converted, so `output()` returns them exactly.
-- A test comparing any other `f32` output with an exact value should allow 1/32768 of the output range.
+- A test comparing any other `f32` output with an exact value should allow 1/32768 of the output range, or 0.02% of the value with the [exponential curve](#exponential-curve).
 
 ## Logarithmic Curve
 
@@ -134,13 +136,35 @@ Never apply it to a range in dB. Decibels are already logarithmic, so the curve 
 
 The curve is `(x + 5x³) / 6`, computed in integer arithmetic. The result is within 3/32768 of the exact curve across the whole range, and exact at both ends.
 
+## Exponential Curve
+
+For a parameter that is judged by ratio, such as a frequency, a time or a rate. Every equal part of the knob's travel multiplies the output by the same factor:
+
+```rust
+Output::f32(20.0, 20_000.0).exponential()
+```
+
+Half travel gives 632 Hz, and each octave takes a tenth of the travel. Without `exponential()` half travel gives 10 kHz, and with `logarithmic()` 3.8 kHz.
+
+| Output | Curve |
+|--------|-------|
+| Gain from 0.0 to 1.0 | `logarithmic()` |
+| Frequency, time or rate, from above 0 | `exponential()` |
+| dB, pan, MIDI value | None |
+
+- The range has to start above 0, because no factor leads from 0 to another value.
+- The curve is `min · (max / min)^x`, computed in integer arithmetic. The result is within 0.02% of the exact value, which is a third of a cent, and exact at both ends.
+- The steps have the same ratio over the whole range, so the bottom is resolved as finely as the top: from 20 Hz to 20 kHz, one of the pipeline's levels is about 0.02% of the value.
+- An integer output is rounded after the curve, so a range that starts low has coarse steps there: `Output::u16(20, 20_000)` goes from 20 to 21, which is 5%.
+- An `Output` has one curve, and the last method called sets it.
+
 ## Noisy Readings
 
 **pot-head** does not smooth the signal. Noise comes from the knob and its ADC channel, so it is dealt with there, before `process()`:
 
 1. Use the ADC's hardware oversampling where it has it.
 2. Otherwise filter each ADC channel, with one filter per knob and not one per parameter. Update it on every reading, whichever pot is active, so it always holds the knob's current position.
-3. Set the [slack](#slack) above what noise remains, peak to peak. The same slack works with either response curve.
+3. Set the [slack](#slack) above what noise remains, peak to peak. The same slack works with every response curve.
 4. Never filter the output: a filter turns a snap to a target into a ramp, and adds its delay to what the slack already holds back.
 
 An exponential moving average needs no floating point:
@@ -190,7 +214,7 @@ The slack is how far the knob can turn back before the output follows, as a frac
 - The slack does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 values of a MIDI pot.
 - A resting knob holds the output still if the slack is at least as wide as the noise, peak to peak. Just after a turn, noise can still nudge the output further in the direction of the turn, by up to the width of the noise.
 - A turning `f32` pot reports on nearly every reading: about 4,050 times on a slow sweep of a 12-bit range with a slack of 0.02. An application that sends a message per report should limit how often it sends, or use an integer output as coarse as the message.
-- The slack applies before the curve, so through the logarithmic one the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.17% of the output range at the bottom and 2.6% at the top.
+- The slack applies before the curve, so through the logarithmic one the output trails by less at the bottom than at the top: with a slack of 0.02, by about 0.17% of the output range at the bottom and 2.6% at the top. Through the exponential one it trails by the same ratio everywhere: with a slack of 0.02 from 20 Hz to 20 kHz, by about 7% of the value.
 
 A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it. The first reading after a `release()` passes too, if it is far enough from where the pot last placed the knob for the slack to let it move: more than half the slack, or more than the whole slack from an end.
 
@@ -232,18 +256,19 @@ static PAN: Config<u8> = Config::new(
 
 With a slack, make each zone wide enough that a knob resting on the target always snaps. The output can rest up to half the slack of knob travel away from the knob, or at an end up to the whole slack away, and if that is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
 
-Multiply by the span of the `Output` range, `max - min`, to get the margin in output units:
+For the linear and the logarithmic curve, multiply by the span of the `Output` range, `max - min`, to get the margin in output units. For the exponential one the margin grows with the target:
 
 | Curve | Zone `margin`, more than |
 |-------|--------------------------|
 | Linear | 0.5 × the slack × the span |
 | Logarithmic | 1.34 × the slack × the span |
+| Exponential | the target × ((max / min)^(the slack / 2) − 1) |
 
-- A slack of 0.02 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a logarithmic pot from 0.0 to 1.0 it takes margins above 0.027.
+- A slack of 0.02 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a logarithmic pot from 0.0 to 1.0 it takes margins above 0.027. On an exponential pot from 20 Hz to 20 kHz it takes more than 72 Hz at 1 kHz and 7.2 Hz at 100 Hz.
 - Leave some room above the minimum: rounding to the pipeline's levels can put the held position 1/32768 of the range further away.
 - The logarithmic factor is half the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 0.9 halfway up the output range and 0.3 a tenth of the way up.
-- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack before multiplying: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.041 × the span on a logarithmic one.
-- A target within the slack of an end, in knob travel, needs a zone that covers that end, because a knob turned back from the end leaves the output there. With a slack of 0.02 on a logarithmic pot from 0.0 to 1.0, that is any target above 0.947.
+- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack first: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.041 × the span on a logarithmic one.
+- A target within the slack of an end, in knob travel, needs a zone that covers that end, because a knob turned back from the end leaves the output there. With a slack of 0.02 on a logarithmic pot from 0.0 to 1.0, that is any target above 0.947, and on an exponential one from 20 Hz to 20 kHz any below 23 Hz or above 17.4 kHz.
 
 ## Grabbing
 

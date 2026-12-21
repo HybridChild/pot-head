@@ -22,7 +22,7 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 - `no_std` with no heap, no `unsafe` and no dependencies. Every stage is always compiled in, and any new dependency gets its own feature.
 - No I/O: the library reads no ADC, no clock and no hardware. The application passes a reading to `process()` and uses what it returns.
 - The configuration is a `&'static Config` in flash that any number of pots can share. A `PotHead` holds only that reference and its runtime state.
-- The pipeline order is fixed, as DESIGN.md draws it. Every stage between normalize and denormalize takes and returns a `u16` fraction in which `0x8000` is 1.0; only normalize sees the reading and only denormalize converts that fraction to a `TOut`. Snap zones and grabbing come after denormalize and work in output units. Only an `f32` output uses floating point, in denormalize, snap zones, grabbing and the check for a changed output.
+- The pipeline order is fixed, as DESIGN.md draws it. The slack and the logarithmic curve take and return a `u16` fraction in which `0x8000` is 1.0; only normalize sees the reading and only denormalize converts that fraction to a `TOut`, linearly or, for the exponential curve, exponentially. Snap zones and grabbing come after denormalize and work in output units. Only an `f32` output uses floating point, in denormalize, snap zones, grabbing and the check for a changed output.
 - The slack is in that normalized space. Snap-zone targets and margins are `TOut`s, like the held output, and a target comes out exactly as configured.
 - The configuration is built by `const fn`s that convert the slack to fixed point and panic on a broken rule, which in a `static` is a compile error. `PotHead::new` is `const` and infallible, and `process()` cannot fail: it clamps out-of-range input and never panics in release. Internal invariants use `debug_assert!`.
 - `process()` allocates nothing, and its cost is bounded by the number of snap zones in the configuration.
@@ -33,9 +33,9 @@ DESIGN.md gives the reasons behind the pipeline order, the normalized space, fix
 FEATURES.md is the reference. The mistakes most easily made:
 
 - `slack` is the knob travel that turning back takes up before the output follows. The output trails the knob by half of it, so with a slack of 0.1 a turn from 0.5 to 0.8 gives 0.75, and only the ends of the range, a pot's first reading and the first one after a `release()` with the knob moved come through as they are.
-- `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 11% of knob travel and 0.02 at the top about the last 0.8%.
-- A `Config` is built with `Config::new(Input::new(..), Output::f32(..))`, with `slack` chained on the `Input` and `logarithmic` and `snap_zones` on the `Output`, never a struct literal; every stage is off until its method is called.
-- The slack and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact value uses `tests/common`'s `assert_near`. A snap target, a value from `set_output` and both ends of the range are exact.
+- `SnapZone::new(0.0, 1.0)` on a dB output is 0 dB ± 1 dB, and a target outside the output range is a broken setting. Through a logarithmic curve on a 0.0–1.0 output, a zone 0.02 wide at the bottom is about the first 11% of knob travel and 0.02 at the top about the last 0.8%. On an exponential output the margin a zone needs grows with its target.
+- A `Config` is built with `Config::new(Input::new(..), Output::f32(..))`, with `slack` chained on the `Input` and `logarithmic`, `exponential` and `snap_zones` on the `Output`, never a struct literal; every stage is off until its method is called.
+- The slack and an `f32` output resolve to 1/32768 of the range, so a test comparing an `f32` output with an exact value uses `tests/common`'s `assert_near`. An exponential output is within 0.02% of its value instead. A snap target, a value from `set_output` and both ends of the range are exact.
 - `process()` returns `Some` only when the output changed, so `unwrap()` on it is a bug; `output()` reads the value on any call. A test about a value rather than its reporting uses `tests/common`'s `output_after`.
 - Snap zones are checked in order and the first match wins. Overlaps are allowed. A zone outputs its target.
 - Filter noisy readings before `process()`, with one filter per knob and not one per pot, updated on every reading. Never filter the output.
@@ -47,7 +47,7 @@ FEATURES.md is the reference. The mistakes most easily made:
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
 - Without an FPU only an `f32` output costs soft-float; [FEATURES.md](docs/FEATURES.md#input-and-output-types) lists the operations and the calls that pay for them. The `Baseline` and `u16→u16` scenarios in [`reports/`](reports/) measure the difference on each chip.
-- The logarithmic curve is a few integer multiplies and shifts, cheap on either chip. `With Log Curve` measures it, `Full Featured` every stage together, and `Waiting for Grab` what a pot that waits for a grab costs.
+- The logarithmic curve is a few integer multiplies and shifts, cheap on either chip. `With Log Curve` measures it, `With Exp Curve` the exponential one, `Full Featured` every stage together, and `Waiting for Grab` what a pot that waits for a grab costs.
 
 ## Testing
 

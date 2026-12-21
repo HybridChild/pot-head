@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `Input` and `Output` ranges, as in `Input::new(0, 4095)` and `Output::f32(0.0, 100.0)`. A reading range is given as `i32` and spans at most 65535. An output range is built by a `const fn` named after its type: `u8`, `u16`, `u32`, `i8`, `i16`, `i32` or `f32`.
+- An exponential response curve, `.exponential()` on an `Output`, for a parameter judged by ratio, such as a frequency or a time: from 20 Hz to 20 kHz, half travel gives 632 Hz. The range has to start above 0. It is computed in integer arithmetic, within 0.02% of the exact value.
 - `PotHead` derives `Clone` and `Debug`, and `Config` derives `Clone`, `Copy` and `Debug`.
 - `PotHead::output()` returns the pot's current output.
 - `PotHead::release()`, which makes the knob let go of the parameter so that it has to grab it again. Call it on the outgoing pot when a knob switches between parameters.
@@ -17,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `PotHead` and `Config` take only the output type, as in `PotHead<f32>` instead of `PotHead<u16, f32>`. `PotHead::process()` takes a reading of any type that converts to `i32` without loss: `u8`, `u16`, `i8`, `i16` or `i32`.
 - `PotHead::process()` returns `Option<TOut>`: `Some` on a new pot's first reading and whenever the output changed, and `None` while the output is held. A call in which the slack holds the output does no floating-point arithmetic.
-- A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)`, with every stage off until `.slack(s)` is called on the `Input`, or `.logarithmic()` or `.snap_zones(zones)` on the `Output`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
+- A `Config` is built by `const fn`s instead of a struct literal: `Config::new(input, output)`, with every stage off until `.slack(s)` is called on the `Input`, or `.logarithmic()`, `.exponential()` or `.snap_zones(zones)` on the `Output`. Each panics on a broken setting, which in a `static` is a compile error. The fields are private.
 - `PotHead::new` is a `const fn` and returns the pot rather than a `Result`, so a pot can be a `static`.
 - A `PotHead` takes 12 bytes of RAM on a 32-bit target, or 8 with a `u8` or `i8` output, down from 40, or from 24 without the `grab-mode` feature.
 - The pipeline runs in fixed point, with 1.0 as `0x8000`. A pot with an integer output does no floating-point arithmetic, and the slack and an `f32` output resolve to 1/32768 of the range.
