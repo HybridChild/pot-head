@@ -11,8 +11,6 @@ pub(crate) mod sealed {
 
     /// Maps Q15 into an output value, and compares output values with snap zones.
     pub trait Scale: 'static + Copy + PartialOrd {
-        /// What the output range precomputes for the conversion.
-        type Step: Copy + core::fmt::Debug;
         fn denormalize(n: u16, output: &Output<Self>) -> Self
         where
             Self: OutputType;
@@ -38,7 +36,8 @@ pub struct Output<T: OutputType> {
     /// The output at the bottom of the knob's travel, which is also a new pot's output.
     pub(crate) min: T,
     max: T,
-    step: <T as sealed::Scale>::Step,
+    /// The span divided by 1.0 in Q15, the size of one level, for an `f32` output. Integer outputs leave it at 0 and convert from `min` and `max`.
+    step: T,
     curve: Curve,
     snap_zones: &'static [SnapZone<T>],
 }
@@ -106,9 +105,6 @@ impl Output<f32> {
 }
 
 impl sealed::Scale for f32 {
-    /// The span divided by 1.0 in Q15: the size of one level.
-    type Step = f32;
-
     #[inline]
     fn denormalize(n: u16, output: &Output<Self>) -> Self {
         // `min + (max - min)` can round to either side of `max`.
@@ -136,7 +132,7 @@ macro_rules! integer_output_type {
                 Self {
                     min,
                     max,
-                    step: (),
+                    step: 0,
                     curve: Curve::Linear,
                     snap_zones: &[],
                 }
@@ -144,8 +140,6 @@ macro_rules! integer_output_type {
         }
 
         impl sealed::Scale for $t {
-            type Step = ();
-
             #[inline]
             fn denormalize(n: u16, output: &Output<Self>) -> Self {
                 let min = output.min as $wide;
