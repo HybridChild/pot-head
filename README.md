@@ -117,16 +117,18 @@ The difference between the targets is the soft-float routines that an `f32` outp
 
 | Platform | Configuration | Time | Cycles |
 |----------|--------------|------|--------|
-| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 4.24µs | 530 |
-| | With audio taper | 4.36µs | 544 |
-| | Full featured | 7.34µs | 917 |
-| | Full featured, waiting for a grab | 7.72µs | 965 |
-| | Baseline, integer output | 1.71µs | 213 |
-| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 1.08µs | 162 |
-| | With audio taper | 1.17µs | 175 |
-| | Full featured | 1.39µs | 209 |
-| | Full featured, waiting for a grab | 1.39µs | 208 |
-| | Baseline, integer output | 0.96µs | 144 |
+| **RP2040** (Cortex-M0+, 125 MHz, no FPU) | Baseline (linear) | 4.34µs | 542 |
+| | With audio taper | 4.48µs | 559 |
+| | With exponential curve | 3.18µs | 397 |
+| | Full featured | 7.45µs | 931 |
+| | Full featured, waiting for a grab | 7.80µs | 974 |
+| | Baseline, integer output | 1.68µs | 209 |
+| **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 1.14µs | 170 |
+| | With audio taper | 1.21µs | 181 |
+| | With exponential curve | 1.31µs | 196 |
+| | Full featured | 1.47µs | 219 |
+| | Full featured, waiting for a grab | 1.45µs | 216 |
+| | Baseline, integer output | 0.94µs | 141 |
 
 The output is `f32` unless the row says otherwise, and it changes on every call except while the pot waits for a grab. A call in which the slack holds the output costs less, because it stops before the curve.
 
