@@ -90,7 +90,7 @@ The slack and the curve work on a fraction of the range, 0.0 at the bottom and 1
 
 The normalized value is a `u16` in which `0x8000` is 1.0.
 
-**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and the slack is converted when the configuration is built, so a pot with an integer output links no soft-float code at all. [FEATURES.md](FEATURES.md#input-and-output-types) lists what an `f32` output pays for.
+**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and the slack is converted when the configuration is built, so a pot with an integer output links no soft-float code at all. [FEATURES.md](FEATURES.md#floating-point-cost) lists what an `f32` output pays for.
 
 **1.0 is a power of two.** The top of the range is exact, the product of two fractions fits a `u32`, and scaling by a fraction is a multiply and a shift rather than a division. The 32769 levels are finer than any pot reading: a 16-bit ADC loses only its lowest bit, which is below a pot's noise.
 

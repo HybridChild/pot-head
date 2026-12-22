@@ -46,7 +46,7 @@ FEATURES.md is the reference. The mistakes most easily made:
 
 Quote numbers from `reports/` rather than estimating, and measure on a non-FPU target (thumbv6m, RP2040) as well as an FPU one (RP2350). When advising users:
 
-- Without an FPU only an `f32` output costs soft-float; [FEATURES.md](docs/FEATURES.md#input-and-output-types) lists the operations and the calls that pay for them. The `Baseline` and `u16→u16` scenarios in [`reports/`](reports/) measure the difference on each chip.
+- Without an FPU only an `f32` output costs soft-float; [FEATURES.md](docs/FEATURES.md#floating-point-cost) lists the operations and the calls that pay for them. The `Baseline` and `u16→u16` scenarios in [`reports/`](reports/) measure the difference on each chip.
 - The audio taper is a few integer multiplies and shifts, cheap on either chip. `With Audio Taper` measures it, `With Exp Curve` the exponential curve, `Full Featured` every stage together, and `Waiting for Grab` what a pot that waits for a grab costs.
 
 ## Assessing the Crate
@@ -81,6 +81,7 @@ The examples under `examples/` and the tools under `tools/` are separate crates.
 - Every public item needs a doc comment.
 - Concise, clear and technical, to spare the reader's time: brief doc comments, tables and lists over prose, and the performance implications for embedded users.
 - Document what exists, not what might or what used to.
+- A guide such as FEATURES.md reads from top to bottom. Introduce a concept before relying on it, and explain how two features interact in the section of the later one. A link can point ahead, but the text has to make sense without following it.
 - A user-facing change updates FEATURES.md, and a new feature is demonstrated in `examples/interactive`.
 - Write each markdown paragraph as one line and let editors soft-wrap it. Hard wrapping makes every one-word edit reflow the rest of the paragraph.
 
