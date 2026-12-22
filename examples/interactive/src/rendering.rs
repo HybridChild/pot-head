@@ -317,7 +317,7 @@ pub fn render(state: &mut AppState) -> Result<()> {
         SetForegroundColor(DEFAULT_COLOR_SCHEME.held_indicator_color),
         Print("<◯>"),
         SetForegroundColor(Color::Blue),
-        Print(" Held     ║"),
+        Print(" Held         ║"),
     )?;
     line += 1;
 
