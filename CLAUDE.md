@@ -10,7 +10,7 @@ Each fact has one home. Correct it there rather than restating it elsewhere, thi
 |--------|-------|----------------|
 | [README.md](README.md) | Getting started, headline numbers | |
 | [docs/FEATURES.md](docs/FEATURES.md) | How the API is used | writing example or user-facing code |
-| [docs/DESIGN.md](docs/DESIGN.md) | Why the pipeline and the API are shaped as they are, non-goals, and traps | changing the pipeline, a stage or the configuration |
+| [docs/DESIGN.md](docs/DESIGN.md) | Why the pipeline and the API are shaped as they are, non-goals, and traps | changing the pipeline, a stage or the configuration, or assessing the crate |
 | rustdoc | The reason behind a single declaration | changing that declaration |
 | `reports/` | Measured flash size and `process()` cycles | making a performance claim |
 | [CHANGELOG.md](CHANGELOG.md) | User-visible changes per release, in Keep a Changelog format | finishing a user-visible change |
@@ -49,6 +49,16 @@ Quote numbers from `reports/` rather than estimating, and measure on a non-FPU t
 - Without an FPU only an `f32` output costs soft-float; [FEATURES.md](docs/FEATURES.md#input-and-output-types) lists the operations and the calls that pay for them. The `Baseline` and `u16→u16` scenarios in [`reports/`](reports/) measure the difference on each chip.
 - The audio taper is a few integer multiplies and shifts, cheap on either chip. `With Audio Taper` measures it, `With Exp Curve` the exponential curve, `Full Featured` every stage together, and `Waiting for Grab` what a pot that waits for a grab costs.
 
+## Assessing the Crate
+
+An assessment proposes only changes that earn their place, and [DESIGN.md's priorities](docs/DESIGN.md#priorities) decide between two that conflict. When nothing qualifies, the crate is done and the answer is to say so.
+
+| | Changes |
+|---|---|
+| Worth making | A bug, or behaviour that breaks an invariant above or a priority. A stage, setting, type or public item that can go. A document that is wrong, or that states a fact a second time. Prose that can say the same in fewer words or more clearly. Behaviour without a test. A performance claim that `reports/` does not back. |
+| Not worth making on their own | Rewording that is only different, neither shorter nor clearer. Renaming what already has a defensible name. Restructuring code that already meets the rules. A feature that fails the scope rule. |
+| Ask first | Reversing a decision that `git log` or DESIGN.md records. A new stage or public item. A change to the priorities, the invariants or the scope rule. |
+
 ## Testing
 
 - Unit tests sit in `#[cfg(test)]` modules beside the code in `src/`. `tests/` exercises the library through its public API, one file per area.
@@ -69,8 +79,8 @@ The examples under `examples/` and the tools under `tools/` are separate crates.
 ## Documentation Standards
 
 - Every public item needs a doc comment.
-- Concise and technical: brief doc comments, tables and lists over prose, and the performance implications for embedded users.
-- Document what exists, not what might.
+- Concise, clear and technical, to spare the reader's time: brief doc comments, tables and lists over prose, and the performance implications for embedded users.
+- Document what exists, not what might or what used to.
 - A user-facing change updates FEATURES.md, and a new feature is demonstrated in `examples/interactive`.
 - Write each markdown paragraph as one line and let editors soft-wrap it. Hard wrapping makes every one-word edit reflow the rest of the paragraph.
 
