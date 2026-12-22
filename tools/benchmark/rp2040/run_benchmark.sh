@@ -26,7 +26,14 @@ sleep 8
 kill $CARGO_PID 2>/dev/null || true
 wait $CARGO_PID 2>/dev/null || true
 
-# Generate output file, filtering out termination messages
+# A run that never finished leaves the last report in place
+if ! grep -q "Benchmark complete" "$TEMP_FILE"; then
+    cat "$TEMP_FILE" >&2
+    echo "The benchmark did not finish; $OUTPUT_FILE is unchanged." >&2
+    exit 1
+fi
+
+# Generate output file
 {
     echo "# RP2040 Benchmark Results"
     echo ""
@@ -44,8 +51,8 @@ wait $CARGO_PID 2>/dev/null || true
     echo ""
     echo '```'
 
-    # probe-rs colours its output even when it goes to a file
-    sed $'s/\033\\[[0-9;]*m//g' "$TEMP_FILE" | grep -v "Received SIGTERM" | grep -v "Exited by user request" | grep -v "Benchmark complete"
+    # probe-rs colours its output even when it goes to a file, and logs its own shutdown after the results
+    sed $'s/\033\\[[0-9;]*m//g' "$TEMP_FILE" | sed '/Benchmark complete/,$d'
 
     echo '```'
 } > "$OUTPUT_FILE"
