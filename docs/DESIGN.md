@@ -5,6 +5,7 @@ This document holds the reasons behind **pot-head** that span several declaratio
 ## Contents
 
 - [What this is](#what-this-is)
+- [Priorities](#priorities)
 - [The pipeline](#the-pipeline)
 - [Normalized space](#normalized-space)
 - [Fixed point](#fixed-point)
@@ -21,6 +22,16 @@ The application reads its ADC and passes the reading to `process()`, which retur
 - Outputs are compared as `TOut`, because neighbouring fixed-point levels can round to the same value, and a MIDI pot should not report a change its value does not show.
 - A new pot's first reading always reports, so the application learns the starting value even when it equals the initial state. After `set_output` there is nothing to learn.
 - A call in which the slack holds the position stops there, because the same position gives the same output. An `f32` pot that holds still therefore costs no soft-float. The first call after a release goes on, because the pot has to record where the knob is relative to the held output.
+
+## Priorities
+
+When two good properties pull against each other, the higher one wins. Each entry names a price the design pays for it.
+
+1. **The knob does what the person turning it expects.** The parameter never jumps, a knob never grabs without moving, a snap target and both ends of the range come out exactly, and a slow turn of a MIDI pot passes through all 128 values. The price is, for one, that a waiting `f32` pot does floating-point work, because grabbing works in output units.
+2. **The crate has as few concepts as a knob needs.** A stage stays only if it passes the [scope rule](#non-goals), grabbing has no setting, and one build serves every pot. The price is that the compiler does not check the reading type against the `Input` range, because the reading type is not a type parameter.
+3. **A broken setting fails to compile, and nothing after it can fail.** The configuration is checked where it is built, and `process()` clamps rather than reports. Each setting sits on the range whose units it has, so its unit shows where it is written.
+4. **The cost of `process()` is bounded, and as low without an FPU as with one.** Every stage is a few integer instructions, and a pot whose slack holds the position returns before any `f32` work. A cost is measured on both chips in [`reports/`](../reports/), never estimated.
+5. **Flash and RAM are spent on the properties above.** Every stage compiled in, an `i32` input range and the exponential curve each cost flash in every configuration, and a pot that is never released still carries its grab state.
 
 ## The pipeline
 
