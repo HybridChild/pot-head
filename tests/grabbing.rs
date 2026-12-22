@@ -399,6 +399,35 @@ fn noise_after_a_release_does_not_grab() {
     }
 }
 
+/// The two examples in FEATURES.md, under "Noise Before the Position Settles".
+#[test]
+fn noise_can_grab_before_the_position_settles() {
+    // Right after a turn, the position trails the knob by half the slack
+    let mut pot = PotHead::new(&CONFIG_SLACK);
+    pot.process(0);
+    assert_near(output_after(&mut pot, 500), 0.45);
+    pot.release();
+    assert_eq!(pot.process(500), None);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 540), 0.49);
+    assert!(!pot.is_waiting_for_grab());
+
+    // The first reading of a new pot can lie at the edge of the noise
+    let mut pot = PotHead::new(&CONFIG_SLACK);
+    pot.set_output(0.49);
+    assert_eq!(pot.process(450), None);
+    assert!(pot.is_waiting_for_grab());
+    assert_near(output_after(&mut pot, 550), 0.5);
+    assert!(!pot.is_waiting_for_grab());
+
+    // Once noise has moved the position as far as it reaches, the slack holds it
+    pot.release();
+    for reading in [450, 550, 450] {
+        assert_eq!(pot.process(reading), None);
+        assert!(pot.is_waiting_for_grab(), "grabbed at {reading}");
+    }
+}
+
 #[test]
 fn a_knob_moved_since_the_release_is_taken_where_it_is() {
     let mut pot = PotHead::new(&CONFIG_SLACK);

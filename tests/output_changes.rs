@@ -14,7 +14,9 @@ fn output_before_the_first_call_is_the_range_min() {
     static RISING: Config<u16> = Config::new(Input::new(0, 1000), Output::u16(100, 900));
     static REVERSED: Config<u16> = Config::new(Input::new(1000, 0), Output::u16(100, 900));
     for config in [&RISING, &REVERSED] {
-        assert_eq!(PotHead::new(config).output(), 100);
+        let pot = PotHead::new(config);
+        assert_eq!(pot.output(), 100);
+        assert_eq!(pot.physical_position(), 100);
     }
 }
 
