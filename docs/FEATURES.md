@@ -218,7 +218,7 @@ The slack is how far the knob can turn back before the output follows, as a frac
 
 A pot's first reading always passes, so the pot starts from where the knob is, also when `set_output` was called before it. The first reading after a `release()` passes too, if it is far enough from where the pot last placed the knob for the slack to let it move: more than half the slack, or more than the whole slack from an end.
 
-The two ends of the range always pass too, so a turn reaches the exact `min` and `max` of the `Output` without snap zones there, and the output takes the last half of the slack in one step. The reading has to reach the end of the `Input` range: for a knob that stops short of it, the output stops half the slack further short, so narrow that range or add a snap zone. Leaving an end takes the whole slack, after which the output moves by half the slack in one step. Noise can put the output at an end from a knob that rests just short of it, and the whole slack then holds it there against noise as wide as the slack. The price is that a knob turned back from an end leaves the output there for the whole slack rather than half of it.
+The two ends of the range always pass too, so a turn reaches the exact `min` and `max` of the `Output` without snap zones there, and the output takes the last half of the slack in one step. The reading has to reach the end of the `Input` range: for a knob that stops short of it, the output stops half the slack further short, so narrow that range or add a snap zone. Leaving an end takes the whole slack, after which the output moves by half the slack in one step. Noise can put the output at an end from a knob that rests just short of it, and the whole slack then holds it there against noise as wide as the slack.
 
 To use a pot as a switch, compare `output()` with two levels, one to turn on and a lower one to turn off, further apart than the noise so that it does not chatter:
 
@@ -370,11 +370,3 @@ if pot.is_waiting_for_grab() {
     display.show_ghost_bar(physical, Color::Gray);
 }
 ```
-
-## Runtime Behavior
-
-- `process()` never fails and never panics in a release build. A reading outside the input range is clamped to it.
-- A glitch inside the input range is processed like any other reading; see [Noisy Readings](#noisy-readings).
-- `process()` allocates nothing, and its cost is bounded by the number of snap zones in the configuration.
-
-Measured cycles per call are in the [README](../README.md#performance), with the full data in [`reports/`](../reports/).
