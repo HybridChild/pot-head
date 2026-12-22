@@ -283,9 +283,6 @@ mod tests {
         assert_eq!(u8::denormalize(0, &output), 0);
         assert_eq!(u8::denormalize(ONE, &output), 127);
         assert_eq!(u8::denormalize(ONE / 2, &output), 64);
-
-        let output = Output::u32(0, u32::MAX);
-        assert_eq!(u32::denormalize(ONE, &output), u32::MAX);
     }
 
     #[test]
@@ -305,6 +302,19 @@ mod tests {
         let output = Output::i16(i16::MIN, i16::MAX);
         assert_eq!(i16::denormalize(0, &output), i16::MIN);
         assert_eq!(i16::denormalize(ONE, &output), i16::MAX);
+    }
+
+    #[test]
+    fn full_32_bit_output_spans_do_not_overflow() {
+        let output = Output::u32(0, u32::MAX);
+        assert_eq!(u32::denormalize(0, &output), 0);
+        assert_eq!(u32::denormalize(ONE / 2, &output), 1 << 31);
+        assert_eq!(u32::denormalize(ONE, &output), u32::MAX);
+
+        let output = Output::i32(i32::MIN, i32::MAX);
+        assert_eq!(i32::denormalize(0, &output), i32::MIN);
+        assert_eq!(i32::denormalize(ONE / 2, &output), 0);
+        assert_eq!(i32::denormalize(ONE, &output), i32::MAX);
     }
 
     /// Checks every position against the exact curve: within 0.02% of its value plus `rounding`, never falling, and exact at both ends.
@@ -334,6 +344,8 @@ mod tests {
             (440.0, 441.0),
             (1.0, 4_294_967_296.0),
             (1e30, f32::MAX),
+            // The factor's error reaches past the top of the range here
+            (1.0, 1.001),
         ] {
             assert_exponential(Output::f32(min, max).exponential(), 0.0);
         }
@@ -345,6 +357,8 @@ mod tests {
         assert_exponential(Output::i8(1, i8::MAX).exponential(), 0.5);
         assert_exponential(Output::u16(20, 20_000).exponential(), 0.5);
         assert_exponential(Output::u16(1, u16::MAX).exponential(), 0.5);
+        // The factor's error reaches past the top of the range here
+        assert_exponential(Output::u16(168, 20_000).exponential(), 0.5);
         assert_exponential(Output::u16(u16::MAX - 1, u16::MAX).exponential(), 0.5);
         assert_exponential(Output::i16(1, i16::MAX).exponential(), 0.5);
         assert_exponential(Output::u32(1, u32::MAX).exponential(), 0.5);
