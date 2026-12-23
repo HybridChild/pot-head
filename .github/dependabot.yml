@@ -15,11 +15,16 @@ updates:
       - "HybridChild"
     labels:
       - "dependencies"
-      - "rust"
     commit-message:
       prefix: "deps"
       include: "scope"
     groups:
+      # Each rand_distr release works with only one rand release, so they update together.
+      # A dependency joins the first group it matches, so this one comes first.
+      rand:
+        patterns:
+          - "rand"
+          - "rand_distr"
       # Group minor and patch updates together
       dependencies:
         patterns:
@@ -38,7 +43,10 @@ updates:
       - "HybridChild"
     labels:
       - "dependencies"
-      - "github-actions"
+      - "github_actions"
     commit-message:
       prefix: "ci"
       include: "scope"
+    ignore:
+      # Pinned to `rust-version` in Cargo.toml by the MSRV job; every other job uses `stable`
+      - dependency-name: "dtolnay/rust-toolchain"
