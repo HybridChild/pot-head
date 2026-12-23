@@ -3,7 +3,7 @@ use crate::output::{Output, OutputType};
 
 /// A pot's configuration, built at compile time and shared by every `PotHead` that borrows it.
 ///
-/// It is the pair of an [`Input`] and an [`Output`], and each stage is a setting of the one whose units it has: the slack of the `Input`, and the curve and the snap zones of the `Output`. Every stage is off until its method is called. Every method is a `const fn` that panics on a broken rule, so a configuration built in a `static` is checked by the compiler and a `PotHead` cannot be given a bad one.
+/// It is the pair of an [`Input`] and an [`Output`], and each stage is a setting of the one it describes: the slack of the `Input`, because it covers the knob's noise, and the curve and the snap zones of the `Output`, because they are chosen for the parameter. Every stage is off until its method is called. Every method is a `const fn` that panics on a broken rule, so a configuration built in a `static` is checked by the compiler and a `PotHead` cannot be given a bad one.
 ///
 /// ```
 /// use pot_head::{Config, Input, Output, PotHead, SnapZone};

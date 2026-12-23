@@ -1,149 +1,198 @@
 # Design
 
-This document holds the reasons behind **pot-head** that span several declarations. A reason that governs a single declaration is in that declaration's rustdoc, and how the API is used is in [FEATURES.md](FEATURES.md).
+**pot-head** turns the readings of a potentiometer into the value of the parameter it controls. It is a `no_std` crate with no heap, no dependencies and no `unsafe`.
+
+[FEATURES.md](FEATURES.md) explains what the crate does and how to use it. This document explains why it works that way, for anyone who wants to change it or judge whether it fits. A reason that concerns a single declaration is in that declaration's rustdoc.
+
+Part 1 starts from the problem and works out the mechanism that solves it. Part 2 gives the decisions involved in building that mechanism as a Rust crate for small microcontrollers.
 
 ## Contents
 
-- [What this is](#what-this-is)
-- [Priorities](#priorities)
-- [The pipeline](#the-pipeline)
-- [Normalized space](#normalized-space)
-- [Fixed point](#fixed-point)
-- [Configuration](#configuration)
-- [Grabbing](#grabbing)
-- [Non-goals](#non-goals)
+- [Part 1: The mechanism](#part-1-the-mechanism)
+  - [The problem](#the-problem)
+  - [The pipeline](#the-pipeline)
+  - [How the slack works](#how-the-slack-works)
+  - [How grabbing works](#how-grabbing-works)
+  - [Non-goals](#non-goals)
+- [Part 2: The decisions](#part-2-the-decisions)
+  - [Priorities](#priorities)
+  - [Arithmetic](#arithmetic)
+  - [Response curves](#response-curves)
+  - [Snap zones and held outputs](#snap-zones-and-held-outputs)
+  - [Configuration](#configuration)
+  - [Reporting changes](#reporting-changes)
 
-## What this is
+## Part 1: The mechanism
 
-The application reads its ADC and passes the reading to `process()`, which returns the value the pot should produce when that value changed. The library touches no hardware and no clock, so a host test runs exactly the code the device runs. The output depends on the order of the readings and not on their rate, so `process()` takes no timestamp.
+### The problem
 
-**`process()` reports a change.** What a pot drives, such as a MIDI message or a redraw, acts when the value changes. The pot already keeps its last output, which it holds while it waits for a grab, so returning `None` for a held output saves every application a copy and a comparison of its own.
+Reading a pot looks like one line of code: scale the ADC reading to the range of the parameter. On a real device that line falls short in four ways:
 
-- Outputs are compared as `TOut`, because neighbouring fixed-point levels can round to the same value, and a MIDI pot should not report a change its value does not show.
-- A new pot's first reading always reports, so the application learns the starting value even when it equals the initial state. After `set_output` there is nothing to learn.
-- A call in which the slack holds the position stops there, because the same position gives the same output. An `f32` pot that holds still therefore costs no soft-float. The first call after a release goes on, because the pot has to record where the knob is relative to the held output.
+- **The output flickers.** The readings are noisy, so the value keeps changing while nobody touches the knob.
+- **The knob feels uneven.** Loudness and pitch are not heard in proportion to the number that sets them, so most of the audible change is squeezed into one end of the travel.
+- **Exact values are hard to hit.** Nobody can turn a knob to precisely 0 dB.
+- **The parameter jumps.** A preset changes the value while the knob stays where it was, and the next touch of the knob throws the parameter back.
 
-## Priorities
+Each has a well-known fix of a few lines: a slack, a response curve, snap zones and grabbing. The difficulty is that the fixes interfere. A slack can stop the output just short of a snap target, a curve can magnify the noise the slack was set for, and a knob that has snapped to the parameter's value does not grab it if grabbing looks at the value before the snap. An application that combines four separate helpers has to discover this for itself.
 
-When two good properties pull against each other, the higher one wins. Each entry names a price the design pays for it.
+**pot-head** is the four fixes made to work together. Most of its design is about where each one acts and what it has to know about the others.
 
-1. **The knob does what the person turning it expects.** The parameter never jumps, a knob never grabs without moving, a snap target and both ends of the range come out exactly, and a slow turn of a MIDI pot passes through all 128 values. The price is, for one, that a waiting `f32` pot does floating-point work, because grabbing works in output units.
-2. **The crate has as few concepts as a knob needs.** A stage stays only if it passes the [scope rule](#non-goals), grabbing has no setting, and one build serves every pot. The price is that the compiler does not check the reading type against the `Input` range, because the reading type is not a type parameter.
-3. **A broken setting fails to compile, and nothing after it can fail.** The configuration is checked where it is built, and `process()` clamps rather than reports. Each setting sits on the range whose units it has, so its unit shows where it is written.
-4. **The cost of `process()` is bounded, and as low without an FPU as with one.** Every stage is a few integer instructions, and a pot whose slack holds the position returns before any `f32` work. A cost is measured on both chips in [`reports/`](../reports/), never estimated.
-5. **Flash and RAM are spent on the properties above.** Every stage compiled in, an `i32` input range and the exponential curve each cost flash in every configuration, and a pot that is never released still carries its grab state.
+### The pipeline
 
-## The pipeline
+Every reading passes through the four fixes in the same order, as stages of a pipeline. Two conversions complete it: normalize turns the reading into a fraction of the knob's travel, and denormalize turns that fraction into a value in the output range.
 
-Every reading passes through the same stages in the same order, and a stage that is off passes its value through unchanged. The exponential curve takes the place of both the curve and denormalize:
+Here is one reading of a 12-bit ADC on its way through. The pot goes from -60 to 6 dB, with a slack of 0.02 and a snap zone of 0 dB ± 1 dB, and the knob is turning up:
 
 ```text
-  i32 ──► normalize ──► slack ──► curve ──► denormalize ──► snap zones ──► grabbing ──► TOut
-                  └──── u16, 0x8000 is 1.0 ────┘      └─────────── TOut ───────────┘
+  reading          3750
+
+  normalize   ──►  0.916    ┐
+  slack       ──►  0.906    │  the knob's position
+  curve       ──►  0.906    ┘  (no curve is configured)
+
+  denormalize ──►  -0.2 dB  ┐
+  snap zones  ──►  0 dB     │  the parameter's value
+  grabbing    ──►  0 dB     ┘  (the knob is in control)
 ```
 
-**Normalize first, denormalize after the curve.** The slack and the curve work on where the knob is, which is a fraction of its travel. Snap zones and grabbing work on the value of the parameter, which has the units of the output. Only normalize knows the units of the reading, and only denormalize and what follows it know `TOut`.
+In the first half the number says where the knob is, and in the second what the parameter is. The [exponential curve](#response-curves) crosses from one to the other in a single step, so it takes the place of both the curve and denormalize.
 
-**The slack comes before the curve.** The noise in the readings is the same size in knob travel wherever the knob is, so one slack fits the whole range.
+Which half a fix has to work in, and what it would do to the others, settles the order:
 
-**Never apply the slack after the curve.** The audio taper multiplies noise by 2.7 at the top of the range and by 0.17 at the bottom. A slack that covers the noise at the top would make a knob at the bottom turn back by some 16 times the noise before the output moved.
+1. **The slack comes first, because noise comes from the knob.** Noise is equally wide all along the travel, so one slack fits everywhere. After an audio taper the same noise is 2.7 times wider at the top and 6 times narrower at the bottom. A slack wide enough for the top would then be 2.7 × 6 = 16 times as wide as the noise at the bottom, and a knob there would have to turn back that far before the output moved.
+2. **The curve comes next, because it decides which value each position stands for.** It has to act before there is a value to snap or hold, or it would bend those values too.
+3. **Snap zones come after the conversion, because 0 dB is a value and not a position.** On this range no position gives exactly 0 dB; the nearest gives -0.0002 dB. They also have to come after the slack, which would otherwise trail the target too, and a snap to 0.5 could stop at 0.49.
+4. **Grabbing comes last, because it protects the parameter's final value.** It compares that value with what the pot would output, snap zones included, so a knob that enters the zone around the value grabs it there. Any stage after it would change a value the knob does not control yet.
 
-**The position trails the knob.** It follows half the slack behind, like a gear with play, so the slack does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 MIDI values, and a grab on the way moves the parameter by about 0.01% of the range. The price is that the output rests half the slack behind the knob after a turn, and that a turning `f32` pot reports on nearly every reading.
+### How the slack works
 
-**Never let the position jump to the reading when the knob leaves the band.** The output would then move in steps of half the slack: the same turn would reach 99 of the 128 MIDI values, and a grab would move the parameter by 0.5% of the range on average.
+The simplest way to ignore noise is to hold the output until the knob has moved some distance, and then jump to where the knob is. The output then moves in steps of that distance, and a wide enough hold makes a fine knob coarse.
 
-**The ends of the range always pass the slack.** The position would otherwise stop half the slack short of them: a MIDI pot with a slack of 0.02 would stick at 126. The price is that noise can carry a knob that rests just short of an end onto it, which can [grab a parameter](FEATURES.md#noise-near-the-ends-of-the-range).
+The slack works like the play between two gears instead. The position stays still until the play is taken up, and then moves along with the knob, half the slack behind it. With a slack of 0.10:
 
-**Leaving an end takes the whole slack.** A reading at an end puts the position on it, at the edge of the noise rather than inside it. Leaving at half the slack would hold only noise half as wide as the slack there: with a slack of 0.02 and noise as wide, an `f32` pot resting 0.6% short of an end would report on 30% of its readings. The price is that a knob turned back from an end leaves the output there for the whole slack rather than half of it, and that the output then moves by half the slack in one step, as it does on arriving. A snap zone within the slack of an end therefore has to cover the end.
+```text
+                 turning up             turning back
+  knob       0.40  0.45  0.50  0.60  │  0.55  0.50  0.45  0.40
+  position   0.40  0.40  0.45  0.55  │  0.55  0.55  0.50  0.45
+                   held              │  held  held
+```
 
-**A pot's first reading always passes the slack.** There is no earlier position to measure from. Measuring from the bottom of the range would place a knob at 4% at 0 under a slack of 10%: a new pot would report 0, and a knob turning up from 4% would grab a stored 2% without crossing it.
+This keeps the full resolution of the knob: with a slack of 0.02, a slow turn passes through all 128 MIDI values, where jumping after half that distance reaches only about 100. In return, the output rests half the slack behind the knob.
 
-**The first reading after a release passes the slack if the knob has moved.** Where the slack holds the position the knob counts as unmoved, because otherwise noise alone could let it grab the parameter again. Beyond that it has been elsewhere, and trailing it could record the wrong side of the held output: with a slack of 10%, a knob that has moved from 30% to 54% would be placed at 49%, and turning it up would grab a held 50% without crossing it.
+That distance does no harm in the middle of the travel, but there are three places where trailing would give a wrong result, and there the position takes the reading as it is:
 
-**Snap zones come after denormalize.** A snap zone's target is the exact value the output takes, such as 0 dB, so nothing after it computes a new value: grabbing holds it or passes it.
+- **At the ends of the range.** Trailing would stop half the slack short, and a MIDI pot with a slack of 0.02 would never get past 126. The position therefore goes all the way when a reading reaches an end, and leaving the end takes the whole slack rather than half. With only half, noise from a knob resting near an end would keep touching the end and leaving it again.
+- **On a pot's first reading.** There is no earlier position to trail from. Trailing from the bottom would make a new pot with a slack of 0.10 report 0 for a knob at 4%.
+- **When the knob comes back from another parameter**, as the next section explains.
 
-**Never convert a snap target from a level.** On a range of -60 to 6 dB, 0 dB lies between two levels, and the nearest one gives -0.0002 dB.
+### How grabbing works
 
-**Never apply the slack after snap zones.** The output would trail the target by up to half the slack, so a snap to 0.5 could stop at 0.49.
+**A pot belongs to a parameter, not to a knob.** One knob can control several parameters in turn, so a `PotHead` holds the state of one parameter: its value, and whether the knob controls it. A knob shared by N parameters gets N pots, and switching between them needs nothing looked up or copied.
 
-**Never add a zone that holds the last output.** The output inside it would depend on how fast the knob turns: with such a zone at 50% ±5%, a knob that jumps from 90% to 50% would leave the output at 90%. A snap zone gives a center detent whose output depends only on where the knob is.
+The knob and the parameter can part in two ways. The knob leaves for another parameter, which the application tells the pot with `release()`, or the parameter gets its value from elsewhere, through `set_output()`. Either call makes the pot hold its output and wait. At all other times the output follows the knob, so grabbing needs no setting.
 
-**Grabbing comes last.** It compares the held output with what the pot would output, snap zones included, so a knob that enters a snap zone whose target is the held output grabs it there.
+While it waits, the pot remembers one thing: whether the knob was below the held output, on it or above it. The knob grabs the parameter when a reading puts it on another side:
 
-**Grabbing works in output units.** The held output is a `TOut`, so `output()` returns exactly the value `set_output` was given, clamped to the range, and no conversion from `TOut` back to a level exists. The price is that a waiting `f32` pot does floating-point work whenever the slack lets the position move.
+```text
+  held output 64
 
-**Never add a stage after grabbing.** It would change a held value that the knob does not yet control.
+  the knob gives   20   50   63         stays below       waits
+                   20   50   64         below to on       grabs by reaching it
+                   20   50   71         below to above    grabs by crossing it
+                   64   64   65         on to above       grabs by moving off it
+```
 
-## Normalized space
+No tolerance is needed, because a fast turn that skips the value still changes sides. "On" has to be a side of its own for a value at an end of the range: a knob resting there has nothing beyond the value to cross from, and could otherwise never grab it.
 
-The slack and the curve work on a fraction of the range, 0.0 at the bottom and 1.0 at the top, so each is written once for every reading and output type. The exponential curve is the exception, because it [has to know the output range](#fixed-point).
+**A knob nobody touches must not grab.** Two rules follow from this:
 
-**A pot is reversed on its `Input`.** Which way the readings run is a matter of wiring, so normalize undoes it, and 0.0 is the bottom of the knob's travel for every later stage. An `Output` always rises.
+- `set_output` records the knob's side anew. Otherwise automation sweeping past a resting knob would change its side, and stop where the two meet.
+- The first reading after a release only finds the knob. The knob may have been anywhere since, so that reading records its side and cannot grab. What it does to the position depends on how far the knob is from the old one:
+  - **Within half the slack**, or the whole slack at an end of the range, the knob counts as unmoved and the position stays. Otherwise noise alone could grab the parameter.
+  - **Further away**, the position takes the reading as it is, because trailing could record the wrong side. With a slack of 0.10, a knob that has moved from 30% to 54% would be placed at 49%, and turning it up would grab a held 50% without having crossed it.
 
-**Never reverse a pot after the curve.** The taper would be mirrored with it: a gain with an audio taper would be 0.81 at half travel instead of 0.19. The price is that an output that falls along a mirrored taper cannot be configured.
+As a result, a pot still waits when the knob rests exactly on its value, such as after switching to another parameter and back. Noise can also look like a small turn, and the pot cannot tell the two apart; [FEATURES.md](FEATURES.md#noise-while-waiting-for-a-grab) describes when that matters.
 
-**The slack is a fraction of knob travel.** It covers the noise in the readings, which belongs to the knob and not to what the knob controls, so changing either range does not retune it.
+### Non-goals
 
-**A snap zone is in output units.** It names a value of the parameter, as in 0 dB ± 1 dB, so the target comes out exactly as written. Widening the output range from -60..6 dB to -80..6 dB leaves the zone at 0 dB, where a fraction of the range would move to -1.8 dB. The price is that a zone belongs to one output type, that its share of the knob's travel changes with the output range, that its margin and the slack it has to cover are in different units, and that an `f32` zone costs soft-float work without an FPU.
+The interference between the fixes also decides what the crate leaves out. **A stage belongs in pot-head only if it cannot move outside `process()` without losing something**, whether to the reading before the call or to the output after it.
 
-## Fixed point
+The four stages pass. Outside, the curve and the snap zones would end up on the wrong side of another stage, and so would the slack after the call, as [the pipeline](#the-pipeline) explains. The pot would also report every move inside a snap zone. Two cases have a reason of their own:
 
-The normalized value is a `u16` in which `0x8000` is 1.0.
+- **The slack**, before the call, would not know the ends of the `Input` range, and the output would stop short of them.
+- **Grabbing** comes closest to failing, since it is the last stage. After the call, the pot would report every move of a knob that is not in control, and the application would have to keep the parameter's value and compare again to learn whether that changed.
 
-**Integer arithmetic costs the same with and without an FPU.** On a Cortex-M0+ every `f32` operation is a soft-float call of tens of cycles. In fixed point every stage is a few integer instructions on both, and the slack is converted when the configuration is built, so a pot with an integer output links no soft-float code at all. [FEATURES.md](FEATURES.md#floating-point-cost) lists what an `f32` output pays for.
+These do not pass, and belong to the application:
 
-**1.0 is a power of two.** The top of the range is exact, the product of two fractions fits a `u32`, and scaling by a fraction is a multiply and a shift rather than a division. The 32769 levels are finer than any pot reading: a 16-bit ADC loses only its lowest bit, which is below a pot's noise.
+- **Reading the ADC and keeping time.** A reading goes in as a number, so a host test runs exactly the code the device runs. The output depends on the order of the readings and not on when they arrive, so `process()` takes no timestamp.
+- **Filtering noise.** A filter on the raw readings loses nothing, and works better at the two ends, where clamping the noise first would pull the average inward. Inside the pot it would be in the wrong place: noise belongs to the knob, so a knob shared by N parameters would have N filters, all but the active one stale. [FEATURES.md](FEATURES.md#noisy-readings) has a recipe.
+- **Switching on a threshold.** A switch is a comparison of `output()` with two levels, for [hysteresis](FEATURES.md#reading-the-output). As a stage it would reduce the pot to two values, for which the curve, snap zones and grabbing mean nothing.
+- **Managing parameters.** Which parameter a knob controls, and how presets are stored, is different in every application.
 
-**Readings round to the nearest level.** The reciprocal of the reading range is itself rounded, which can put a reading one level off. On a full-scale range of 8, 10, 12 or 14 bits it never does.
+## Part 2: The decisions
 
-**A reading range spans at most 16 bits.** Normalizing is then one `u32` multiply and a shift. A wider span would need 64-bit arithmetic, for precision that the 32769 levels cannot hold.
+### Priorities
 
-**The audio taper is a cubic.** `(x + 5x³) / 6` needs no table and no math library. It has no exact shape to match, only a bottom that is spread out and a rise without a flat spot, and the cubic has both. It stays within 0.65 dB of the exponential `(e^(3x) − 1) / (e^3 − 1)`.
+When two good properties pull against each other, the higher one wins. Where that has a price, the entry names it.
 
-**The exponential curve goes straight to the output.** It computes `min · 2^(x · octaves)` from the knob's position, where `octaves` is `log2(max / min)`, found when the configuration is built. The steps then have the same ratio over the whole range: from 20 Hz to 20 kHz each is about 0.02% of the value. The integer part of the exponent is a shift and the fraction a cubic, so it needs no table and no math library, and an `f32` output takes one floating-point multiply. The price is a second conversion to `TOut`, written once for `f32` and once for the integers, that an exponential range has to start above 0, and 4 to 8 bytes of flash in every configuration.
+1. **The knob does what the person turning it expects.** The parameter never jumps, a knob never grabs without moving, a snap target and both ends of the range come out exactly, and a slow turn of a MIDI pot passes through all 128 values. The price is, for one, [floating-point work](#snap-zones-and-held-outputs) in an `f32` pot that waits for a grab.
+2. **The crate has as few concepts as a knob needs.** A stage stays only if it passes the [scope rule](#non-goals), grabbing has no setting, and one build serves every pot. The price is that the compiler cannot check the readings against the [`Input` range](#configuration).
+3. **A broken setting fails to compile, and nothing after it can fail.** The configuration is checked where it is built, and `process()` clamps rather than reports.
+4. **The cost of `process()` is bounded, and kept low without an FPU.** A pot with an integer output runs on integer instructions alone, and an `f32` pot whose slack holds the position returns before any floating-point work, except on the first reading after a release. A cost is measured on both chips in [`reports/`](../reports/), never estimated.
+5. **Flash and RAM are spent on the properties above.** The price is that a pot also pays for [stages it does not use](#configuration).
 
-**Never compute the exponential as a fraction of the range.** Rounding it to one of the 32769 levels loses what the position knows about the bottom: from 20 Hz to 20 kHz one level is 0.6 Hz, which is 3% at 20 Hz, and some 18 steps of a 12-bit knob would give the same output. A finer fraction would need 64-bit arithmetic for the integer outputs.
+### Arithmetic
 
-## Configuration
+**The normalized position is a `u16` in which `0x8000` is 1.0.** On a Cortex-M0+ every floating-point operation is a call into a software routine that takes tens of cycles, while in integers a stage is a few instructions on any chip. A pot with an integer output links no floating-point code at all.
+
+- The 32769 levels are finer than any knob: even the one bit they drop from a 16-bit ADC is below the noise of a pot.
+- Because 1.0 is a power of two, the top of the range is exact, the product of two fractions fits a `u32`, and scaling is a multiply and a shift rather than a division.
+- A reading range spans at most 16 bits, so normalizing is one `u32` multiply and a shift. A wider span would need 64-bit arithmetic for detail the levels cannot hold.
+
+**The slack and the audio taper do not depend on a type.** Normalize has already removed the units of the reading, and the position becomes a `TOut` only after them, so each is written once for every reading and output type.
+
+**A pot is reversed on its `Input`.** Which way the readings run is a matter of wiring, so normalize undoes it and no later stage has to know. Reversing the output instead would mirror the curve: a gain with an audio taper would be 0.81 at half travel rather than 0.19. An `Output` therefore always rises, and an output that falls along a mirrored taper cannot be configured.
+
+### Response curves
+
+**The audio taper is the cubic `(x + 5x³) / 6`.** An audio taper has no exact shape to match. It has to spread out the bottom of the range and rise without a flat spot, and this cubic does both in a few multiplies, without a table or a math library. It stays within 0.65 dB of the exponential `(e^(3x) − 1) / (e^3 − 1)`.
+
+**The exponential curve replaces both the curve and denormalize.** It computes `min · 2^(x · octaves)` straight from the position `x`, where `octaves` is `log2(max / min)`, found when the configuration is built. Every step then has the same ratio, about 0.02% from 20 Hz to 20 kHz, and an `f32` output takes one floating-point multiply. This costs a second conversion to `TOut` and 4 to 8 bytes of flash in every configuration, and the range has to start above 0.
+
+- **Never compute the exponential as a fraction of the range**, as the audio taper is. The levels are evenly spaced, so they are too coarse at the bottom: from 20 Hz to 20 kHz one level is 0.6 Hz, which is 3% at 20 Hz, and some 18 steps of a 12-bit knob would give the same output. Finer levels would need 64-bit arithmetic for the integer outputs.
+
+### Snap zones and held outputs
+
+**Targets, margins and held outputs are stored in output units.** They come out exactly as the application gave them, because nothing converts them. A zone also stays where it was put: as a fraction of the range, one at 0 dB on -60 to 6 dB would land on -1.8 dB if the range were -80 to 6 dB instead.
+
+This makes an `f32` pot do floating-point work for its zones and while it waits for a grab. It also makes a zone's width in knob travel depend on the range and the curve, while the slack is in knob travel. A zone therefore has to be [wide enough for the slack](FEATURES.md#zone-width-and-the-slack), and nothing checks that it is.
+
+**The knob is on a held output when it gives the same output.** Some 256 positions round to MIDI 64, and the knob is on a held 64 at every one of them. Comparing positions instead would leave the pot waiting while the knob and the parameter both show 64. An `f32` output is compared exactly too: a value between two positions is grabbed by crossing it, and a tolerance would only let the knob grab it one position sooner.
+
+**Never add a zone that holds the last output.** The output inside it would depend on how fast the knob turns: with such a zone at 50% ± 5%, a knob that jumps from 90% to 50% would leave the output at 90%. A snap zone gives a center detent whose output depends only on where the knob is.
+
+### Configuration
 
 **The configuration is a `&'static Config`.** It sits in flash and any number of pots share it, so a pot holds only the reference and its runtime state.
 
-**Each setting is on the range whose units it has.** The slack is on the `Input`, and the curve and the snap zones are on the `Output`. Where a setting is written then shows its unit, the settings read in pipeline order, and parameters on the same knob can share one `Input`.
+**Only building a configuration can fail.** It is checked where it is built, which in a `static` is at compile time, and it cannot change afterwards. `PotHead::new` is therefore `const` and infallible, so a pot can itself be a `static`, and `process()` has no error to return. A reading outside the input range is clamped rather than reported, because a pot that reads slightly past its configured ends is normal.
 
-**Only building a configuration can fail.** It is checked where it is built, which in a `static` is at compile time, and then stays valid, because it is immutable and borrowed for `'static`. `PotHead::new` is therefore `const` and infallible, a pot can itself be a `static`, and `process()` has no error to return on any sample. A reading outside the input range is clamped rather than reported, since a pot reading slightly past its configured ends is normal.
+**Each setting is on the side it describes.** The slack is on the `Input`, because it is a fraction of the knob's travel and covers that knob's noise. The curve and the snap zones are on the `Output`, because they are chosen for the parameter. Parameters on the same knob can then share one `Input`.
 
-**A builder, not a struct literal.** Generic `const fn`s cannot yet compare or convert a `TOut`, so an output range is checked by a constructor named after its concrete type, `Output::f32(0.0, 1.0)`, and `Output::exponential` and `Output::snap_zones` are written once per output type. Every stage starts off and one method turns each on, so a minimal configuration names only its two ranges.
+**A builder, not a struct literal.** A minimal configuration names only its two ranges, and each stage is added by calling its method. A generic `const fn` cannot yet compare or convert a `TOut`, so an output range is checked by a constructor named after its type, as in `Output::f32(0.0, 1.0)`.
 
-**The reading type is not part of the configuration.** `Input` holds its range as `i32`, and `process()` takes any type that converts to `i32` without loss, so the output type is the only type parameter. The price is 4 bytes of flash per configuration over a range held as `u16`, and that the compiler does not check that the readings have the type the range was written for.
+**The reading type is not part of the configuration.** `Input` holds its range as `i32`, and `process()` takes any type that converts to `i32` without loss, so the output type is the only type parameter. This costs 4 bytes of flash per configuration over a range held as `u16`, and the compiler cannot check that the readings match the range.
 
-**Every stage is always compiled in.** One build of the crate then serves every pot, and the API, the tests and the measurements have a single variant. The price is paid for stages no pot uses. In RAM, a pot that is never released still carries its grab state, 1 of the pot's 12 bytes. In flash, the compiler drops an unused stage only where it can work out the configuration of each `process()` call. It often can for a single pot, but not for several pots at `opt-level = "s"` or `"z"`, even when they share one configuration.
+**A new pot follows the knob.** A lone knob then works from its first reading without any setup. The price is that the library cannot tell an idle pot from an active one, so an application with several pots per knob has to [give the idle ones their values at startup](FEATURES.md#switching-active-parameters).
 
-## Grabbing
+**Every stage is always compiled in.** One build of the crate then serves every pot, and the API, the tests and the measurements have a single variant. Pots pay for stages they do not use:
 
-**A pot belongs to a parameter, not to a knob.** A knob that switches between N parameters gets N pots, each holding its parameter's value and whether the knob has grabbed it, and only the active pot is processed. Switching is `release()` on the outgoing pot, with nothing to look up.
+- **In RAM**, a pot that is never released still carries its grab state, which is 1 byte.
+- **In flash**, the compiler drops an unused stage only where it can work out the configuration of each `process()` call. It often can for a single pot, but not for several pots at `opt-level = "s"` or `"z"`, even when they share one configuration.
 
-**A new pot follows the knob.** A lone knob then works from its first reading, wherever it starts. Only `release()` and `set_output()` make a pot wait, because they are the two moments when the knob and the parameter can part, so grabbing needs no setting. A pot with neither a reading nor a `set_output` value has nothing to part from, so `release()` leaves it new rather than pin it to the bottom of the range. The price is that the library cannot tell an idle pot from an active one: the application calls `set_output` on each idle pot at startup, or its parameter jumps to the knob when the pot first becomes active.
+### Reporting changes
 
-**The knob grabs when it changes sides.** It is below the held output, on it or above it, and it grabs when a reading puts it on another side than the last one did. Being on the value is a side of its own, so a knob that starts there grabs by moving off it in either direction, also at an end of the range, where there is nothing beyond the value to cross from.
+**`process()` returns the output only when it changed.** What a pot drives, such as a MIDI message or a redraw, acts when the value changes. The pot already stores its last output for `output()` to return, so it can make the comparison at no extra memory, and no application has to keep a copy of its own.
 
-**Never let a knob grab without moving.** Automation that sweeps past a knob nobody touches would stop where the two meet. The price is that a pot still waits while the knob rests on its value, such as after switching to another parameter and back without touching the knob. Moving means moving the position, and noise can do that until the position settles in it. Right after a turn the position trails the knob, and noise can push it on in the direction of the turn by as much as the noise is wide, up to the whole slack. A reading the pot takes as it is can lie at the edge of the noise, and noise can then move the position by at most half the slack. Either can [grab a held output](FEATURES.md#noise-before-the-position-settles) within that reach. Telling that noise from a turn would take more state or a tolerance.
-
-**Being on the held output means showing the same output.** Comparing levels would leave a MIDI pot waiting after the knob has turned to where both show 64, because some 256 levels round to 64 and the held output is only one of them. At an end of the range the pot could wait forever, since a knob whose readings stop just short of the end could neither reach the value nor cross it. An `f32` output shows every level, so there the knob has to reach the end itself, which takes a snap zone or a narrower `Input` range.
-
-**An `f32` output is compared exactly too.** The values a knob can rest on come out exactly: a snap target, an end of the range and a value the knob itself gave. Any other value, such as a typed 0.7, usually lies between two levels, and the knob grabs it by crossing it, at most one reading later when every reading moves the position. A tolerance would save that one reading and cost every waiting `f32` pot more soft-float.
-
-## Non-goals
-
-**A stage belongs in pot-head only if it cannot move outside `process()` without losing something.** Outside means on the reading before the call or on the output after it. Each stage stays inside because of what it would lose there:
-
-- **Grabbing** comes closest to failing the rule, since it is the last stage and works in output units. Outside, the pot would report every move of a knob that has not grabbed the parameter, and the application would have to keep the parameter's value and compare again to learn whether that changed. Inside, `process()` reports one combined change, that of the parameter itself.
-- **Snap zones** work in output units too, but grabbing depends on them. The pot would compare the knob with the held output unsnapped, so a knob that enters a zone whose target is the held output would not grab it, and the pot would report every move inside a zone.
-- **The slack** before the pot would not know the ends of the `Input` range, so unless the application repeated them, the output would stop half the slack short. After the pot it would measure change in the output, curve included, and hold the output short of a snap target.
-- **The curve** after the pot would come after snap zones and grabbing, whose targets and held outputs are values of the parameter and need the curved value. Before the pot it would come before the slack, which would then have to cover the noise the curve multiplies.
-
-What the rule leaves out belongs to the application:
-
-- **Reading hardware.** The application reads the ADC and passes the reading in.
-- **Filtering noise.** Noise belongs to the knob, while a pot belongs to a parameter: a filter inside the pot would give a knob shared by N parameters N filters, all but the active one stale. Normalizing is linear, so a filter works as well on the raw readings, and better at the two ends, where clamping the noise first would pull the average inward. [FEATURES.md](FEATURES.md#noisy-readings) has a recipe.
-- **Switching on a threshold.** An application that needs a switch compares `output()` with two levels, one to turn on and a lower one to turn off. A stage that did it would reduce the pot to two values, and the curve, snap zones and grabbing mean nothing for those.
-- **Parameter management.** Which parameter a knob controls, presets and their storage belong to the application. A pot holds one parameter's grab state.
+- Outputs are compared after conversion to the output type. Many positions of the knob round to the same MIDI value, and moving between them is not a change the application can see.
+- A new pot's first reading always reports, because the application has not seen a value yet.
