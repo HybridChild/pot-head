@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-23
 
 ### Added
 - `Input` and `Output` ranges, as in `Input::new(0, 4095)` and `Output::f32(0.0, 100.0)`. A reading range is given as `i32` and spans at most 65535. An output range is built by a `const fn` named after its type: `u8`, `u16`, `u32`, `i8`, `i16`, `i32` or `f32`.
@@ -93,6 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI workflows for testing, documentation, and binary analysis
 - MIT and Apache-2.0 dual licensing
 
+[0.3.0]: https://github.com/HybridChild/pot-head/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/HybridChild/pot-head/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/HybridChild/pot-head/releases/tag/v0.2.0
 [0.1.0]: https://github.com/HybridChild/pot-head/releases/tag/v0.1.0
