@@ -8,5 +8,5 @@ publish = false
 pot-head = { path = "../.." }
 crossterm = "0.29"
 num-traits = { version = "0.2", default-features = false }
-rand = "0.9.2"
+rand = "0.10.5"
 rand_distr = "0.5.1"
