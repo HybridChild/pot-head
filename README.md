@@ -120,10 +120,10 @@ The difference between the targets is the soft-float routines that an `f32` outp
 | | Full featured, waiting for a grab | 7.80µs | 974 |
 | | Baseline, integer output | 1.68µs | 209 |
 | **RP2350** (Cortex-M33F, 150 MHz, with FPU) | Baseline (linear) | 1.14µs | 170 |
-| | With audio taper | 1.21µs | 181 |
-| | With exponential curve | 1.31µs | 196 |
-| | Full featured | 1.47µs | 219 |
-| | Full featured, waiting for a grab | 1.45µs | 216 |
+| | With audio taper | 1.20µs | 180 |
+| | With exponential curve | 1.31µs | 197 |
+| | Full featured | 1.46µs | 219 |
+| | Full featured, waiting for a grab | 1.44µs | 216 |
 | | Baseline, integer output | 0.94µs | 141 |
 
 The output is `f32` unless the row says otherwise, and it changes on every call except while the pot waits for a grab. A call in which the slack holds the output costs less, because it stops before the curve.
