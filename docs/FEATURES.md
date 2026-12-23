@@ -4,12 +4,12 @@
 
 A `Config` holds the settings. It is the pair of an `Input`, which describes the knob, and an `Output`, which describes the parameter, and it is usually a `static` in flash. A `PotHead` processes the readings of one pot: it refers to a `Config` and holds the pot's state. Each time you pass a reading to `process()`, it returns the new output if the output changed.
 
-On its way to the output a reading passes through these stages, in this order. The first three are optional settings in the `Config`, and Grabbing is not configured but started by a call on the pot:
+On its way to the output a reading passes through these stages, in this order. The first three are optional settings in the `Config`, and grabbing is not configured but started by a call on the pot:
 
 | Stage | Method | What it does |
 |-------|--------|--------------|
 | [Slack](#slack) | `Input::slack()` | Holds the output still until the knob moves far enough |
-| Response curve | `Output::audio_taper()` or `Output::exponential()` | Shapes how the output follows the knob, as an [audio taper](#audio-taper) or an [exponential curve](#exponential-curve) |
+| [Response curve](#response-curve) | `Output::audio_taper()` or `Output::exponential()` | Shapes how the output follows the knob, as an [audio taper](#audio-taper) or an [exponential curve](#exponential-curve) |
 | [Snap zones](#snap-zones) | `Output::snap_zones()` | Outputs an exact value anywhere near it |
 | [Grabbing](#grabbing) | `release()` or `set_output()` on the pot | Holds the output until the knob reaches it |
 
@@ -24,8 +24,9 @@ On its way to the output a reading passes through these stages, in this order. T
 **Shaping the output**
 
 - [Slack](#slack)
-- [Audio Taper](#audio-taper)
-- [Exponential Curve](#exponential-curve)
+- [Response Curve](#response-curve)
+  - [Audio Taper](#audio-taper)
+  - [Exponential Curve](#exponential-curve)
 - [Snap Zones](#snap-zones)
 - [Validation](#validation)
 
@@ -79,7 +80,8 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 | Reading passed to `process()` | `u8`, `u16`, `i8`, `i16`, `i32` |
 | `Output` | `u8`, `u16`, `u32`, `i8`, `i16`, `i32`, `f32` |
 
-- The readings and the `Input` range have to be in the same units, which the compiler does not check. A reading outside the range is clamped to it.
+- The `Input` range is the lowest and highest reading you pass to `process()`, such as 0 and 4095 for a 12-bit ADC. The compiler cannot check that they match, and a reading outside the range is clamped to it.
+- Set the range to what the readings actually reach. With an ADC that never reads below 8, `Input::new(0, 4095)` may never give the `min` of the `Output`, while `Input::new(8, 4095)` does.
 - If the HAL returns a `u32` reading, cast it with `as i32`.
 - A range can span at most 65535, so scale a wider reading, such as a sum of samples, down to 16 bits first.
 - An `Input` with `min` above `max` reverses the pot, as in `Input::new(4095, 0)` for one whose readings fall as the knob turns up. An `Output` range always rises.
@@ -88,17 +90,18 @@ static PWM: Config<u16> = Config::new(Input::new(0, 4095), Output::u16(0, 1000))
 
 ## Reading the Output
 
-`process()` returns `Some(output)` when the output changed and `None` when it did not, so the application acts only on a change:
-
-```rust
-if let Some(level) = pot.process(adc_value) {
-    set_volume(level);
-}
-```
+`process()` returns `Some(output)` when the output changed and `None` when it did not, so the application acts only on a change.
 
 - A new pot's first reading always returns `Some`, even when the output is the bottom of the range.
 - Only a change in the output itself counts. A MIDI pot with `Output::u8(0, 127)` returns `Some` once per MIDI value, even though many ADC readings map to each one.
 - `output()` returns the current output whether or not it changed, for code that needs the value on every call. Before the first `process()` it is the `min` of the `Output` range.
+
+To use a pot as a switch, add hysteresis: compare `output()` with two levels, one to turn on and a lower one to turn off. If they are further apart than the noise in the readings, the switch does not chatter:
+
+```rust
+pot.process(adc_value);
+on = if on { pot.output() > 0.4 } else { pot.output() >= 0.6 };
+```
 
 ## Slack
 
@@ -114,38 +117,42 @@ The slack is how far the knob can turn back before the output follows, as a frac
 - The slack does not limit the resolution: with a slack of 0.02, a slow turn passes through all 128 values of a MIDI pot.
 - A resting knob holds the output still if the slack is at least as wide as the noise, peak to peak. Just after a turn, noise can still nudge the output further in the direction of the turn, by up to the width of the noise.
 - A turning `f32` pot reports on nearly every reading: about 4,050 times on a slow sweep of a 12-bit range with a slack of 0.02. An application that sends a message per report should limit how often it sends, or use an integer output as coarse as the message.
+- The slack is hysteresis too: if it is at least as wide as the noise, a [switch](#reading-the-output) needs only one level.
 
 A pot's first reading always passes, so the pot starts from where the knob is.
 
-The two ends of the range always pass too, so a turn reaches the exact `min` and `max` of the `Output`, and the output takes the last half of the slack in one step. The reading has to reach the end of the `Input` range: for a knob that stops short of it, the output stops half the slack further short, so narrow that range to what the readings reach. Leaving an end takes the whole slack, after which the output moves by half the slack in one step. Noise can put the output at an end from a knob that rests just short of it, and the whole slack then holds it there against noise as wide as the slack.
+The two ends of the range always pass too, so a turn to an end gives the exact `min` or `max`. The output takes the last half of the slack in one step. Turning back from an end takes the whole slack before the output moves, again with a step of half the slack. Noise can put the output at an end from a knob that rests just short of it, and the slack then holds it there.
 
-To use a pot as a switch, compare `output()` with two levels, one to turn on and a lower one to turn off, further apart than the noise so that it does not chatter:
+## Response Curve
 
-```rust
-pot.process(adc_value);
-on = if on { pot.output() > 0.4 } else { pot.output() >= 0.6 };
-```
+By default the output is proportional to the knob's travel. An `Output` can have one of two curves instead, depending on the parameter:
 
-## Audio Taper
+| Output | Curve |
+|--------|-------|
+| dB, pan, MIDI value | None (default) |
+| Gain from 0.0 to 1.0 | [`audio_taper()`](#audio-taper) |
+| Frequency, time or rate, from above 0 | [`exponential()`](#exponential-curve) |
 
-The curve of a pot sold as logarithmic, for an output that is a linear quantity but is perceived logarithmically, such as a gain from 0.0 to 1.0:
+The curve applies after the slack. If both methods are called, the last one overrides.
+
+### Audio Taper
+
+With a linear pot used as a volume control, most of the audible change would sit at the bottom of its travel. The audio taper simulates a logarithmic pot and spreads the perceived volume change more evenly:
 
 ```rust
 Output::f32(0.0, 1.0).audio_taper()
 ```
 
-Half travel gives a gain of 0.1875, which is −14.5 dB. Without `audio_taper()` the output is proportional to the knob's travel.
+Half travel gives a gain of 0.1875, which is −14.5 dB.
 
 Never apply it to a range in dB. Decibels are already logarithmic, so the curve would apply twice: on a −60 to 0 dB range, half travel would give −49 dB. Leave it off there, as in `Output::f32(-60.0, 0.0)`.
 
 The curve is `(x + 5x³) / 6`, computed in integer arithmetic. The result is within 3/32768 of the exact curve across the whole range, and exact at both ends.
 
-The curve shapes the knob's position after the slack:
-
 - With a slack of 0.02 the output trails by less at the bottom than at the top: by about 0.17% of the output range at the bottom and 2.6% at the top.
 - On an `Input` that reverses the pot, the curve keeps its shape.
 
-## Exponential Curve
+### Exponential Curve
 
 For a parameter that is judged by ratio, such as a frequency, a time or a rate. Every equal part of the knob's travel multiplies the output by the same factor:
 
@@ -153,20 +160,13 @@ For a parameter that is judged by ratio, such as a frequency, a time or a rate. 
 Output::f32(20.0, 20_000.0).exponential()
 ```
 
-Half travel gives 632 Hz, and each octave takes a tenth of the travel. Without `exponential()` half travel gives 10 kHz, and with `audio_taper()` 3.8 kHz.
-
-| Output | Curve |
-|--------|-------|
-| Gain from 0.0 to 1.0 | `audio_taper()` |
-| Frequency, time or rate, from above 0 | `exponential()` |
-| dB, pan, MIDI value | None |
+Half travel gives 632 Hz, and each octave takes a tenth of the travel.
 
 - The range has to start above 0, because no factor leads from 0 to another value.
 - The curve is `min · (max / min)^x`, computed in integer arithmetic. The result is within 0.02% of the exact value, which is a third of a cent, and exact at both ends.
 - The steps have the same ratio over the whole range, so the bottom is resolved as finely as the top: from 20 Hz to 20 kHz, the smallest step is about 0.02% of the value.
 - An integer output is rounded after the curve, so a range that starts low has coarse steps there: `Output::u16(20, 20_000)` goes from 20 to 21, which is 5%.
 - With a slack the output trails by the same ratio everywhere: with a slack of 0.02 from 20 Hz to 20 kHz, by about 7% of the value.
-- An `Output` has one curve, and the last method called sets it.
 
 ## Snap Zones
 
@@ -189,16 +189,15 @@ static PAN: Config<u8> = Config::new(
 
 - Zones are checked in array order and the first match wins, so where two zones overlap the earlier one applies.
 - A zone can reach past the end of the range.
-- For a knob whose readings stop short of an end, a zone there that is wide enough to cover where the output stops gives the exact `min` or `max`.
 - A zone acts after the curve. Through the audio taper, a zone 0.02 wide at the bottom of a 0.0–1.0 range is about the first 11% of knob travel, and one at the top about the last 0.8%.
-- Changing the `Output` range leaves a zone at its value, but changes how much of the knob's travel it covers.
+- Targets and margins are in output units, so the same zone covers less of the knob's travel on a wider `Output` range: 0 dB ± 1 dB is about 3.0% of the travel from -60 to 6 dB and 2.3% from -80 to 6 dB.
 - On an integer output a zone sees the rounded value.
 
 ### Zone Width and the Slack
 
 With a slack, make each zone wide enough that a knob resting on the target always snaps. The output can rest up to half the slack of knob travel away from the knob, or at an end up to the whole slack away, and if that is outside the zone, the output stays off the target. Nothing checks this: a narrower zone compiles.
 
-For the linear curve and the audio taper, multiply by the span of the `Output` range, `max - min`, to get the margin in output units. For the exponential curve the margin grows with the target:
+The margin a zone needs depends on the curve. The span is `max - min` of the `Output` range:
 
 | Curve | Zone `margin`, more than |
 |-------|--------------------------|
@@ -206,11 +205,10 @@ For the linear curve and the audio taper, multiply by the span of the `Output` r
 | Audio taper | 1.34 × the slack × the span |
 | Exponential | the target × ((max / min)^(the slack / 2) − 1) |
 
-- A slack of 0.02 on a linear pot from -60 to 6 dB, a span of 66, therefore takes margins above 0.66 dB. On a pot with an audio taper from 0.0 to 1.0 it takes margins above 0.027. On an exponential pot from 20 Hz to 20 kHz it takes more than 72 Hz at 1 kHz and 7.2 Hz at 100 Hz.
-- Leave some room above the minimum: rounding inside the pipeline can put the position 1/32768 of the range further away.
-- The audio taper's factor is half the curve's slope at the top of the range, so it is enough for any target. Lower targets need less: about 0.9 halfway up the output range and 0.3 a tenth of the way up.
-- A zone at either end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack. For a knob that stops short of the end, add twice the shortfall to the slack first: one that stops 0.005 short with a slack of 0.02 needs 0.015 × the span on a linear pot and 0.041 × the span on one with an audio taper.
-- A target within the slack of an end, in knob travel, needs a zone that covers that end, because a knob turned back from the end leaves the output there. With a slack of 0.02 on a pot with an audio taper from 0.0 to 1.0, that is any target above 0.947, and on an exponential one from 20 Hz to 20 kHz any below 23 Hz or above 17.4 kHz.
+- Leave some room above the minimum: rounding can put the position 1/32768 of the range further away.
+- With the audio taper, a target below the top of the range needs less than the table gives.
+- A zone at an end of the range can be narrower if the readings reach that end of the `Input` range, because the ends always pass the slack.
+- A target closer to an end than the slack, in knob travel, needs a zone that covers that end, because a knob turned back from the end leaves the output there.
 
 ## Validation
 
@@ -240,34 +238,38 @@ error[E0080]: evaluation panicked: min must be below max
 Keep a parameter from jumping when the knob is not where the parameter is, such as after a preset change or automation. After `set_output()` or `release()`, the pot holds its output until the knob grabs it, by reaching or crossing that value from either side, or by moving off it if the knob is on it already. Other products call this pickup or soft takeover.
 
 ```rust
-pot.set_output(0.7);  // Hold 70% until the knob reaches it
+static LEVEL: Config<u8> = Config::new(Input::new(0, 1000), Output::u8(0, 100));
+
+let mut pot = PotHead::new(&LEVEL);
+pot.process(200);  // Some(20): a new pot follows the knob
+
+pot.set_output(70);  // A preset sets the parameter to 70, with the knob still at 20
+pot.process(500);    // None: the knob has not reached 70, so the output stays there
+pot.process(720);    // Some(72): the knob crossed 70 and grabbed the parameter
+pot.process(600);    // Some(60): the output follows the knob again
 ```
 
-```
-Scenario A: Held = 70%, Physical = 20% (below)
-User moves pot upward → grabs at 70% ✓
+Call `release()` when the knob stops controlling this parameter, such as when it switches to another one. The pot gets no readings while the knob is away, so the knob can be anywhere when it comes back:
 
-Scenario B: Held = 30%, Physical = 80% (above)
-User moves pot downward → grabs at 30% ✓
-
-Scenario C: Held = 0%, Physical = 0% (on it)
-User moves pot upward → grabs as it leaves 0% ✓
+```rust
+pot.release();     // The parameter stays at 60 while the knob controls another one
+pot.process(300);  // None: the knob is back, at 30; without release() the output would jump there
+pot.process(650);  // Some(65): the knob crossed 60 and grabbed the parameter
 ```
 
 A new pot follows the knob from its first reading, until `release()` or `set_output()` is called. Before that reading it has no value to hold, so `release()` has no effect on it. To start from a stored value instead, call `set_output` with it before the first `process()`.
 
-The knob is on the held output when both give the same output. With an integer output, any reading that shows the value is on it. With an `f32` output the two have to be equal, as they are for a snap zone's target, either end of the range and a value the knob itself gave. Any other value, such as 0.7, usually lies between two values the knob can give, and the knob grabs it by crossing it. A knob whose readings stop short of an end, such as an ADC that never reads below 8, cannot grab an `f32` value stored at that end. With a slack, the output stops half the slack further short, so the knob cannot come down to a value in that gap and grab it either, whatever the output type. Add a snap zone there, or narrow the `Input` range to what the ADC reaches, such as `Input::new(8, 4095)`.
+The knob can only grab a value it reaches. If its readings stop short of an end of the `Input` range, it may never grab a value stored at that end, so set the range to [what the readings reach](#input-and-output-types).
 
 - While the pot waits for a grab, `process()` returns `None`.
 - A value passed to `set_output` is the output at once: `output()` returns it, clamped to the `Output` range, and `process()` does not report it.
-- With a slack, the first reading after `set_output` on a new pot is taken as it is, like any pot's first reading. The first reading after a `release()` is too, if it is far enough from where the pot last placed the knob for the slack to let it move: more than half the slack, or more than the whole slack from an end.
 
 ## Switching Active Parameters
 
-The intended pattern for *one physical pot controlling N parameters* is one `PotHead` instance per parameter. Only the currently active instance receives `process()` calls.
+The intended pattern for *one physical pot controlling N parameters* is one `PotHead` per parameter. Only the active pot receives `process()` calls.
 
 ```rust
-// One instance per parameter — only `active` receives process() each cycle
+// One pot per parameter — only `active` receives process() each cycle
 let mut pots = [const { PotHead::new(&BAND) }; NUM_BANDS];
 let mut eq_gains = [0.0f32; NUM_BANDS];
 let mut active: usize = 0;
@@ -285,9 +287,9 @@ if let Some(gain) = pots[active].process(raw_adc) {
 }
 ```
 
-The `const` block fills the array; [Storing Pots](#storing-pots) explains why it is needed. The startup call matters for the idle instances: without it a parameter jumps to the knob the first time its pot becomes active. Leave out the active instance if its parameter should start at the knob's position.
+The `const` block fills the array; [Storing Pots](#storing-pots) explains why it is needed. The startup call matters for the idle pots: without it a parameter jumps to the knob the first time its pot becomes active. Leave out the active pot if its parameter should start at the knob's position.
 
-To switch, always call `release()` on the outgoing instance. The pot holds its output, and the knob has to reach it again before it controls the parameter: the last value the knob set if it was grabbed, the value it was waiting for if not. It is safe to call in both cases, and the incoming instance needs no call. Without `release()`, the outgoing pot goes by where the knob was when it was switched away from, and its parameter can jump to the knob when the pot becomes active again.
+To switch, always call `release()` on the outgoing pot, whether or not the knob had grabbed its parameter. The pot keeps its output, and the knob has to reach it again to take control. The incoming pot needs no call. Without `release()`, the outgoing pot's parameter can jump to the knob when that pot becomes active again.
 
 ```rust
 fn select_band(pots: &mut [PotHead<f32>], active: &mut usize, new_band: usize) {
@@ -306,9 +308,23 @@ for (pot, &value) in pots.iter_mut().zip(preset.iter()) {
 }
 ```
 
-`set_output` keeps track of whether the knob is below the value, on it or above it, so automation can call it before every `process()`, and the knob still grabs the parameter when it crosses the value. A value that sweeps past a knob nobody touches is not grabbed. Stop the automation when `is_waiting_for_grab()` returns `false` after a `process()`, because the next `set_output` takes the parameter from the knob again. `process()` returning `Some` is not enough to go by: a knob that arrives exactly on the value grabs the parameter without changing the output.
+Automation can call `set_output` before every `process()`. The value can sweep past a knob nobody touches without being grabbed, but turning the knob across the value grabs it. The automation then has to stop, because the next `set_output` would take the parameter back:
 
-An application that writes the pot's own output back with `set_output` has to do it before the next `process()`. The knob is then on the value and grabs it again as it turns on. An echo that arrives later holds an old value, and the knob has to come back to it.
+```rust
+// In the main loop:
+if automating {
+    pot.set_output(next_automation_value());
+}
+pot.process(raw_adc);
+
+// Once the knob has grabbed the parameter, it stays in control
+automating = automating && pot.is_waiting_for_grab();
+set_volume(pot.output());
+```
+
+Check `is_waiting_for_grab()` rather than whether `process()` returned `Some`: a knob that arrives exactly on the value grabs the parameter without changing the output.
+
+Do not pass the knob's own changes back to `set_output`, as can happen when a parameter store or a DAW reports every change to all its listeners. If the knob has moved on by the time the report arrives, the output goes back to the old value, and the knob has no effect until it is turned back to it.
 
 ## UI Support
 
@@ -333,16 +349,16 @@ Noise in the readings can grab a parameter without anyone turning the knob, in t
 
 ### Noise Near the Ends of the Range
 
-Noise can grab a parameter when the knob rests just short of an end. A reading at an end always moves the pot there, whatever the slack, so one noisy reading can carry the knob across a held output close to that end, and the output jumps to the end. In knob travel the jump is at most the distance the noise bridged plus half the slack. Only less noise prevents it, not a wider slack; see [Noisy Readings](#noisy-readings).
+When the knob rests just short of an end, a single noisy reading can reach the end. A reading at an end always moves the physical position there, whatever the slack. If the held output lies in between, the pot grabs the parameter and the output jumps to the end. In knob travel the jump is at most the distance the noise bridged plus half the slack. A wider slack does not prevent it, only less noise does; see [Noisy Readings](#noisy-readings).
 
 ### Noise Before the Position Settles
 
-A slack at least as wide as the noise holds a resting knob, but only once the readings have pushed the physical position to where none of them moves it any more. Until then noise can move it, and a move that reaches the held output, crosses it or leaves it grabs it. That happens in two cases:
+A slack at least as wide as the noise keeps a resting knob from grabbing a parameter, but not right away. Until the readings have covered the full width of the noise, the next one can still move the physical position a little. If that small move reaches the held output, or leaves it, the pot grabs the parameter without the knob being turned. This can happen:
 
-- **Right after a turn**, the physical position trails the knob by half the slack, and noise can nudge it further in the direction of the turn, as it nudges the output of a pot that is not waiting. A `release()` or `set_output` at that moment can be grabbed by noise. With a slack of 0.1 on `Input::new(0, 1000)` and `Output::f32(0.0, 1.0)`, a turn up to 500 leaves the output at 0.45, and after `release()` the readings 500 and 540 grab it at 0.49 without the knob moving. The jump is in the direction of the turn and at most as wide as the noise, so up to the whole slack.
-- **After a reading the pot takes as it is**, the first one after `set_output` on a new pot or after a `release()` with the knob moved, as [Grabbing](#grabbing) describes. That reading can lie at the edge of the noise, and the next one can move the physical position towards the middle by the width of the noise less half the slack. With the same configuration, `set_output(0.49)` on a new pot and a resting knob that reads 450 and 550 in turn, the second reading grabs at 0.50. The jump is at most half the slack, and a slack at least twice as wide as the noise prevents it.
+- **Right after a turn:** when `release()` or `set_output()` is called just as the knob stops, noise can still push the position a little further in the direction of the turn. The output jumps by at most the width of the noise.
+- **On the first readings of a pot that has to find the knob:** after `set_output()` on a new pot, or after a `release()` with the knob moved. The first reading can be off by the noise, and the next one corrects it. The output jumps by at most half the slack, and a slack at least twice as wide as the noise prevents it.
 
-Once noise has moved the physical position as far as it reaches, the slack holds it, and a pot released or set after that waits for the knob.
+Both jumps are measured in knob travel. Once the position has settled, the slack holds it and the pot waits for the knob.
 
 ## Noisy Readings
 
@@ -406,7 +422,7 @@ static GAIN: Config<f32> = Config::new(KNOB, Output::f32(0.0, 1.0).audio_taper()
 static PAN: Config<u8> = Config::new(KNOB, Output::u8(0, 127));
 ```
 
-Settings known only at run time, such as calibrated ADC limits read from flash, cannot go in a plain `static`. A pot needs a `&'static Config`, so a local variable does not work either. Build the configuration at startup and store it in a cell that is initialized once, such as a `StaticCell` from the `static_cell` crate. It then takes up RAM instead of flash.
+Settings known only at run time, such as calibrated ADC limits read from flash, cannot go in a plain `static`. `PotHead::new` needs a `&'static Config`, so a local variable does not work either. Build the configuration at startup and store it in a cell that is initialized once, such as a `StaticCell` from the `static_cell` crate. It then takes up RAM instead of flash.
 
 ## Storing Pots
 
@@ -416,14 +432,21 @@ A pot is usually a local variable. To share one between an interrupt and the mai
 
 ## Precision
 
-From the reading until it is converted to the output type, the knob's position is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels. The slack is given as an `f32` fraction and converted to that form when the `static` is built, with half of it rounded to the nearest of those levels.
+From the reading until it is converted to the output type, the knob's position is a `u16` fraction in which `0x8000` is 1.0, giving 32769 levels.
 
 - Readings round to the nearest level, so a 12-bit ADC keeps every step and a 16-bit ADC loses its lowest bit.
 - A snap zone's target and a value passed to `set_output` are in output units and never converted, so `output()` returns them exactly.
-- A test comparing any other `f32` output with an exact value should allow 1/32768 of the output range, or 0.02% of the value with the [exponential curve](#exponential-curve).
+- A test comparing any other `f32` output with an exact value should allow 1/32768 of the output range, or 0.1% of the value with the [exponential curve](#exponential-curve).
 
 ## Floating-Point Cost
 
 A pot with an integer output does no floating-point arithmetic at run time, so it links no soft-float routines on a target without an FPU.
 
-An `f32` output does floating-point arithmetic in the conversion, for each snap zone checked, when comparing with the last output and while waiting for a grab. `process()` skips all of it while the slack holds the output, except on the first reading after a release. `set_output` does the same work if the pot has processed a reading since its last release. The [README](../README.md#performance) shows what it costs with and without an FPU.
+An `f32` output does floating-point arithmetic:
+
+- in the conversion to the output type
+- for each snap zone checked
+- when comparing with the last output
+- while waiting for a grab
+
+`process()` skips all of it while the slack holds the output, except on the first reading after a release. `set_output` does the same work if the pot has processed a reading since its last release. The [README](../README.md#performance) shows what it costs with and without an FPU.

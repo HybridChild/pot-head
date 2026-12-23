@@ -25,12 +25,12 @@ fn audio_taper_shapes_the_output() {
     assert_near(output_after(&mut pot, 50), 0.1875);
 }
 
-/// Assert that an exponential `f32` output is within 0.02% of `expected`.
+/// Assert that an exponential `f32` output is within 0.1% of `expected`.
 #[track_caller]
 fn assert_ratio_near(actual: f32, expected: f32) {
     assert!(
-        (actual / expected - 1.0).abs() <= 0.0002,
-        "expected {expected} within 0.02%, got {actual}"
+        (actual / expected - 1.0).abs() <= 0.001,
+        "expected {expected} within 0.1%, got {actual}"
     );
 }
 

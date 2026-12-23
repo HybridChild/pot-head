@@ -11,6 +11,7 @@ const NUM_BANDS: usize = 3;
 static BAND: Config<f32> = Config::new(Input::new(0, 4095), Output::f32(0.0, 1.0));
 
 fn read_adc() -> u16 { 0 }
+fn next_automation_value() -> f32 { 0.0 }
 fn set_audio_gain(gain: f32) {}
 fn set_volume(level: f32) {}
 fn apply_eq_gain(band: usize, gain: f32) {}
@@ -29,6 +30,7 @@ const VARIABLES: &str = "
     let mut pots = [const { PotHead::new(&BAND) }; NUM_BANDS];
     let preset = [0.0f32; NUM_BANDS];
     let mut on = false;
+    let mut automating = true;
     let display = Display;
 ";
 
