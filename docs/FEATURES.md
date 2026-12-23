@@ -422,7 +422,7 @@ static GAIN: Config<f32> = Config::new(KNOB, Output::f32(0.0, 1.0).audio_taper()
 static PAN: Config<u8> = Config::new(KNOB, Output::u8(0, 127));
 ```
 
-Settings known only at run time, such as calibrated ADC limits read from flash, cannot go in a plain `static`. `PotHead::new` needs a `&'static Config`, so a local variable does not work either. Build the configuration at startup and store it in a cell that is initialized once, such as a `StaticCell` from the `static_cell` crate. It then takes up RAM instead of flash.
+Settings known only at run time, such as calibrated ADC limits read from flash, cannot go in a plain `static`. `PotHead::new` needs a `&'static Config`, so a local variable does not work either. Build the configuration at startup and store it in a cell that is initialized once, such as a `StaticCell` from the `static_cell` crate. It then takes up RAM instead of flash. Check calibrated limits before passing them to `Input::new`, which panics if they are equal, as they are when read from erased flash, or more than 65535 apart.
 
 ## Storing Pots
 
