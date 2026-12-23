@@ -399,7 +399,7 @@ fn noise_after_a_release_does_not_grab() {
     }
 }
 
-/// The two examples in FEATURES.md, under "Noise Before the Position Settles".
+/// The two cases in FEATURES.md, under "Noise Before the Position Settles".
 #[test]
 fn noise_can_grab_before_the_position_settles() {
     // Right after a turn, the position trails the knob by half the slack

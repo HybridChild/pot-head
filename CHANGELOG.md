@@ -35,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Dead zones, `SnapZoneType::Dead`, and with them `SnapZoneType`. Every zone snaps to its target; for a center detent, use a snap zone there.
 - Noise filtering: `NoiseFilter`, `EmaFilter`, `MovingAvgFilter` and the `moving-average` feature. Filter each ADC channel before `process()`, with one filter per knob; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe.
-- The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#slack) shows how.
+- The Schmitt trigger, `HysteresisMode::SchmittTrigger`. To use a pot as a switch, compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#reading-the-output) shows how.
 - `PotHead::attach()` and `PotHead::detach()`, replaced by `PotHead::release()`. The incoming pot needs no call.
 - `GrabMode` and the `grab_mode` module, replaced by `release()` and `set_output()`, after which a pot waits for a grab as with `GrabMode::PassThrough`. For `GrabMode::None`, call neither.
 - The `grab-mode` feature. Grabbing is always available; drop `grab-mode` from `features` in your `Cargo.toml`.

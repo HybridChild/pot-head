@@ -39,7 +39,7 @@ impl<TOut: OutputType> PotHead<TOut> {
     ///
     /// Returns `Some` whenever the output changed, and for a new pot's first reading whatever its output. Outputs are compared as `TOut`, so a coarse integer output reports only the steps it takes. Returns `None` while the slack or grabbing holds the output; [`output`](Self::output) reads it then.
     ///
-    /// `reading` is in the units of the `Input` range, in any type that converts to `i32` without loss, such as `u16`. A reading outside the range is clamped. Never fails, allocates nothing, and costs one check per snap zone, plus the [floating-point work of an `f32` output](https://github.com/HybridChild/pot-head/blob/main/docs/FEATURES.md#floating-point-cost).
+    /// `reading` is on the same scale as the `Input` range, in any type that converts to `i32` without loss, such as `u16`. A reading outside the range is clamped. Never fails, allocates nothing, and costs one check per snap zone, plus the [floating-point work of an `f32` output](https://github.com/HybridChild/pot-head/blob/main/docs/FEATURES.md#floating-point-cost).
     #[inline]
     pub fn process(&mut self, reading: impl Into<i32>) -> Option<TOut> {
         self.process_i32(reading.into())

@@ -30,7 +30,7 @@ A reading goes in as a number and the output comes out as a number, so the same 
 - ❌ Hardware I/O - no ADC reads, timers, interrupts or HAL integration
 - ❌ Dynamic memory allocation
 - ❌ Noise filtering - one filter per ADC channel belongs before `process()`; [FEATURES.md](docs/FEATURES.md#noisy-readings) has a recipe
-- ❌ Switching on a threshold - compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#slack) shows how
+- ❌ Switching on a threshold - compare `output()` with two levels; [FEATURES.md](docs/FEATURES.md#reading-the-output) shows how
 
 ---
 

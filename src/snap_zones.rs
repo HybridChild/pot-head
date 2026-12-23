@@ -6,7 +6,7 @@ use crate::output::OutputType;
 ///
 /// `SnapZone::new(0.0, 1.0)` on an output in dB is 0 dB ± 1 dB. On an integer output the zone contains the values the output takes after rounding, so 64 ± 1 covers 63, 64 and 65.
 ///
-/// With an [`Input::slack`](crate::Input::slack), a margin wider than half that fraction of the output range, 1.34 times that fraction with the audio taper, or `target · ((max / min)^(slack / 2) − 1)` with the exponential curve, always snaps a knob resting on `target`, unless `target` is within the slack of an end in knob travel, where only a zone that covers that end does. A narrower one can be missed.
+/// With an [`Input::slack`](crate::Input::slack), a zone that is too narrow can miss a knob resting on `target`. [FEATURES.md](https://github.com/HybridChild/pot-head/blob/main/docs/FEATURES.md#zone-width-and-the-slack) gives the margin each curve needs.
 ///
 /// `Output::snap_zones` checks each zone against its range, so a target outside it does not compile:
 ///
