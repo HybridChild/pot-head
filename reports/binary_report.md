@@ -2,7 +2,7 @@
 
 A pot with an `f32` output and every stage in use, built with `opt-level = "z"` and LTO. The sizes depend only on the toolchain, not on hardware.
 
-**Generated:** 2026-12-20 22:02:55 UTC
+**Generated:** 2026-12-23 18:49:09 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
